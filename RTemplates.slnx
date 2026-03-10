@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path="LICENSE.txt" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="RTemplates.Dynamic/RTemplates.Dynamic.csproj" />
+  <Project Path="RTemplates.Tests/RTemplates.Tests.csproj" />
+</Solution>
