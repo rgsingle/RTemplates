@@ -9,6 +9,8 @@ namespace RTemplates.Dynamic.Helpers
 {
     internal static class ExpressionHelper
     {
+        private static readonly Expression _nullExpression = Expression.Constant(null);
+
         public static Expression StringConcat(Expression left, Expression right)
         {
             return StaticMethodCall("Concat", left, right);
@@ -26,36 +28,21 @@ namespace RTemplates.Dynamic.Helpers
 
         public static Expression Equal(Expression left, Expression right)
         {
-            // TODO
-            //OptimizeForEqualityIfPossible(ref left, ref right);
-
-            // TODO
-            //TryConvertTypes(ref left, ref right);
-
-            // TODO
-            //WrapConstantExpressions(ref left, ref right);
+            TryConvertTypes(ref left, ref right);
 
             return Expression.Equal(left, right);
         }
 
         public static Expression NotEqual(Expression left, Expression right)
         {
-            // TODO
-            //OptimizeForEqualityIfPossible(ref left, ref right);
-
-            // TODO
-            //TryConvertTypes(ref left, ref right);
-
-            // TODO
-            //WrapConstantExpressions(ref left, ref right);
+            TryConvertTypes(ref left, ref right);
 
             return Expression.NotEqual(left, right);
         }
 
         public static Expression GreaterThan(Expression left, Expression right)
         {
-            // TODO
-            //TryConvertTypes(ref left, ref right);
+            TryConvertTypes(ref left, ref right);
 
             if (left.Type == typeof(string))
             {
@@ -69,16 +56,12 @@ namespace RTemplates.Dynamic.Helpers
                 return Expression.GreaterThan(leftPart, rightPart);
             }
 
-            // TODO
-            //WrapConstantExpressions(ref left, ref right);
-
             return Expression.GreaterThan(left, right);
         }
 
         public static Expression GreaterThanEqual(Expression left, Expression right)
         {
-            // TODO
-            //TryConvertTypes(ref left, ref right);
+            TryConvertTypes(ref left, ref right);
 
             if (left.Type == typeof(string))
             {
@@ -93,16 +76,12 @@ namespace RTemplates.Dynamic.Helpers
                 );
             }
 
-            // TODO
-            //WrapConstantExpressions(ref left, ref right);
-
             return Expression.GreaterThanOrEqual(left, right);
         }
 
         public static Expression LessThan(Expression left, Expression right)
         {
-            // TODO
-            //TryConvertTypes(ref left, ref right);
+            TryConvertTypes(ref left, ref right);
 
             if (left.Type == typeof(string))
             {
@@ -117,16 +96,12 @@ namespace RTemplates.Dynamic.Helpers
                 );
             }
 
-            // TODO
-            //WrapConstantExpressions(ref left, ref right);
-
             return Expression.LessThan(left, right);
         }
 
         public static Expression LessThanEqual(Expression left, Expression right)
         {
-            // TODO
-            //TryConvertTypes(ref left, ref right);
+            TryConvertTypes(ref left, ref right);
 
             if (left.Type == typeof(string))
             {
@@ -140,9 +115,6 @@ namespace RTemplates.Dynamic.Helpers
                     right.Type.GetTypeInfo().IsEnum ? Expression.Convert(right, Enum.GetUnderlyingType(right.Type)) : right
                 );
             }
-
-            // TODO
-            //WrapConstantExpressions(ref left, ref right);
 
             return Expression.LessThanOrEqual(left, right);
         }
@@ -236,6 +208,77 @@ namespace RTemplates.Dynamic.Helpers
         {
             methodInfo = left.Type.GetMethod(methodName, [left.Type, right.Type]) ?? right.Type.GetMethod(methodName, [left.Type, right.Type]);
             return methodInfo != null;
+        }
+
+        public static bool TryConvertTypes(ref Expression left, ref Expression right)
+        {
+            if (left.Type == right.Type || ExpressionHelper.IsNullConstantExpression(left) || ExpressionHelper.IsNullConstantExpression(right))
+            {
+                return false;
+            }
+
+            if (left.Type == typeof(object))
+            {
+                if (left is ConditionalExpression ce)
+                {
+                    var rightTypeAsNullableType = TypeHelper.GetNullableType(right.Type);
+
+                    right = Expression.Convert(right, rightTypeAsNullableType);
+
+                    left = Expression.Condition(
+                        ce.Test,
+                        Expression.Convert(ce.IfTrue, rightTypeAsNullableType),
+                        Expression.Convert(_nullExpression, rightTypeAsNullableType)
+                    );
+
+                    return true;
+                }
+
+                left = Expression.Condition(
+                    Expression.Equal(left, _nullExpression),
+                    DefaultExpression(right.Type),
+                    Expression.Convert(left, right.Type)
+                );
+            }
+            else if (right.Type == typeof(object))
+            {
+                if (right is ConditionalExpression ce)
+                {
+                    var leftTypeAsNullableType = TypeHelper.GetNullableType(left.Type);
+
+                    left = Expression.Convert(left, leftTypeAsNullableType);
+
+                    right = Expression.Condition(
+                        ce.Test,
+                        Expression.Convert(ce.IfTrue, leftTypeAsNullableType),
+                        Expression.Convert(_nullExpression, leftTypeAsNullableType)
+                    );
+
+                    return true;
+                }
+
+                right = Expression.Condition(
+                    Expression.Equal(right, _nullExpression),
+                    DefaultExpression(left.Type),
+                    Expression.Convert(right, left.Type)
+                );
+            }
+
+            return true;
+        }
+
+        public static Expression DefaultExpression(Type type)
+        {
+#if NET35
+            if (type.IsValueType)
+            {
+                return Expression.Constant(Activator.CreateInstance(type), type);
+            }
+
+            return Expression.Constant(null, type);
+#else
+            return Expression.Default(type);
+#endif
         }
 
         public static bool IsNullConstantExpression(Expression exp)

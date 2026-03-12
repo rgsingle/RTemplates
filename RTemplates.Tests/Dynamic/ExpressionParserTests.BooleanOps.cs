@@ -27,5 +27,25 @@ namespace RDocs.Tests.Dynamic
             Assert.IsInstanceOfType(result, value.GetType());
             Assert.AreEqual(value, result, "Result doesn't match expected value");
         }
+
+        [TestMethod]
+        [DataRow("!true", false)]
+        [DataRow("!false", true)]
+        [DataRow("true && !true", false)]
+        [DataRow("false || !false", true)]
+
+        public void SimpleNegationTests(string expression, object value)
+        {
+            var parser = new ExpressionParser(expression, null);
+            var resultExpr = parser.Parse(null);
+
+            Assert.IsNotNull(resultExpr, "Result Expression is null");
+
+            var result = Expression.Lambda(resultExpr).Compile().DynamicInvoke();
+
+            Assert.IsNotNull(result, "Result is null");
+            Assert.IsInstanceOfType(result, value.GetType());
+            Assert.AreEqual(value, result, "Result doesn't match expected value");
+        }
     }
 }

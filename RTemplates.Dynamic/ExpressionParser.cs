@@ -73,8 +73,7 @@ namespace RTemplates.Dynamic
                 NextToken();
 
                 Expression right = ParseAndOperator();
-                // TODO
-                //ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
                 left = Expression.OrElse(left, right);
             }
             return left;
@@ -93,8 +92,7 @@ namespace RTemplates.Dynamic
                 NextToken();
 
                 Expression right = ParseLogicalAndOrOperator();
-                // TODO
-                //ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                ExpressionPromoter.CheckAndPromoteOperands(typeof(ILogicalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
                 left = Expression.AndAlso(left, right);
             }
             return left;
@@ -146,146 +144,41 @@ namespace RTemplates.Dynamic
             Expression left = ParseShiftOperator();
             while (currentToken.Id.IsComparisonOperator())
             {
-                ConstantExpression? constantExpr;
-                TypeConverter typeConverter;
+                bool typesAreSameAndImplementCorrectInterface = false;
 
                 Token op = currentToken;
                 NextToken();
 
                 Expression right = ParseShiftOperator();
 
-                //var isEquality = op.Id.IsEqualityOperator();
+                if (left.Type == right.Type)
+                {
+                    var interfaces = left.Type.GetInterfaces().Where(x => x.GetTypeInfo().IsGenericType);
+                    if (op.Id.IsEqualityOperator())
+                    {
+                        typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IEquatable<>));
+                    }
+                    else
+                    {
+                        typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IComparable<>));
+                    }
+                }
 
-                //if (isEquality && (!left.Type.GetTypeInfo().IsValueType && !right.Type.GetTypeInfo().IsValueType || left.Type == typeof(Guid) && right.Type == typeof(Guid)))
-                //{
-                //    // If left or right is NullLiteral, just continue. Else check if the types differ.
-                //    if (!(ExpressionHelper.IsNullConstantExpression(left) || ExpressionHelper.IsNullConstantExpression(right)) && left.Type != right.Type)
-                //    {
-                //        //if ((left.Type == typeof(object) || right.Type == typeof(object)) && _expressionHelper.TryConvertTypes(ref left, ref right))
-                //        //{
-                //        //    // # TODO
-                //        //}
-                //        //else 
-                //        if (left.Type.IsAssignableFrom(right.Type) || TypeHelper.HasImplicitConversion(right.Type, left.Type))
-                //        {
-                //            right = Expression.Convert(right, left.Type);
-                //        }
-                //        else if (right.Type.IsAssignableFrom(left.Type) || TypeHelper.HasImplicitConversion(left.Type, right.Type))
-                //        {
-                //            left = Expression.Convert(left, right.Type);
-                //        }
-                //        else
-                //        {
-                //            throw ParseError("Operator '{0}' incompatible with operand types '{1}' and '{2}'", op.Text, left, right);
-                //        }
-                //    }
-                //}
-                //else if (TypeHelper.IsEnumType(left.Type) || TypeHelper.IsEnumType(right.Type))
-                //{
-                //    throw new NotImplementedException("Comparing enumerators not implemented!");
-
-                //    //if (left.Type != right.Type)
-                //    //{
-                //    //    Expression? e;
-                //    //    if ((e = ExpressionPromoter.Promote(right, left.Type, true, false)) != null)
-                //    //    {
-                //    //        right = e;
-                //    //    }
-                //    //    else if ((e = ExpressionPromoter.Promote(left, right.Type, true, false)) != null)
-                //    //    {
-                //    //        left = e;
-                //    //    }
-                //    //    else if (TypeHelper.IsEnumType(left.Type))
-                //    //    {
-                //    //        if (right is ConstantExpression constantExprRight)
-                //    //        {
-                //    //            right = ParseEnumToConstantExpression(op.Pos, left.Type, constantExprRight);
-                //    //        }
-                //    //        else if (ExpressionHelper.TryUnwrapAsConstantExpression(right, out var unwrappedConstantExprRight))
-                //    //        {
-                //    //            right = ParseEnumToConstantExpression(op.Pos, left.Type, unwrappedConstantExprRight);
-                //    //        }
-                //    //    }
-                //    //    else if (TypeHelper.IsEnumType(right.Type))
-                //    //    {
-                //    //        if (left is ConstantExpression constantExprLeft)
-                //    //        {
-                //    //            left = ParseEnumToConstantExpression(op.Pos, right.Type, constantExprLeft);
-                //    //        }
-                //    //        else if (ExpressionHelper.TryUnwrapAsConstantExpression(left, out var unwrappedConstantExprLeft))
-                //    //        {
-                //    //            left = ParseEnumToConstantExpression(op.Pos, right.Type, unwrappedConstantExprLeft);
-                //    //        }
-                //    //    }
-                //    //    else
-                //    //    {
-                //    //        throw ParseError("Operator '{0}' incompatible with operand types '{1}' and '{2}'", op.Text, left, right);
-                //    //    }
-                //    //}
-                //}
-                //else if ((constantExpr = right as ConstantExpression) != null && constantExpr.Value is string stringValueR && (typeConverter = TypeConverterHelper.GetConverter(left.Type)) != null && typeConverter.CanConvertFrom(right.Type))
-                //{
-                //    right = Expression.Constant(typeConverter.ConvertFromInvariantString(stringValueR), left.Type);
-                //}
-                //else if ((constantExpr = left as ConstantExpression) != null && constantExpr.Value is string stringValueL && (typeConverter = TypeConverterHelper.GetConverter(right.Type)) != null && typeConverter.CanConvertFrom(left.Type))
-                //{
-                //    left = Expression.Constant(typeConverter.ConvertFromInvariantString(stringValueL), right.Type);
-                //}
-                //else if (ExpressionHelper.TryUnwrapAsValue<string>(right, out var unwrappedStringValueR) && (typeConverter = TypeConverterHelper.GetConverter(left.Type)) != null && typeConverter.CanConvertFrom(right.Type))
-                //{
-                //    right = Expression.Constant(typeConverter.ConvertFromInvariantString(unwrappedStringValueR), left.Type);
-                //}
-                //else if (ExpressionHelper.TryUnwrapAsValue<string>(left, out var unwrappedStringValueL) && (typeConverter = TypeConverterHelper.GetConverter(right.Type)) != null && typeConverter.CanConvertFrom(left.Type))
-                //{
-                //    left = Expression.Constant(typeConverter.ConvertFromInvariantString(unwrappedStringValueL), right.Type);
-                //}
-                //else
-                //{
-                //    bool typesAreSameAndImplementCorrectInterface = false;
-                //    if (left.Type == right.Type)
-                //    {
-                //        var interfaces = left.Type.GetInterfaces().Where(x => x.GetTypeInfo().IsGenericType);
-                //        if (isEquality)
-                //        {
-                //            typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IEquatable<>));
-                //        }
-                //        else
-                //        {
-                //            typesAreSameAndImplementCorrectInterface = interfaces.Any(x => x.GetGenericTypeDefinition() == typeof(IComparable<>));
-                //        }
-                //    }
-
-                //    if (!typesAreSameAndImplementCorrectInterface)
-                //    {
-                //        if ((TypeHelper.IsClass(left.Type) || TypeHelper.IsStruct(left.Type)) && right is ConstantExpression)
-                //        {
-                //            if (TypeHelper.HasImplicitConversion(left.Type, right.Type))
-                //            {
-                //                left = Expression.Convert(left, right.Type);
-                //            }
-                //            else if (TypeHelper.HasImplicitConversion(right.Type, left.Type))
-                //            {
-                //                right = Expression.Convert(right, left.Type);
-                //            }
-                //        }
-                //        else if ((TypeHelper.IsClass(right.Type) || TypeHelper.IsStruct(right.Type)) && left is ConstantExpression)
-                //        {
-                //            if (TypeHelper.HasImplicitConversion(right.Type, left.Type))
-                //            {
-                //                right = Expression.Convert(right, left.Type);
-                //            }
-                //            else if (TypeHelper.HasImplicitConversion(left.Type, right.Type))
-                //            {
-                //                left = Expression.Convert(left, right.Type);
-                //            }
-                //        }
-                //        else
-                //        {
-                //            // TODO
-                //            // CheckAndPromoteOperands(isEquality ? typeof(IEqualitySignatures) : typeof(IRelationalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
-                //        }
-                //    }
-                //}
+                if (!typesAreSameAndImplementCorrectInterface)
+                {
+                    if (TypeHelper.HasImplicitConversion(right.Type, left.Type))
+                    {
+                        right = Expression.Convert(right, left.Type);
+                    }
+                    else if (TypeHelper.HasImplicitConversion(left.Type, right.Type))
+                    {
+                        left = Expression.Convert(left, right.Type);
+                    }
+                    else
+                    {
+                        ExpressionPromoter.CheckAndPromoteOperands(op.Id.IsEqualityOperator() ? typeof(IEqualitySignatures) : typeof(IRelationalSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                    }
+                }
 
                 switch (op.Id)
                 {
@@ -329,13 +222,11 @@ namespace RTemplates.Dynamic
                 switch (op.Id)
                 {
                     case TokenId.DoubleLessThan:
-                        // TODO:
-                        //CheckAndPromoteOperands(typeof(IShiftSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                        ExpressionPromoter.CheckAndPromoteOperands(typeof(IShiftSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
                         left = Expression.LeftShift(left, right);
                         break;
                     case TokenId.DoubleGreaterThan:
-                        // TODO:
-                        //CheckAndPromoteOperands(typeof(IShiftSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
+                        ExpressionPromoter.CheckAndPromoteOperands(typeof(IShiftSignatures), op.Id, op.Text, ref left, ref right, op.Pos);
                         left = Expression.RightShift(left, right);
                         break;
                 }
@@ -421,23 +312,20 @@ namespace RTemplates.Dynamic
                     return ParsePrimary();
                 }
 
-                throw new NotImplementedException();
+                Expression expr = ParseUnary();
 
-                // TODO:
-                //Expression expr = ParseUnary();
+                if (op.Id == TokenId.Minus)
+                {
+                    ExpressionPromoter.CheckAndPromoteOperand(typeof(INegationSignatures), op.Text, ref expr, op.Pos);
+                    expr = Expression.Negate(expr);
+                }
+                else
+                {
+                    ExpressionPromoter.CheckAndPromoteOperand(typeof(INotSignatures), op.Text, ref expr, op.Pos);
+                    expr = Expression.Not(expr);
+                }
 
-                //if (op.Id == TokenId.Minus)
-                //{
-                //    CheckAndPromoteOperand(typeof(INegationSignatures), op.Text, ref expr, op.Pos);
-                //    expr = Expression.Negate(expr);
-                //}
-                //else
-                //{
-                //    CheckAndPromoteOperand(typeof(INotSignatures), op.Text, ref expr, op.Pos);
-                //    expr = Expression.Not(expr);
-                //}
-
-                //return expr;
+                return expr;
             }
 
             return ParsePrimary();
@@ -447,8 +335,6 @@ namespace RTemplates.Dynamic
         private Expression ParsePrimary()
         {
             var expr = ParsePrimaryStart();
-            // TODO
-            //ExpressionHelper.WrapConstantExpression(ref expr);
 
             while (true)
             {
@@ -517,16 +403,6 @@ namespace RTemplates.Dynamic
             }
 
             NextToken();
-
-            // TODO
-            //if (_parsingConfig.SupportCastingToFullyQualifiedTypeAsString && !forceParseAsString && parsedStringValue.Length > 2 && parsedStringValue.Contains('.'))
-            //{
-            //    // Try to resolve this string as a type
-            //    if (_typeFinder.TryFindTypeByName(parsedStringValue, null, false, out var type))
-            //    {
-            //        return type;
-            //    }
-            //}
 
             // While the next token is also a string, keep concatenating these strings and get next token
             while (currentToken.Id == TokenId.StringLiteral)
@@ -793,9 +669,6 @@ namespace RTemplates.Dynamic
             while (true)
             {
                 var argumentExpression = ParseOrOperator();
-
-                // TODO
-                //ExpressionHelper.WrapConstantExpression(ref argumentExpression);
 
                 argList.Add(argumentExpression);
 
