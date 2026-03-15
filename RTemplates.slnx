@@ -5,6 +5,7 @@
     <File Path="LICENSE.txt" />
     <File Path="README.md" />
   </Folder>
+  <Project Path="RTemplates.Core/RTemplates.Core.csproj" Id="42d8a564-24a0-4f12-bc49-b9b5c558b34f" />
   <Project Path="RTemplates.Dynamic/RTemplates.Dynamic.csproj" />
   <Project Path="RTemplates.Tests/RTemplates.Tests.csproj" />
 </Solution>

@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\RTemplates.Core\RTemplates.Core.csproj" />
     <ProjectReference Include="..\RTemplates.Dynamic\RTemplates.Dynamic.csproj" />
   </ItemGroup>
 
