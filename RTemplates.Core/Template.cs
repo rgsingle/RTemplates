@@ -99,6 +99,9 @@ namespace RTemplates.Core
 
             do
             {
+                if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
+                    throw new TemplateParseException("'%}' expected", textPos);
+
                 if (CurrentToken() is StatementEnd)
                 {
                     NextToken();
@@ -109,9 +112,9 @@ namespace RTemplates.Core
                 NextToken();
             } while (currentChar != null);
 
-            var statement = rawText.Trim();
-            var statementPart = StatementPart.ParseBlock(_templateRaw, statement, textPos, out var endPosition);
+            var statementPart = StatementPart.ParseBlock(_templateRaw, rawText.Trim(), textPos, out var endPosition);
             SetTextPos(endPosition);
+
             return statementPart;
         }
 
