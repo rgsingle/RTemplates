@@ -27,27 +27,27 @@ namespace RTemplates.Dynamic
                 switch (Type.GetTypeCode(TypeHelper.GetNonNullableType(type)))
                 {
                     case TypeCode.SByte:
-                        return sbyte.Parse(text);
+                        return sbyte.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Byte:
-                        return byte.Parse(text);
+                        return byte.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Int16:
-                        return short.Parse(text);
+                        return short.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.UInt16:
-                        return ushort.Parse(text);
+                        return ushort.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Int32:
-                        return int.Parse(text);
+                        return int.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.UInt32:
-                        return uint.Parse(text);
+                        return uint.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Int64:
-                        return long.Parse(text);
+                        return long.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.UInt64:
-                        return ulong.Parse(text);
+                        return ulong.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Single:
-                        return float.Parse(text);
+                        return float.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Double:
-                        return double.Parse(text);
+                        return double.Parse(text, CultureInfo.InvariantCulture);
                     case TypeCode.Decimal:
-                        return decimal.Parse(text);
+                        return decimal.Parse(text, CultureInfo.InvariantCulture);
                 }
             }
             catch
@@ -211,15 +211,15 @@ namespace RTemplates.Dynamic
                 }
             }
 
-            if (qualifier is 'f' or 'F' && float.TryParse(text, out float @float))
+            if (qualifier is 'f' or 'F' && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float @float))
             {
                 return Expression.Constant(@float);
             }
-            else if (qualifier is 'm' or 'M' && decimal.TryParse(text, out decimal @decimal))
+            else if (qualifier is 'm' or 'M' && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out decimal @decimal))
             {
                 return Expression.Constant(@decimal);
             }
-            else if (double.TryParse(text, out double @double))
+            else if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double @double))
             {
                 return Expression.Constant(@double);
             }

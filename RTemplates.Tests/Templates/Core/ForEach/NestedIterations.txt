@@ -1,0 +1,1 @@
+[{% FOREACH group IN groups INDEX groupIndex %}{{ groupIndex }}:{% FOREACH item IN group INDEX itemIndex %}{{ itemIndex }}={{ item }};{% ENDFOREACH %}|{% ENDFOREACH %}]

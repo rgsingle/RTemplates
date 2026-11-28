@@ -13,6 +13,8 @@ public class BasicValidationTests
     [DataRow("UnterminatedComment.txt")]
     [DataRow("MissingEndIf.txt")]
     [DataRow("InvalidForEachIndex.txt")]
+    [DataRow("ForEachIndexCollision.txt")]
+    [DataRow("ForEachDefaultIndexCollision.txt")]
     [DataRow("RepeatedElse.txt")]
     [DataRow("ElseIfAfterElse.txt")]
     [DataRow("InvalidIncludeMappings.txt")]

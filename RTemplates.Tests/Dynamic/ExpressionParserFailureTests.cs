@@ -49,6 +49,13 @@ public class ExpressionParserFailureTests
     }
 
     [TestMethod]
+    public void EmptyCharacterLiteralThrowsExpressionParseException()
+    {
+        Assert.ThrowsExactly<ExpressionParseException>(() =>
+            new ExpressionParser("''", null).Parse(null));
+    }
+
+    [TestMethod]
     [DataRow("", 0)]
     [DataRow("abc", 0)]
     [DataRow("\"unclosed", 3)]

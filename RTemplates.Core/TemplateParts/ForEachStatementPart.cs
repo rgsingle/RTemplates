@@ -40,6 +40,9 @@ namespace RTemplates.Core.TemplateParts
             var iterationVariable = match.Groups[1].Value;
             var collectionVariable = match.Groups[2].Value;
             var indexVariable = match.Groups[3].Success ? match.Groups[3].Value : "index";
+            if (iterationVariable == indexVariable)
+                throw new TemplateParseException("FOREACH iteration and index variables must have different names", bodyStart);
+
             var body = new StringBuilder();
             var depth = 1;
             var expectedEnds = new Stack<string>();

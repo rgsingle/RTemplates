@@ -73,9 +73,9 @@ static int Run(string[] arguments)
     return 0;
 }
 
-static Dictionary<string, object> LoadContext(string? dataFile)
+static Dictionary<string, object?> LoadContext(string? dataFile)
 {
-    var context = new Dictionary<string, object>(StringComparer.Ordinal);
+    var context = new Dictionary<string, object?>(StringComparer.Ordinal);
     if (dataFile == null)
         return context;
 
@@ -90,7 +90,7 @@ static Dictionary<string, object> LoadContext(string? dataFile)
     return context;
 }
 
-static object ConvertJsonValue(JsonElement value)
+static object? ConvertJsonValue(JsonElement value)
 {
     return value.ValueKind switch
     {
@@ -106,7 +106,7 @@ static object ConvertJsonValue(JsonElement value)
         JsonValueKind.Number => value.GetDouble(),
         JsonValueKind.True => true,
         JsonValueKind.False => false,
-        JsonValueKind.Null => null!,
+        JsonValueKind.Null => null,
         _ => throw new JsonException($"Unsupported JSON value '{value.ValueKind}'.")
     };
 }

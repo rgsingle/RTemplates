@@ -380,10 +380,8 @@ namespace RTemplates.Dynamic
 
             if (currentToken.Text[0] == '\'')
             {
-                if (parsedStringValue.Length > 1)
-                {
+                if (parsedStringValue.Length != 1)
                     throw ParseError("Character literal must contain exactly one character");
-                }
 
                 NextToken();
                 return Expression.Constant(parsedStringValue[0]);

@@ -78,5 +78,30 @@ namespace RTemplates.Tests.Dynamic
             Assert.IsNull(NumberParser.ParseNumber("true", typeof(bool)));
             Assert.AreEqual(1.5m, NumberParser.ParseNumber("1.5", typeof(decimal)));
         }
+
+        [TestMethod]
+        public void NumericParsingUsesInvariantCulture()
+        {
+            var originalCulture = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+                var expression = new ExpressionParser("1.5", null).Parse(null);
+                var result = Expression.Lambda(expression).Compile().DynamicInvoke();
+                var singlePrecision = NumberParser.ParseRealLiteral(0, "1.5f", true);
+                var decimalPrecision = NumberParser.ParseRealLiteral(0, "1.5m", true);
+
+                Assert.AreEqual(1.5, result);
+                Assert.AreEqual(1.5f, Expression.Lambda(singlePrecision).Compile().DynamicInvoke());
+                Assert.AreEqual(1.5m, Expression.Lambda(decimalPrecision).Compile().DynamicInvoke());
+                Assert.AreEqual(1.5, NumberParser.ParseNumber("1.5", typeof(double)));
+                Assert.AreEqual(1.5m, NumberParser.ParseNumber("1.5", typeof(decimal)));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = originalCulture;
+            }
+        }
     }
 }

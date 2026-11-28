@@ -121,4 +121,22 @@ public class BasicForEachStatementTests
 
         Assert.AreEqual($"Items:{Environment.NewLine}1. Prepare{Environment.NewLine}2. Build{Environment.NewLine}3. Release{Environment.NewLine}", rendered);
     }
+
+    [TestMethod]
+    public void NestedForEachStatementsRetainOuterIndexAndResetInnerIndex()
+    {
+        var template = CoreTemplateFixture.Load("ForEach", "NestedIterations.txt");
+        var context = new Dictionary<string, object?>
+        {
+            ["groups"] = new[]
+            {
+                new[] { 1, 2 },
+                new[] { 3, 4, 5 }
+            }
+        };
+
+        var rendered = template.Render(context);
+
+        Assert.AreEqual("[0:0=1;1=2;|1:0=3;1=4;2=5;|]", rendered);
+    }
 }
