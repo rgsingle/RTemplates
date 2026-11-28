@@ -15,7 +15,7 @@ namespace RDocs.Tests.Dynamic
         [DataRow("var6 + var7", "Hello World! Hi!")]
         public void SimpleVariableTests(string expression, object value)
         {
-            var variables = new Dictionary<string, object>()
+            var variables = new Dictionary<string, object?>()
             {
                 { "var1", 0 },
                 { "var2", true },

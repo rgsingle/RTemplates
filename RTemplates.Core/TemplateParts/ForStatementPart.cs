@@ -2,7 +2,6 @@ using RTemplates.Core;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
-using System.Linq.Expressions;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -41,30 +40,29 @@ namespace RTemplates.Core.TemplateParts
             var upperBoundExpression = match.Groups[2].Value.Trim();
             var body = new StringBuilder();
             var depth = 1;
+            var expectedEnds = new Stack<string>();
+            expectedEnds.Push("ENDFOR");
             var segmentStart = bodyStart;
 
             while (segmentStart < templateText.Length)
             {
-                var statementStart = templateText.IndexOf("{%", segmentStart, StringComparison.Ordinal);
-                if (statementStart < 0)
-                    throw new TemplateParseException("ENDFOR expected", bodyStart);
+                var scannedStatement = ScanNextStatement(templateText, segmentStart, bodyStart, "ENDFOR expected");
+                var statementStart = scannedStatement.Start;
+                var statementEnd = scannedStatement.End;
+                var nestedStatement = scannedStatement.Text;
 
                 body.Append(templateText, segmentStart, statementStart - segmentStart);
-
-                var statementEnd = templateText.IndexOf("%}", statementStart + 2, StringComparison.Ordinal);
-                if (statementEnd < 0)
-                    throw new TemplateParseException("'%}' expected", statementStart);
-
-                var nestedStatement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
                 var statementLength = statementEnd - statementStart + 2;
 
                 if (IsBlockStart(nestedStatement))
                 {
                     body.Append(templateText, statementStart, statementLength);
+                    expectedEnds.Push(ExpectedBlockEnd(nestedStatement));
                     depth++;
                 }
                 else if (IsStatement(nestedStatement, "ENDFOR", out var endForArgument))
                 {
+                    EnsureMatchingBlockEnd(expectedEnds, nestedStatement, statementStart);
                     if (!string.IsNullOrWhiteSpace(endForArgument))
                         throw new TemplateParseException("ENDFOR does not accept arguments", statementStart);
 
@@ -83,6 +81,7 @@ namespace RTemplates.Core.TemplateParts
                 }
                 else if (IsBlockEnd(nestedStatement, out var endBlockArgument))
                 {
+                    EnsureMatchingBlockEnd(expectedEnds, nestedStatement, statementStart);
                     if (!string.IsNullOrWhiteSpace(endBlockArgument))
                         throw new TemplateParseException("Block end statement does not accept arguments", statementStart);
 
@@ -110,19 +109,19 @@ namespace RTemplates.Core.TemplateParts
             throw new TemplateParseException("ENDFOR expected", bodyStart);
         }
 
-        internal override string Render(Dictionary<string, object>? context)
+        internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             var parser = new ExpressionParser(_upperBoundExpression, context);
             var expression = parser.Parse(typeof(int));
-            var upperBound = Expression.Lambda(expression).Compile().DynamicInvoke();
+            var upperBound = ExpressionEvaluator.Evaluate(expression);
 
             if (upperBound is not int iterationCount)
                 throw new InvalidOperationException($"FOR upper bound '{_upperBoundExpression}' did not evaluate to an integer.");
 
             var rendered = new StringBuilder();
             var iterationContext = context == null
-                ? new Dictionary<string, object>()
-                : new Dictionary<string, object>(context);
+                ? new Dictionary<string, object?>()
+                : new Dictionary<string, object?>(context);
 
             for (var iteration = 0; iteration < iterationCount; iteration++)
             {

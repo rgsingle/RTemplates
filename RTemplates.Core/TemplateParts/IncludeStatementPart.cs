@@ -56,12 +56,12 @@ namespace RTemplates.Core.TemplateParts
             return new IncludeStatementPart(templatePath, baseDirectory, variableMappings);
         }
 
-        internal override string Render(Dictionary<string, object>? context)
+        internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             if (_variableMappings == null)
                 return _template.Render(context);
 
-            var includedContext = new Dictionary<string, object>();
+            var includedContext = new Dictionary<string, object?>();
             foreach (var (source, target) in _variableMappings)
             {
                 if (context == null || !context.TryGetValue(source, out var value))

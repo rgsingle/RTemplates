@@ -8,11 +8,18 @@ namespace RTemplates.Dynamic.Helpers
 {
     internal static class MethodFinder
     {
-        private class MethodData
+        private sealed class MethodCandidate
         {
-            public MethodBase MethodBase { get; set; }
-            public ParameterInfo[] Parameters { get; set; }
-            public Expression[] Args { get; set; }
+            internal MethodBase Method { get; }
+            internal ParameterInfo[] Parameters { get; }
+            internal Expression[] PromotedArguments { get; }
+
+            internal MethodCandidate(MethodBase method, ParameterInfo[] parameters, Expression[] promotedArguments)
+            {
+                Method = method;
+                Parameters = parameters;
+                PromotedArguments = promotedArguments;
+            }
         }
 
         public static Expression CallMethod(Expression? expression, MethodInfo methodToCall, Expression[] args)
@@ -98,9 +105,9 @@ namespace RTemplates.Dynamic.Helpers
             // Passing args by reference is now required with the params array support.
             var inlineArgs = args;
 
-            MethodData[] applicable = methods
-                .Select(m => new MethodData { MethodBase = m, Parameters = m.GetParameters() })
-                .Where(m => IsApplicable(m, inlineArgs))
+            MethodCandidate[] applicable = methods
+                .Select(candidate => TryCreateCandidate(candidate, inlineArgs))
+                .OfType<MethodCandidate>()
                 .ToArray();
 
             if (applicable.Length > 1)
@@ -115,33 +122,33 @@ namespace RTemplates.Dynamic.Helpers
 
             if (applicable.Length == 1)
             {
-                var methodData = applicable[0];
-                if (methodData.MethodBase is MethodInfo methodInfo)
+                var candidate = applicable[0];
+                if (candidate.Method is MethodInfo methodInfo)
                 {
                     method = methodInfo.GetBaseDefinition();
                 }
                 else
                 {
-                    method = methodData.MethodBase;
+                    method = candidate.Method;
                 }
 
-                if (args.Length == 0 || args.Length != methodData.Args.Length)
+                if (args.Length == 0 || args.Length != candidate.PromotedArguments.Length)
                 {
-                    args = methodData.Args;
+                    args = candidate.PromotedArguments;
                 }
                 else
                 {
                     for (var i = 0; i < args.Length; i++)
                     {
-                        if (args[i].Type != methodData.Args[i].Type &&
-                            args[i].Type.IsArray && methodData.Args[i].Type.IsArray &&
-                            args[i].Type != typeof(string) && methodData.Args[i].Type == typeof(object[]))
+                        if (args[i].Type != candidate.PromotedArguments[i].Type &&
+                            args[i].Type.IsArray && candidate.PromotedArguments[i].Type.IsArray &&
+                            args[i].Type != typeof(string) && candidate.PromotedArguments[i].Type == typeof(object[]))
                         {
                             args[i] = ExpressionHelper.ConvertAnyArrayToObjectArray(args[i]);
                         }
                         else
                         {
-                            args[i] = methodData.Args[i];
+                            args[i] = candidate.PromotedArguments[i];
                         }
                     }
                 }
@@ -233,85 +240,72 @@ namespace RTemplates.Dynamic.Helpers
         }
 
 
-        private static bool IsApplicable(MethodData method, Expression[] args)
+        private static MethodCandidate? TryCreateCandidate(MethodBase method, Expression[] args)
         {
-            bool isParamArray = method.Parameters.Length > 0 && method.Parameters.Last().IsDefined(typeof(ParamArrayAttribute), false);
+            var parameters = method.GetParameters();
+            var isParamArray = parameters.Length > 0 && parameters.Last().IsDefined(typeof(ParamArrayAttribute), false);
 
-            // if !paramArray, the number of parameter must be equal
-            // if paramArray, the last parameter is optional
-            if ((!isParamArray && method.Parameters.Length != args.Length) ||
-                (isParamArray && method.Parameters.Length - 1 > args.Length))
+            if ((!isParamArray && parameters.Length != args.Length) ||
+                (isParamArray && parameters.Length - 1 > args.Length))
             {
-                return false;
+                return null;
             }
 
-            Expression[] promotedArgs = new Expression[method.Parameters.Length];
-            for (int i = 0; i < method.Parameters.Length; i++)
+            var promotedArguments = new Expression[parameters.Length];
+            for (var i = 0; i < parameters.Length; i++)
             {
-                if (isParamArray && i == method.Parameters.Length - 1)
+                if (isParamArray && i == parameters.Length - 1)
                 {
-                    if (method.Parameters.Length == args.Length + 1
-                        || (method.Parameters.Length == args.Length && args[i] is ConstantExpression constantExpression && constantExpression.Value == null))
+                    if (parameters.Length == args.Length + 1 ||
+                        (parameters.Length == args.Length && args[i] is ConstantExpression { Value: null }))
                     {
-                        promotedArgs[promotedArgs.Length - 1] = Expression.Constant(null, method.Parameters.Last().ParameterType);
+                        promotedArguments[^1] = Expression.Constant(null, parameters[^1].ParameterType);
                     }
-                    else if (method.Parameters.Length == args.Length && method.Parameters.Last().ParameterType == args.Last().Type)
+                    else if (parameters.Length == args.Length && parameters[^1].ParameterType == args[^1].Type)
                     {
-                        promotedArgs[promotedArgs.Length - 1] = args.Last();
+                        promotedArguments[^1] = args[^1];
                     }
                     else
                     {
-                        var paramType = method.Parameters.Last().ParameterType;
-                        var paramElementType = paramType.GetElementType()!;
-
+                        var paramElementType = parameters[^1].ParameterType.GetElementType()!;
                         var arrayInitializerExpressions = new List<Expression>();
-
-                        for (int j = method.Parameters.Length - 1; j < args.Length; j++)
+                        for (var j = parameters.Length - 1; j < args.Length; j++)
                         {
                             var promotedExpression = ExpressionPromoter.Promote(args[j], paramElementType, false, true);
                             if (promotedExpression == null)
-                            {
-                                return false;
-                            }
+                                return null;
 
                             arrayInitializerExpressions.Add(promotedExpression);
                         }
 
-                        var paramExpression = Expression.NewArrayInit(paramElementType, arrayInitializerExpressions);
-
-                        promotedArgs[promotedArgs.Length - 1] = paramExpression;
+                        promotedArguments[^1] = Expression.NewArrayInit(paramElementType, arrayInitializerExpressions);
                     }
                 }
                 else
                 {
-                    var methodParameter = method.Parameters[i];
+                    var methodParameter = parameters[i];
                     if (methodParameter.IsOut && args[i] is ParameterExpression parameterExpression)
                     {
                         if (!parameterExpression.IsByRef)
-                        {
-                            return false;
-                        }
+                            return null;
 
-                        promotedArgs[i] = Expression.Parameter(methodParameter.ParameterType, methodParameter.Name);
+                        promotedArguments[i] = Expression.Parameter(methodParameter.ParameterType, methodParameter.Name);
                     }
                     else
                     {
                         var promotedExpression = ExpressionPromoter.Promote(args[i], methodParameter.ParameterType, false, true);
                         if (promotedExpression == null)
-                        {
-                            return false;
-                        }
+                            return null;
 
-                        promotedArgs[i] = promotedExpression;
+                        promotedArguments[i] = promotedExpression;
                     }
                 }
             }
 
-            method.Args = promotedArgs;
-            return true;
+            return new MethodCandidate(method, parameters, promotedArguments);
         }
 
-        private static bool FirstIsBetterThanSecond(Expression[] args, MethodData first, MethodData second)
+        private static bool FirstIsBetterThanSecond(Expression[] args, MethodCandidate first, MethodCandidate second)
         {
             // If args count is 0 -> parameterless method is better than a method with parameters
             if (args.Length == 0)

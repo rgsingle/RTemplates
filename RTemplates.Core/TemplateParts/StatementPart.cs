@@ -1,11 +1,33 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace RTemplates.Core.TemplateParts
 {
     internal abstract class StatementPart : TemplatePartBase
     {
+        protected readonly record struct ScannedStatement(int Start, int End, string Text);
+
         protected StatementPart(string raw) : base(raw)
         {
+        }
+
+        protected static ScannedStatement ScanNextStatement(
+            string templateText,
+            int segmentStart,
+            int bodyStart,
+            string missingStatementMessage)
+        {
+            var statementStart = templateText.IndexOf("{%", segmentStart, StringComparison.Ordinal);
+            if (statementStart < 0)
+                throw new TemplateParseException(missingStatementMessage, bodyStart);
+
+            var statementEnd = templateText.IndexOf("%}", statementStart + 2, StringComparison.Ordinal);
+            if (statementEnd < 0)
+                throw new TemplateParseException("'%}' expected", statementStart);
+
+            var statement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
+            return new ScannedStatement(statementStart, statementEnd, statement);
         }
 
         internal static StatementPart ParseBlock(
@@ -40,6 +62,31 @@ namespace RTemplates.Core.TemplateParts
             return IsStatement(statement, "IF", out _) ||
                 IsStatement(statement, "FOR", out _) ||
                 IsStatement(statement, "FOREACH", out _);
+        }
+
+        protected static string ExpectedBlockEnd(string statement)
+        {
+            if (IsStatement(statement, "IF", out _))
+                return "ENDIF";
+            if (IsStatement(statement, "FOR", out _))
+                return "ENDFOR";
+            if (IsStatement(statement, "FOREACH", out _))
+                return "ENDFOREACH";
+
+            throw new ArgumentException($"'{statement}' is not a block start statement.", nameof(statement));
+        }
+
+        protected static void EnsureMatchingBlockEnd(Stack<string> expectedEnds, string statement, int position)
+        {
+            var actualEnd = new[] { "ENDIF", "ENDFOR", "ENDFOREACH" }
+                .FirstOrDefault(name => IsStatement(statement, name, out _));
+            if (actualEnd == null)
+                throw new ArgumentException($"'{statement}' is not a block end statement.", nameof(statement));
+
+            if (expectedEnds.Peek() != actualEnd)
+                throw new TemplateParseException($"Expected '{expectedEnds.Peek()}' but found '{statement}'", position);
+
+            expectedEnds.Pop();
         }
 
         protected static bool IsBlockEnd(string statement, out string argument)

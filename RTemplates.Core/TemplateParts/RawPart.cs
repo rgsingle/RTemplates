@@ -8,6 +8,6 @@ namespace RTemplates.Core.TemplateParts
         {
         }
 
-        internal override string Render(Dictionary<string, object>? context) => _raw;
+        internal override string Render(IReadOnlyDictionary<string, object?>? context) => _raw;
     }
 }

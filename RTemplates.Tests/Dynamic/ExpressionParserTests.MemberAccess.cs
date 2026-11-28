@@ -13,7 +13,7 @@ namespace RDocs.Tests.Dynamic
         [DataRow("var1[0]", 'H')]
         public void SimpleMemberAccessTests(string expression, object value)
         {
-            var parser = new ExpressionParser(expression, new Dictionary<string, object>()
+            var parser = new ExpressionParser(expression, new Dictionary<string, object?>()
             {
                 { "var1", "Hello World" }
             });
@@ -33,9 +33,11 @@ namespace RDocs.Tests.Dynamic
         [DataRow("var1.ToUpper()", "HELLO WORLD")]
         [DataRow("var1.Substring(0, 2)", "He")]
         [DataRow("var1.Substring(6)", "World")]
+        [DataRow("var1.IndexOf('W')", 6)]
+        [DataRow("var1.IndexOf(\"World\")", 6)]
         public void SimpleFunctionCallAccessTests(string expression, object value)
         {
-            var parser = new ExpressionParser(expression, new Dictionary<string, object>()
+            var parser = new ExpressionParser(expression, new Dictionary<string, object?>()
             {
                 { "var1", "Hello World" }
             });

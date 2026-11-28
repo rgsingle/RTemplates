@@ -1,0 +1,1 @@
+{% IF enabled %}{% FOR index IN 1 %}Content{% ENDFOREACH %}{% ENDIF %}

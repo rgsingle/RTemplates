@@ -10,8 +10,8 @@ public class BasicIfStatementTests
     [DataRow(false, "")]
     public void IfStatementConditionallyIncludesTemplate(bool condition, string expected)
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Conditional.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "Conditional.txt");
+        var context = new Dictionary<string, object?>
         {
             ["enabled"] = condition
         };
@@ -26,8 +26,8 @@ public class BasicIfStatementTests
     [DataRow(16, "")]
     public void IfStatementUsesExpressionParserForCondition(int age, string expected)
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "ConditionParser.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "ConditionParser.txt");
+        var context = new Dictionary<string, object?>
         {
             ["age"] = age
         };
@@ -40,8 +40,8 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementSupportsElse()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Else.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "Else.txt");
+        var context = new Dictionary<string, object?>
         {
             ["enabled"] = false
         };
@@ -54,8 +54,8 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementSupportsNestedIf()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Nested.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "Nested.txt");
+        var context = new Dictionary<string, object?>
         {
             ["outer"] = true,
             ["inner"] = true
@@ -69,8 +69,8 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementSupportsElseIf()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "ElseIf.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "ElseIf.txt");
+        var context = new Dictionary<string, object?>
         {
             ["score"] = 85
         };
@@ -83,8 +83,8 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementElseIfFallsThroughToElse()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "ElseIfFallsThrough.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "ElseIfFallsThrough.txt");
+        var context = new Dictionary<string, object?>
         {
             ["score"] = 60
         };
@@ -92,6 +92,16 @@ public class BasicIfStatementTests
         var rendered = template.Render(context);
 
         Assert.AreEqual("F", rendered);
+    }
+
+    [TestMethod]
+    [DataRow("If", "MismatchedNestedEnd.txt")]
+    [DataRow("For", "MismatchedNestedEnd.txt")]
+    [DataRow("ForEach", "MismatchedNestedEnd.txt")]
+    public void BlockStatementsRejectMismatchedNestedBlockEnds(string category, string templateFile)
+    {
+        Assert.ThrowsExactly<TemplateParseException>(() =>
+            CoreTemplateFixture.Load(category, templateFile));
     }
 
     [TestMethod]
@@ -103,7 +113,7 @@ public class BasicIfStatementTests
     {
         try
         {
-            _ = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", templateFile));
+            _ = CoreTemplateFixture.Load("If", templateFile);
             Assert.Fail("A case-sensitive statement keyword should throw.");
         }
         catch (TemplateParseException)
@@ -116,8 +126,8 @@ public class BasicIfStatementTests
     [DataRow(false)]
     public void IfStatementWorksAcrossMultipleLines(bool enabled)
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "MultilineConditional.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "MultilineConditional.txt");
+        var context = new Dictionary<string, object?>
         {
             ["enabled"] = enabled
         };
@@ -134,8 +144,8 @@ public class BasicIfStatementTests
     [TestMethod]
     public void ElseIfStatementWorksAcrossMultipleLines()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "MultilineElseIf.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "MultilineElseIf.txt");
+        var context = new Dictionary<string, object?>
         {
             ["score"] = 85
         };
@@ -148,8 +158,8 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementCanIncludeExpressions()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Expression.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("If", "Expression.txt");
+        var context = new Dictionary<string, object?>
         {
             ["enabled"] = true,
             ["subtotal"] = 25,

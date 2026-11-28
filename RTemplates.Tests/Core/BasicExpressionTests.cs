@@ -13,7 +13,7 @@ public class BasicExpressionTests
     [DataRow("Modulo.txt", "2")]
     public void BasicArithmeticExpressionIsRendered(string templateFile, string expected)
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", templateFile));
+        var template = CoreTemplateFixture.Load("Expressions", templateFile);
 
         var rendered = template.Render(null);
 
@@ -25,8 +25,8 @@ public class BasicExpressionTests
     [DataRow("GreetingVariable.txt", "greeting", "Welcome")]
     public void StringVariableIsRendered(string templateFile, string variableName, string variableValue)
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", templateFile));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Expressions", templateFile);
+        var context = new Dictionary<string, object?>
         {
             [variableName] = variableValue
         };
@@ -39,8 +39,8 @@ public class BasicExpressionTests
     [TestMethod]
     public void IntegerVariableIsRendered()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", "IntegerVariable.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Expressions", "IntegerVariable.txt");
+        var context = new Dictionary<string, object?>
         {
             ["count"] = 42
         };
@@ -51,14 +51,26 @@ public class BasicExpressionTests
     }
 
     [TestMethod]
+    public void NullContextValueIsRepresentableAndRejectedWhenRendered()
+    {
+        var template = CoreTemplateFixture.Load("Expressions", "NameVariable.txt");
+        var context = new Dictionary<string, object?>
+        {
+            ["name"] = null
+        };
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(context));
+    }
+
+    [TestMethod]
     [DataRow("ContextAdd.txt", "30")]
     [DataRow("ContextSubtract.txt", "10")]
     [DataRow("ContextMultiply.txt", "200")]
     [DataRow("ContextDivide.txt", "2")]
     public void ArithmeticUsesVariablesFromRenderContext(string templateFile, string expected)
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", templateFile));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Expressions", templateFile);
+        var context = new Dictionary<string, object?>
         {
             ["left"] = 20,
             ["right"] = 10
@@ -72,8 +84,8 @@ public class BasicExpressionTests
     [TestMethod]
     public void ExpressionCanBeCombinedWithLiteralTextAndVariables()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", "Combined.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Expressions", "Combined.txt");
+        var context = new Dictionary<string, object?>
         {
             ["name"] = "Ada",
             ["subtotal"] = 25,

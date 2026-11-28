@@ -1,5 +1,4 @@
 using RTemplates.Core;
-using System.IO;
 
 namespace RTemplates.Tests.Core;
 
@@ -9,7 +8,7 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludeRendersStaticSubtemplateContent()
     {
-        var template = LoadTemplate("StaticInclude.txt");
+        var template = CoreTemplateFixture.Load("Include", "StaticInclude.txt");
 
         var rendered = template.Render(null);
 
@@ -19,7 +18,7 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludeResolvesStaticSubtemplateRelativeToSubfolder()
     {
-        var template = LoadTemplate("StaticSubfolderInclude.txt");
+        var template = CoreTemplateFixture.Load("Include", "StaticSubfolderInclude.txt");
 
         var rendered = template.Render(null);
 
@@ -29,8 +28,8 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludePassesTheCurrentContextToSubtemplate()
     {
-        var template = LoadTemplate("PassContext.txt");
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Include", "PassContext.txt");
+        var context = new Dictionary<string, object?>
         {
             ["name"] = "Ada",
             ["city"] = "London",
@@ -45,8 +44,8 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludeCanSelectAndRenameVariablesForSubtemplate()
     {
-        var template = LoadTemplate("RenameVariables.txt");
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Include", "RenameVariables.txt");
+        var context = new Dictionary<string, object?>
         {
             ["name"] = "Ada",
             ["city"] = "London",
@@ -63,8 +62,8 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludeCanBeUsedInsideIfStatement()
     {
-        var template = LoadTemplate("ConditionalInclude.txt");
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Include", "ConditionalInclude.txt");
+        var context = new Dictionary<string, object?>
         {
             ["showDetails"] = true,
             ["name"] = "Ada",
@@ -79,8 +78,8 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludeCanBeUsedInsideForEachStatement()
     {
-        var template = LoadTemplate("LoopInclude.txt");
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Include", "LoopInclude.txt");
+        var context = new Dictionary<string, object?>
         {
             ["values"] = new[] { 1, 2, 3 }
         };
@@ -93,8 +92,8 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludePassesCurrentForEachIterationToSubtemplate()
     {
-        var template = LoadTemplate("LoopPassesIteration.txt");
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("Include", "LoopPassesIteration.txt");
+        var context = new Dictionary<string, object?>
         {
             ["people"] = new[] { "Ada", "Grace", "Linus" }
         };
@@ -107,22 +106,12 @@ public class BasicIncludeStatementTests
     [TestMethod]
     public void IncludeRequiresMappedSourceVariablesToExist()
     {
-        var template = LoadTemplate("RenameVariables.txt");
+        var template = CoreTemplateFixture.Load("Include", "RenameVariables.txt");
 
-        Assert.ThrowsExactly<KeyNotFoundException>(() => template.Render(new Dictionary<string, object>
+        Assert.ThrowsExactly<KeyNotFoundException>(() => template.Render(new Dictionary<string, object?>
         {
             ["name"] = "Ada"
         }));
     }
 
-    private static Template LoadTemplate(string fileName)
-    {
-        var templatePath = Path.Combine(
-            AppContext.BaseDirectory,
-            "Templates",
-            "Core",
-            "Include",
-            fileName);
-        return new Template(templatePath);
-    }
 }

@@ -39,30 +39,29 @@ namespace RTemplates.Core.TemplateParts
             var collectionVariable = match.Groups[2].Value;
             var body = new StringBuilder();
             var depth = 1;
+            var expectedEnds = new Stack<string>();
+            expectedEnds.Push("ENDFOREACH");
             var segmentStart = bodyStart;
 
             while (segmentStart < templateText.Length)
             {
-                var statementStart = templateText.IndexOf("{%", segmentStart, StringComparison.Ordinal);
-                if (statementStart < 0)
-                    throw new TemplateParseException("ENDFOREACH expected", bodyStart);
+                var scannedStatement = ScanNextStatement(templateText, segmentStart, bodyStart, "ENDFOREACH expected");
+                var statementStart = scannedStatement.Start;
+                var statementEnd = scannedStatement.End;
+                var nestedStatement = scannedStatement.Text;
 
                 body.Append(templateText, segmentStart, statementStart - segmentStart);
-
-                var statementEnd = templateText.IndexOf("%}", statementStart + 2, StringComparison.Ordinal);
-                if (statementEnd < 0)
-                    throw new TemplateParseException("'%}' expected", statementStart);
-
-                var nestedStatement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
                 var statementLength = statementEnd - statementStart + 2;
 
                 if (IsBlockStart(nestedStatement))
                 {
                     body.Append(templateText, statementStart, statementLength);
+                    expectedEnds.Push(ExpectedBlockEnd(nestedStatement));
                     depth++;
                 }
                 else if (IsStatement(nestedStatement, "ENDFOREACH", out var endForeachArgument))
                 {
+                    EnsureMatchingBlockEnd(expectedEnds, nestedStatement, statementStart);
                     if (!string.IsNullOrWhiteSpace(endForeachArgument))
                         throw new TemplateParseException("ENDFOREACH does not accept arguments", statementStart);
 
@@ -81,6 +80,7 @@ namespace RTemplates.Core.TemplateParts
                 }
                 else if (IsBlockEnd(nestedStatement, out var endBlockArgument))
                 {
+                    EnsureMatchingBlockEnd(expectedEnds, nestedStatement, statementStart);
                     if (!string.IsNullOrWhiteSpace(endBlockArgument))
                         throw new TemplateParseException("Block end statement does not accept arguments", statementStart);
 
@@ -108,7 +108,7 @@ namespace RTemplates.Core.TemplateParts
             throw new TemplateParseException("ENDFOREACH expected", bodyStart);
         }
 
-        internal override string Render(Dictionary<string, object>? context)
+        internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             if (context == null || !context.TryGetValue(_collectionVariable, out var collection))
                 throw new KeyNotFoundException($"FOREACH collection variable '{_collectionVariable}' was not provided.");
@@ -117,11 +117,11 @@ namespace RTemplates.Core.TemplateParts
                 throw new InvalidOperationException($"FOREACH variable '{_collectionVariable}' must contain an array.");
 
             var rendered = new StringBuilder();
-            var iterationContext = new Dictionary<string, object>(context);
+            var iterationContext = new Dictionary<string, object?>(context);
 
             foreach (var item in array)
             {
-                iterationContext[_iterationVariable] = item!;
+                iterationContext[_iterationVariable] = item;
                 rendered.Append(Template.RenderParts(_bodyTemplate, iterationContext));
             }
 

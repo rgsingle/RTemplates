@@ -11,6 +11,6 @@ namespace RTemplates.Core.TemplateParts
             _raw = raw;
         }
 
-        internal abstract string Render(Dictionary<string, object>? context);
+        internal abstract string Render(IReadOnlyDictionary<string, object?>? context);
     }
 }

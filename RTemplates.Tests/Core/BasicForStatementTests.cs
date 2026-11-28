@@ -8,7 +8,7 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementIteratesToLiteralUpperBound()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "LiteralUpperBound.txt"));
+        var template = CoreTemplateFixture.Load("For", "LiteralUpperBound.txt");
 
         var rendered = template.Render(null);
 
@@ -18,8 +18,8 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementUsesUpperBoundFromContext()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "ContextUpperBound.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("For", "ContextUpperBound.txt");
+        var context = new Dictionary<string, object?>
         {
             ["count"] = 4
         };
@@ -33,8 +33,8 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementWithZeroUpperBoundRendersNothing()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "ZeroUpperBound.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("For", "ZeroUpperBound.txt");
+        var context = new Dictionary<string, object?>
         {
             ["count"] = 0
         };
@@ -47,8 +47,8 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementRendersMultilineBodyForEachIteration()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "MultilineIteration.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("For", "MultilineIteration.txt");
+        var context = new Dictionary<string, object?>
         {
             ["count"] = 2
         };
@@ -62,8 +62,8 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementRendersMultilineBodyForZeroIterations()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "MultilineZeroIterations.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("For", "MultilineZeroIterations.txt");
+        var context = new Dictionary<string, object?>
         {
             ["count"] = 0
         };
@@ -76,8 +76,8 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementCanContainIfStatement()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "NestedIf.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("For", "NestedIf.txt");
+        var context = new Dictionary<string, object?>
         {
             ["count"] = 4
         };

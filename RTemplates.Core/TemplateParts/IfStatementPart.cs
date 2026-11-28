@@ -2,7 +2,6 @@ using RTemplates.Core;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
-using System.Linq.Expressions;
 using System.Text;
 
 namespace RTemplates.Core.TemplateParts
@@ -54,27 +53,25 @@ namespace RTemplates.Core.TemplateParts
             var elseIfConditions = new List<string>();
             var activeTemplate = ifTemplate;
             var depth = 1;
+            var expectedEnds = new Stack<string>();
+            expectedEnds.Push("ENDIF");
             var hasElse = false;
             var segmentStart = bodyStart;
 
             while (segmentStart < templateText.Length)
             {
-                var statementStart = templateText.IndexOf("{%", segmentStart, StringComparison.Ordinal);
-                if (statementStart < 0)
-                    throw new TemplateParseException("ENDIF expected", bodyStart);
+                var scannedStatement = ScanNextStatement(templateText, segmentStart, bodyStart, "ENDIF expected");
+                var statementStart = scannedStatement.Start;
+                var statementEnd = scannedStatement.End;
+                var nestedStatement = scannedStatement.Text;
 
                 activeTemplate.Append(templateText, segmentStart, statementStart - segmentStart);
-
-                var statementEnd = templateText.IndexOf("%}", statementStart + 2, StringComparison.Ordinal);
-                if (statementEnd < 0)
-                    throw new TemplateParseException("'%}' expected", statementStart);
-
-                var nestedStatement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
                 var statementLength = statementEnd - statementStart + 2;
 
                 if (IsBlockStart(nestedStatement))
                 {
                     activeTemplate.Append(templateText, statementStart, statementLength);
+                    expectedEnds.Push(ExpectedBlockEnd(nestedStatement));
                     depth++;
                 }
                 else if (IsStatement(nestedStatement, "ELSEIF", out var elseIfCondition))
@@ -121,6 +118,7 @@ namespace RTemplates.Core.TemplateParts
                 }
                 else if (IsStatement(nestedStatement, "ENDIF", out var endifArgument))
                 {
+                    EnsureMatchingBlockEnd(expectedEnds, nestedStatement, statementStart);
                     if (!string.IsNullOrWhiteSpace(endifArgument))
                         throw new TemplateParseException("ENDIF does not accept arguments", statementStart);
 
@@ -149,6 +147,7 @@ namespace RTemplates.Core.TemplateParts
                 }
                 else if (IsBlockEnd(nestedStatement, out var endBlockArgument))
                 {
+                    EnsureMatchingBlockEnd(expectedEnds, nestedStatement, statementStart);
                     if (!string.IsNullOrWhiteSpace(endBlockArgument))
                         throw new TemplateParseException("Block end statement does not accept arguments", statementStart);
 
@@ -169,7 +168,7 @@ namespace RTemplates.Core.TemplateParts
             throw new TemplateParseException("ENDIF expected", bodyStart);
         }
 
-        internal override string Render(Dictionary<string, object>? context)
+        internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             if (EvaluateCondition(_condition, context))
                 return Template.RenderParts(_trueTemplate, context);
@@ -185,12 +184,11 @@ namespace RTemplates.Core.TemplateParts
                 : Template.RenderParts(_elseTemplate, context);
         }
 
-        private static bool EvaluateCondition(string condition, Dictionary<string, object>? context)
+        private static bool EvaluateCondition(string condition, IReadOnlyDictionary<string, object?>? context)
         {
             var parser = new ExpressionParser(condition, context);
             var expression = parser.Parse(typeof(bool));
-            var result = Expression.Lambda(expression).Compile().DynamicInvoke();
-            return result is true;
+            return ExpressionEvaluator.Evaluate(expression) is true;
         }
     }
 }

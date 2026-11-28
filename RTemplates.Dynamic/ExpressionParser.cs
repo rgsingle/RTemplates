@@ -11,22 +11,15 @@ namespace RTemplates.Dynamic
 {
     public class ExpressionParser
     {
-        private const char NumberDecimalSeparator = '.';
-        private static readonly char[] EscapeCharacters = ['\\', 'a', 'b', 'f', 'n', 'r', 't', 'v'];
-
-        private readonly string _text;
-        private readonly IDictionary<string, object> _variables;
-        private readonly IDictionary<string, object> _internalKeywords;
-        private readonly int _textLen;
-        private int _textPos;
-        private char _ch;
+        private readonly IReadOnlyDictionary<string, object?> _variables;
+        private readonly IReadOnlyDictionary<string, object> _internalKeywords;
+        private readonly ExpressionLexer _lexer;
         private Token currentToken;
 
-        public ExpressionParser(string expression, IDictionary<string, object>? variables)
+        public ExpressionParser(string expression, IReadOnlyDictionary<string, object?>? variables)
         {
-            _text = expression;
-            _textLen = _text.Length;
-            _variables = variables ?? new Dictionary<string, object>();
+            _variables = variables ?? new Dictionary<string, object?>();
+            _lexer = new ExpressionLexer(expression);
 
             _internalKeywords = new Dictionary<string, object>()
             {
@@ -35,14 +28,11 @@ namespace RTemplates.Dynamic
                 { "null", Expression.Constant(null) },
             };
 
-            SetTextPos(0);
             NextToken();
         }
 
         public Expression Parse(Type? resultType)
         {
-            int pos = _textPos;
-
             Expression? expr = ParseOrOperator();
 
             // Cast to result type
@@ -101,8 +91,6 @@ namespace RTemplates.Dynamic
         private Expression ParseLogicalAndOrOperator()
         {
             Expression left = ParseComparisonOperator();
-
-            var leftType = left.Type;
 
             while (currentToken.Id is TokenId.Ampersand or TokenId.Bar)
             {
@@ -684,12 +672,47 @@ namespace RTemplates.Dynamic
 
         private ExpressionParseException ParseError(string format, params object[] args)
         {
-            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _textPos);
+            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _lexer.TextPos);
         }
 
         #region Text Parser
 
         private void NextToken()
+        {
+            currentToken = _lexer.NextToken();
+        }
+
+        private void ValidateToken(TokenId tokenId, string? errorMessage = null)
+        {
+            if (currentToken.Id != tokenId)
+            {
+                throw ParseError(errorMessage ?? "Syntax error");
+            }
+        }
+
+        #endregion
+    }
+
+    internal sealed class ExpressionLexer
+    {
+        private const char NumberDecimalSeparator = '.';
+        private static readonly char[] EscapeCharacters = ['\\', 'a', 'b', 'f', 'n', 'r', 't', 'v'];
+
+        private readonly string _text;
+        private readonly int _textLen;
+        private int _textPos;
+        private char _ch;
+
+        internal ExpressionLexer(string text)
+        {
+            _text = text;
+            _textLen = _text.Length;
+            SetTextPos(0);
+        }
+
+        internal int TextPos => _textPos;
+
+        internal Token NextToken()
         {
             while (char.IsWhiteSpace(_ch))
             {
@@ -1056,9 +1079,12 @@ namespace RTemplates.Dynamic
                     throw ParseError("Syntax error '{0}'", _ch);
             }
 
-            currentToken.Pos = tokenPos;
-            currentToken.Text = _text.Substring(tokenPos, _textPos - tokenPos);
-            currentToken.Id = tokenId;
+            return new Token
+            {
+                Pos = tokenPos,
+                Text = _text.Substring(tokenPos, _textPos - tokenPos),
+                Id = tokenId
+            };
         }
 
         private char PeekNextChar()
@@ -1079,14 +1105,6 @@ namespace RTemplates.Dynamic
                 _textPos++;
             }
             _ch = _textPos < _textLen ? _text[_textPos] : '\0';
-        }
-
-        private void ValidateToken(TokenId tokenId, string? errorMessage = null)
-        {
-            if (currentToken.Id != tokenId)
-            {
-                throw ParseError(errorMessage ?? "Syntax error");
-            }
         }
 
         private void ValidateExpression()
@@ -1142,6 +1160,9 @@ namespace RTemplates.Dynamic
             return c is '0' or '1';
         }
 
-        #endregion
+        private ExpressionParseException ParseError(string format, params object[] args)
+        {
+            return new ExpressionParseException(string.Format(CultureInfo.CurrentCulture, format, args), _textPos);
+        }
     }
 }

@@ -1,7 +1,6 @@
 ﻿using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
-using System.Linq.Expressions;
 
 namespace RTemplates.Core.TemplateParts
 {
@@ -11,16 +10,15 @@ namespace RTemplates.Core.TemplateParts
         {
         }
 
-        internal override string Render(Dictionary<string, object>? context)
+        internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             var expressionParser = new ExpressionParser(_raw, context);
 
             var expression = expressionParser.Parse(null);
-
-            var result = Expression.Lambda(expression).Compile().DynamicInvoke();
+            var result = ExpressionEvaluator.Evaluate(expression);
 
             if (result == null)
-                throw new Exception($"Expression '{_raw}' returned null.");
+                throw new InvalidOperationException($"Expression '{_raw}' returned null.");
 
             return result.ToString()!;
         }

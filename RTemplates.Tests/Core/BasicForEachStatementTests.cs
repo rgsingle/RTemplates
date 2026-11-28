@@ -8,8 +8,8 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementRendersEveryArrayElement()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "Names.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("ForEach", "Names.txt");
+        var context = new Dictionary<string, object?>
         {
             ["names"] = new[] { "Ada", "Grace", "Linus" }
         };
@@ -23,8 +23,8 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementSupportsNumericArrayElements()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "Numbers.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("ForEach", "Numbers.txt");
+        var context = new Dictionary<string, object?>
         {
             ["values"] = new[] { 2, 4, 6 }
         };
@@ -37,8 +37,8 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementWithEmptyArrayRendersNothing()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "EmptyArray.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("ForEach", "EmptyArray.txt");
+        var context = new Dictionary<string, object?>
         {
             ["items"] = Array.Empty<string>()
         };
@@ -51,8 +51,8 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementCanContainIfStatement()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "NestedIf.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("ForEach", "NestedIf.txt");
+        var context = new Dictionary<string, object?>
         {
             ["values"] = new[] { 1, 3, 5 }
         };
@@ -65,8 +65,8 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementRendersMultilineBodyForEachIteration()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "MultilineIteration.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("ForEach", "MultilineIteration.txt");
+        var context = new Dictionary<string, object?>
         {
             ["names"] = new[] { "Ada", "Grace" }
         };
@@ -80,8 +80,8 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementRendersMultilineBodyForEmptyArray()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "MultilineEmptyArray.txt"));
-        var context = new Dictionary<string, object>
+        var template = CoreTemplateFixture.Load("ForEach", "MultilineEmptyArray.txt");
+        var context = new Dictionary<string, object?>
         {
             ["names"] = Array.Empty<string>()
         };

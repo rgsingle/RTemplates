@@ -8,7 +8,7 @@ public class BasicCommentTests
     [TestMethod]
     public void SimpleParsing()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "SimpleParsing.txt"));
+        var template = CoreTemplateFixture.Load("Comments", "SimpleParsing.txt");
 
         var rendered = template.Render(null);
         var indentation = new string('\t', 3);
@@ -21,7 +21,7 @@ public class BasicCommentTests
     [TestMethod]
     public void SingleLineCommentIsRemoved()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "SingleLine.txt"));
+        var template = CoreTemplateFixture.Load("Comments", "SingleLine.txt");
 
         var rendered = template.Render(null);
 
@@ -31,7 +31,7 @@ public class BasicCommentTests
     [TestMethod]
     public void InlineCommentIsRemovedWithoutLeavingTextInPlace()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Inline.txt"));
+        var template = CoreTemplateFixture.Load("Comments", "Inline.txt");
 
         var rendered = template.Render(null);
 
@@ -41,7 +41,7 @@ public class BasicCommentTests
     [TestMethod]
     public void EmptyCommentIsRemoved()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Empty.txt"));
+        var template = CoreTemplateFixture.Load("Comments", "Empty.txt");
 
         var rendered = template.Render(null);
 
@@ -51,7 +51,7 @@ public class BasicCommentTests
     [TestMethod]
     public void MultilineCommentIsRemoved()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Multiline.txt"));
+        var template = CoreTemplateFixture.Load("Comments", "Multiline.txt");
 
         var rendered = template.Render(null);
 
@@ -61,7 +61,7 @@ public class BasicCommentTests
     [TestMethod]
     public void MultipleCommentBlocksAreRemoved()
     {
-        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Multiple.txt"));
+        var template = CoreTemplateFixture.Load("Comments", "Multiple.txt");
 
         var rendered = template.Render(null);
 
