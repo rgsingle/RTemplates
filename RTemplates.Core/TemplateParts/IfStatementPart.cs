@@ -115,6 +115,10 @@ namespace RTemplates.Core.TemplateParts
                         activeTemplate.Append(templateText, statementStart, statementLength);
                     }
                 }
+                else if (IsStatement(nestedStatement, "INCLUDE", out _))
+                {
+                    activeTemplate.Append(templateText, statementStart, statementLength);
+                }
                 else if (IsStatement(nestedStatement, "ENDIF", out var endifArgument))
                 {
                     if (!string.IsNullOrWhiteSpace(endifArgument))

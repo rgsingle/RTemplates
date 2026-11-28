@@ -92,6 +92,10 @@ namespace RTemplates.Core.TemplateParts
                     body.Append(templateText, statementStart, statementLength);
                     depth--;
                 }
+                else if (IsStatement(nestedStatement, "INCLUDE", out _))
+                {
+                    body.Append(templateText, statementStart, statementLength);
+                }
                 else
                 {
                     if (depth == 1)

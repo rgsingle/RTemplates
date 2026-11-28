@@ -1,0 +1,1 @@
+{% INCLUDE "RenameVariablesChild.txt" WITH name AS displayName, city AS location %}

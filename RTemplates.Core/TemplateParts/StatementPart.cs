@@ -29,6 +29,9 @@ namespace RTemplates.Core.TemplateParts
             if (IsStatement(statement, "FOREACH", out var foreachArguments))
                 return ForEachStatementPart.Parse(templateText, foreachArguments, baseDirectory, bodyStart, out endPosition);
 
+            if (IsStatement(statement, "INCLUDE", out var includeArguments))
+                return IncludeStatementPart.Parse(includeArguments, baseDirectory, bodyStart, out endPosition);
+
             throw new TemplateParseException($"Unknown statement '{statement}'", bodyStart);
         }
 
