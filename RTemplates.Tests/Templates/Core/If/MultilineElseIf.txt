@@ -1,0 +1,7 @@
+{% IF score >= 90 %}
+A
+{% ELSEIF score >= 80 %}
+B
+{% ELSE %}
+F
+{% ENDIF %}

@@ -1,0 +1,6 @@
+Hello World!
+			{# This is a comment 
+				A long multiline comment
+			#}
+			This is a template.
+			This is more of a template.

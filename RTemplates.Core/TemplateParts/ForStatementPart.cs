@@ -1,3 +1,4 @@
+using RTemplates.Core;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
@@ -15,19 +16,20 @@ namespace RTemplates.Core.TemplateParts
 
         private readonly string _iterationVariable;
         private readonly string _upperBoundExpression;
-        private readonly Template _bodyTemplate;
+        private readonly IReadOnlyList<TemplatePartBase> _bodyTemplate;
 
-        private ForStatementPart(string iterationVariable, string upperBoundExpression, string body) : base(
+        private ForStatementPart(string iterationVariable, string upperBoundExpression, string body, string? baseDirectory) : base(
             "FOR " + iterationVariable + " IN " + upperBoundExpression)
         {
             _iterationVariable = iterationVariable;
             _upperBoundExpression = upperBoundExpression;
-            _bodyTemplate = new Template(body);
+            _bodyTemplate = Template.ParseParts(body, baseDirectory);
         }
 
         internal static ForStatementPart Parse(
             string templateText,
             string arguments,
+            string? baseDirectory,
             int bodyStart,
             out int endPosition)
         {
@@ -72,7 +74,8 @@ namespace RTemplates.Core.TemplateParts
                         return new ForStatementPart(
                             iterationVariable,
                             upperBoundExpression,
-                            body.ToString());
+                            body.ToString(),
+                            baseDirectory);
                     }
 
                     body.Append(templateText, statementStart, statementLength);
@@ -120,7 +123,7 @@ namespace RTemplates.Core.TemplateParts
             for (var iteration = 0; iteration < iterationCount; iteration++)
             {
                 iterationContext[_iterationVariable] = iteration;
-                rendered.Append(_bodyTemplate.Render(iterationContext));
+                rendered.Append(Template.RenderParts(_bodyTemplate, iterationContext));
             }
 
             return rendered.ToString();

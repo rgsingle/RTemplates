@@ -1,0 +1,1 @@
+{% IF outer %}{% IF inner %}Both{% ELSE %}Outer only{% ENDIF %}{% ELSE %}Neither{% ENDIF %}

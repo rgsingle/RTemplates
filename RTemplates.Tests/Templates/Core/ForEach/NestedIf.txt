@@ -1,0 +1,1 @@
+{% FOREACH value IN values %}{% IF value > 2 %}{{value}}{% ENDIF %}{% ENDFOREACH %}

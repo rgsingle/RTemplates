@@ -1,0 +1,1 @@
+Before{% IF enabled %}Included{% ENDIF %}After

@@ -8,22 +8,20 @@ public class BasicCommentTests
     [TestMethod]
     public void SimpleParsing()
     {
-        var template = new Template(@"Hello World!
-            {# This is a comment 
-                A long multiline comment
-            #}
-            This is a template.
-            This is more of a template.");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "SimpleParsing.txt"));
 
         var rendered = template.Render(null);
+        var indentation = new string('\t', 3);
 
-        Assert.AreEqual("Hello World!\n            \n            This is a template.\n            This is more of a template.", rendered);
+        Assert.AreEqual(
+            $"Hello World!{Environment.NewLine}{indentation}{Environment.NewLine}{indentation}This is a template.{Environment.NewLine}{indentation}This is more of a template.",
+            rendered);
     }
 
     [TestMethod]
     public void SingleLineCommentIsRemoved()
     {
-        var template = new Template("Before {# one-line comment #} After");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "SingleLine.txt"));
 
         var rendered = template.Render(null);
 
@@ -33,7 +31,7 @@ public class BasicCommentTests
     [TestMethod]
     public void InlineCommentIsRemovedWithoutLeavingTextInPlace()
     {
-        var template = new Template("Hello{# comment #}World");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Inline.txt"));
 
         var rendered = template.Render(null);
 
@@ -43,7 +41,7 @@ public class BasicCommentTests
     [TestMethod]
     public void EmptyCommentIsRemoved()
     {
-        var template = new Template("Before{##}After");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Empty.txt"));
 
         var rendered = template.Render(null);
 
@@ -53,17 +51,17 @@ public class BasicCommentTests
     [TestMethod]
     public void MultilineCommentIsRemoved()
     {
-        var template = new Template("Before\n{# line one\nline two\nline three #}\nAfter");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Multiline.txt"));
 
         var rendered = template.Render(null);
 
-        Assert.AreEqual("Before\n\nAfter", rendered);
+        Assert.AreEqual($"Before{Environment.NewLine}{Environment.NewLine}After", rendered);
     }
 
     [TestMethod]
     public void MultipleCommentBlocksAreRemoved()
     {
-        var template = new Template("A{# first #}B{#\nsecond\n#}C");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Comments", "Multiple.txt"));
 
         var rendered = template.Render(null);
 

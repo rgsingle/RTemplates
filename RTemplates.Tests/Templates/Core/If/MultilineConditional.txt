@@ -1,0 +1,5 @@
+Header
+{% IF enabled %}
+  Included
+{% ENDIF %}
+Footer

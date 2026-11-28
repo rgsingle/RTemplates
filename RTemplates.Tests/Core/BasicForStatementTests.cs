@@ -8,7 +8,7 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementIteratesToLiteralUpperBound()
     {
-        var template = new Template("{% FOR i IN 3 %}{{i}}{% ENDFOR %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "LiteralUpperBound.txt"));
 
         var rendered = template.Render(null);
 
@@ -18,7 +18,7 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementUsesUpperBoundFromContext()
     {
-        var template = new Template("{% FOR index IN count %}[{{index}}]{% ENDFOR %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "ContextUpperBound.txt"));
         var context = new Dictionary<string, object>
         {
             ["count"] = 4
@@ -33,7 +33,7 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementWithZeroUpperBoundRendersNothing()
     {
-        var template = new Template("Before{% FOR i IN count %}{{i}}{% ENDFOR %}After");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "ZeroUpperBound.txt"));
         var context = new Dictionary<string, object>
         {
             ["count"] = 0
@@ -47,21 +47,22 @@ public class BasicForStatementTests
     [TestMethod]
     public void ForStatementRendersMultilineBodyForEachIteration()
     {
-        var template = new Template("Start\n{% FOR i IN count %}\n  Item {{i}}\n{% ENDFOR %}\nEnd");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "MultilineIteration.txt"));
         var context = new Dictionary<string, object>
         {
             ["count"] = 2
         };
 
         var rendered = template.Render(context);
+        var newline = Environment.NewLine;
 
-        Assert.AreEqual("Start\n\n  Item 0\n\n  Item 1\n\nEnd", rendered);
+        Assert.AreEqual($"Start{newline}{newline}  Item 0{newline}{newline}  Item 1{newline}{newline}End", rendered);
     }
 
     [TestMethod]
     public void ForStatementRendersMultilineBodyForZeroIterations()
     {
-        var template = new Template("Start\n{% FOR i IN count %}\n  Item {{i}}\n{% ENDFOR %}\nEnd");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "MultilineZeroIterations.txt"));
         var context = new Dictionary<string, object>
         {
             ["count"] = 0
@@ -69,13 +70,13 @@ public class BasicForStatementTests
 
         var rendered = template.Render(context);
 
-        Assert.AreEqual("Start\n\nEnd", rendered);
+        Assert.AreEqual($"Start{Environment.NewLine}{Environment.NewLine}End", rendered);
     }
 
     [TestMethod]
     public void ForStatementCanContainIfStatement()
     {
-        var template = new Template("{% FOR i IN count %}{% IF i > 1 %}{{i}}{% ENDIF %}{% ENDFOR %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "For", "NestedIf.txt"));
         var context = new Dictionary<string, object>
         {
             ["count"] = 4

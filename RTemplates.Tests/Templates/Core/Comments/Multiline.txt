@@ -1,0 +1,5 @@
+Before
+{# line one
+line two
+line three #}
+After

@@ -11,6 +11,7 @@ namespace RTemplates.Core.TemplateParts
         internal static StatementPart ParseBlock(
             string templateText,
             string statement,
+            string? baseDirectory,
             int bodyStart,
             out int endPosition)
         {
@@ -19,14 +20,14 @@ namespace RTemplates.Core.TemplateParts
                 if (string.IsNullOrWhiteSpace(condition))
                     throw new TemplateParseException("IF statement requires a condition", bodyStart);
 
-                return IfStatementPart.Parse(templateText, condition, bodyStart, out endPosition);
+                return IfStatementPart.Parse(templateText, condition, baseDirectory, bodyStart, out endPosition);
             }
 
             if (IsStatement(statement, "FOR", out var forArguments))
-                return ForStatementPart.Parse(templateText, forArguments, bodyStart, out endPosition);
+                return ForStatementPart.Parse(templateText, forArguments, baseDirectory, bodyStart, out endPosition);
 
             if (IsStatement(statement, "FOREACH", out var foreachArguments))
-                return ForEachStatementPart.Parse(templateText, foreachArguments, bodyStart, out endPosition);
+                return ForEachStatementPart.Parse(templateText, foreachArguments, baseDirectory, bodyStart, out endPosition);
 
             throw new TemplateParseException($"Unknown statement '{statement}'", bodyStart);
         }

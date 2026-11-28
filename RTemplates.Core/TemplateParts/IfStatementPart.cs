@@ -1,3 +1,4 @@
+using RTemplates.Core;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
@@ -11,37 +12,39 @@ namespace RTemplates.Core.TemplateParts
         private sealed class Branch
         {
             internal string Condition { get; }
-            internal Template Template { get; }
+            internal IReadOnlyList<TemplatePartBase> TemplateParts { get; }
 
-            internal Branch(string condition, string templateText)
+            internal Branch(string condition, string templateText, string? baseDirectory)
             {
                 Condition = condition;
-                Template = new Template(templateText);
+                TemplateParts = Template.ParseParts(templateText, baseDirectory);
             }
         }
 
         private readonly string _condition;
-        private readonly Template _trueTemplate;
+        private readonly IReadOnlyList<TemplatePartBase> _trueTemplate;
         private readonly IReadOnlyList<Branch> _elseIfBranches;
-        private readonly Template? _elseTemplate;
+        private readonly IReadOnlyList<TemplatePartBase>? _elseTemplate;
 
         private IfStatementPart(
             string condition,
             string trueTemplate,
             IReadOnlyList<Branch> elseIfBranches,
-            string elseTemplate) : base("IF " + condition)
+            string elseTemplate,
+            string? baseDirectory) : base("IF " + condition)
         {
             _condition = condition;
-            _trueTemplate = new Template(trueTemplate);
+            _trueTemplate = Template.ParseParts(trueTemplate, baseDirectory);
             _elseIfBranches = elseIfBranches;
             _elseTemplate = string.IsNullOrEmpty(elseTemplate)
                 ? null
-                : new Template(elseTemplate);
+                : Template.ParseParts(elseTemplate, baseDirectory);
         }
 
         internal static IfStatementPart Parse(
             string templateText,
             string condition,
+            string? baseDirectory,
             int bodyStart,
             out int endPosition)
         {
@@ -122,7 +125,10 @@ namespace RTemplates.Core.TemplateParts
                         var elseIfBranches = new List<Branch>();
                         for (var i = 0; i < elseIfConditions.Count; i++)
                         {
-                            elseIfBranches.Add(new Branch(elseIfConditions[i], elseIfTemplates[i].ToString()));
+                            elseIfBranches.Add(new Branch(
+                                elseIfConditions[i],
+                                elseIfTemplates[i].ToString(),
+                                baseDirectory));
                         }
 
                         endPosition = statementEnd + 2;
@@ -130,7 +136,8 @@ namespace RTemplates.Core.TemplateParts
                             condition,
                             ifTemplate.ToString(),
                             elseIfBranches,
-                            elseTemplate.ToString());
+                            elseTemplate.ToString(),
+                            baseDirectory);
                     }
 
                     activeTemplate.Append(templateText, statementStart, statementLength);
@@ -161,15 +168,17 @@ namespace RTemplates.Core.TemplateParts
         internal override string Render(Dictionary<string, object>? context)
         {
             if (EvaluateCondition(_condition, context))
-                return _trueTemplate.Render(context);
+                return Template.RenderParts(_trueTemplate, context);
 
             foreach (var branch in _elseIfBranches)
             {
                 if (EvaluateCondition(branch.Condition, context))
-                    return branch.Template.Render(context);
+                    return Template.RenderParts(branch.TemplateParts, context);
             }
 
-            return _elseTemplate?.Render(context) ?? string.Empty;
+            return _elseTemplate == null
+                ? string.Empty
+                : Template.RenderParts(_elseTemplate, context);
         }
 
         private static bool EvaluateCondition(string condition, Dictionary<string, object>? context)

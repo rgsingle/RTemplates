@@ -1,5 +1,5 @@
+using RTemplates.Core;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -14,19 +14,20 @@ namespace RTemplates.Core.TemplateParts
 
         private readonly string _iterationVariable;
         private readonly string _collectionVariable;
-        private readonly Template _bodyTemplate;
+        private readonly IReadOnlyList<TemplatePartBase> _bodyTemplate;
 
-        private ForEachStatementPart(string iterationVariable, string collectionVariable, string body) : base(
+        private ForEachStatementPart(string iterationVariable, string collectionVariable, string body, string? baseDirectory) : base(
             "FOREACH " + iterationVariable + " IN " + collectionVariable)
         {
             _iterationVariable = iterationVariable;
             _collectionVariable = collectionVariable;
-            _bodyTemplate = new Template(body);
+            _bodyTemplate = Template.ParseParts(body, baseDirectory);
         }
 
         internal static ForEachStatementPart Parse(
             string templateText,
             string arguments,
+            string? baseDirectory,
             int bodyStart,
             out int endPosition)
         {
@@ -71,7 +72,8 @@ namespace RTemplates.Core.TemplateParts
                         return new ForEachStatementPart(
                             iterationVariable,
                             collectionVariable,
-                            body.ToString());
+                            body.ToString(),
+                            baseDirectory);
                     }
 
                     body.Append(templateText, statementStart, statementLength);
@@ -116,7 +118,7 @@ namespace RTemplates.Core.TemplateParts
             foreach (var item in array)
             {
                 iterationContext[_iterationVariable] = item!;
-                rendered.Append(_bodyTemplate.Render(iterationContext));
+                rendered.Append(Template.RenderParts(_bodyTemplate, iterationContext));
             }
 
             return rendered.ToString();

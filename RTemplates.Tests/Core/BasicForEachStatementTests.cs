@@ -8,7 +8,7 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementRendersEveryArrayElement()
     {
-        var template = new Template("{% FOREACH name IN names %}{{name}} {% ENDFOREACH %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "Names.txt"));
         var context = new Dictionary<string, object>
         {
             ["names"] = new[] { "Ada", "Grace", "Linus" }
@@ -23,7 +23,7 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementSupportsNumericArrayElements()
     {
-        var template = new Template("{% FOREACH value IN values %}[{{value}}]{% ENDFOREACH %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "Numbers.txt"));
         var context = new Dictionary<string, object>
         {
             ["values"] = new[] { 2, 4, 6 }
@@ -37,7 +37,7 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementWithEmptyArrayRendersNothing()
     {
-        var template = new Template("Before{% FOREACH item IN items %}{{item}}{% ENDFOREACH %}After");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "EmptyArray.txt"));
         var context = new Dictionary<string, object>
         {
             ["items"] = Array.Empty<string>()
@@ -51,7 +51,7 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementCanContainIfStatement()
     {
-        var template = new Template("{% FOREACH value IN values %}{% IF value > 2 %}{{value}}{% ENDIF %}{% ENDFOREACH %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "NestedIf.txt"));
         var context = new Dictionary<string, object>
         {
             ["values"] = new[] { 1, 3, 5 }
@@ -65,21 +65,22 @@ public class BasicForEachStatementTests
     [TestMethod]
     public void ForEachStatementRendersMultilineBodyForEachIteration()
     {
-        var template = new Template("Start\n{% FOREACH name IN names %}\n  Hello {{name}}\n{% ENDFOREACH %}\nEnd");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "MultilineIteration.txt"));
         var context = new Dictionary<string, object>
         {
             ["names"] = new[] { "Ada", "Grace" }
         };
 
         var rendered = template.Render(context);
+        var newline = Environment.NewLine;
 
-        Assert.AreEqual("Start\n\n  Hello Ada\n\n  Hello Grace\n\nEnd", rendered);
+        Assert.AreEqual($"Start{newline}{newline}  Hello Ada{newline}{newline}  Hello Grace{newline}{newline}End", rendered);
     }
 
     [TestMethod]
     public void ForEachStatementRendersMultilineBodyForEmptyArray()
     {
-        var template = new Template("Start\n{% FOREACH name IN names %}\n  Hello {{name}}\n{% ENDFOREACH %}\nEnd");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "ForEach", "MultilineEmptyArray.txt"));
         var context = new Dictionary<string, object>
         {
             ["names"] = Array.Empty<string>()
@@ -87,6 +88,6 @@ public class BasicForEachStatementTests
 
         var rendered = template.Render(context);
 
-        Assert.AreEqual("Start\n\nEnd", rendered);
+        Assert.AreEqual($"Start{Environment.NewLine}{Environment.NewLine}End", rendered);
     }
 }

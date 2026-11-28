@@ -1,0 +1,5 @@
+Start
+{% FOREACH name IN names %}
+  Hello {{name}}
+{% ENDFOREACH %}
+End

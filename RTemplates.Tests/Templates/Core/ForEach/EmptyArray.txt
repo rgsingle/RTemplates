@@ -1,0 +1,1 @@
+Before{% FOREACH item IN items %}{{item}}{% ENDFOREACH %}After

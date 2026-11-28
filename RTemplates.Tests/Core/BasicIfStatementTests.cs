@@ -10,7 +10,7 @@ public class BasicIfStatementTests
     [DataRow(false, "")]
     public void IfStatementConditionallyIncludesTemplate(bool condition, string expected)
     {
-        var template = new Template("Before{% IF enabled %}Included{% ENDIF %}After");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Conditional.txt"));
         var context = new Dictionary<string, object>
         {
             ["enabled"] = condition
@@ -22,11 +22,11 @@ public class BasicIfStatementTests
     }
 
     [TestMethod]
-    [DataRow("age >= 18", 20, "Adult")]
-    [DataRow("age >= 18", 16, "")]
-    public void IfStatementUsesExpressionParserForCondition(string expression, int age, string expected)
+    [DataRow(20, "Adult")]
+    [DataRow(16, "")]
+    public void IfStatementUsesExpressionParserForCondition(int age, string expected)
     {
-        var template = new Template("{% IF " + expression + " %}" + expected + "{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "ConditionParser.txt"));
         var context = new Dictionary<string, object>
         {
             ["age"] = age
@@ -40,7 +40,7 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementSupportsElse()
     {
-        var template = new Template("{% IF enabled %}Enabled{% ELSE %}Disabled{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Else.txt"));
         var context = new Dictionary<string, object>
         {
             ["enabled"] = false
@@ -54,7 +54,7 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementSupportsNestedIf()
     {
-        var template = new Template("{% IF outer %}{% IF inner %}Both{% ELSE %}Outer only{% ENDIF %}{% ELSE %}Neither{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Nested.txt"));
         var context = new Dictionary<string, object>
         {
             ["outer"] = true,
@@ -69,7 +69,7 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementSupportsElseIf()
     {
-        var template = new Template("{% IF score >= 90 %}A{% ELSEIF score >= 80 %}B{% ELSEIF score >= 70 %}C{% ELSE %}F{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "ElseIf.txt"));
         var context = new Dictionary<string, object>
         {
             ["score"] = 85
@@ -83,7 +83,7 @@ public class BasicIfStatementTests
     [TestMethod]
     public void IfStatementElseIfFallsThroughToElse()
     {
-        var template = new Template("{% IF score >= 90 %}A{% ELSEIF score >= 80 %}B{% ELSE %}F{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "ElseIfFallsThrough.txt"));
         var context = new Dictionary<string, object>
         {
             ["score"] = 60
@@ -95,24 +95,15 @@ public class BasicIfStatementTests
     }
 
     [TestMethod]
-    [DataRow("if")]
-    [DataRow("else")]
-    [DataRow("elseif")]
-    [DataRow("endif")]
-    public void StatementKeywordsAreCaseSensitive(string keyword)
+    [DataRow("LowerIf.txt")]
+    [DataRow("LowerElse.txt")]
+    [DataRow("LowerElseIf.txt")]
+    [DataRow("LowerEndIf.txt")]
+    public void StatementKeywordsAreCaseSensitive(string templateFile)
     {
-        var templateText = keyword switch
-        {
-            "if" => "{% if true %}text{% endif %}",
-            "else" => "{% IF true %}text{% else %}fallback{% ENDIF %}",
-            "elseif" => "{% IF false %}text{% elseif true %}fallback{% ENDIF %}",
-            "endif" => "{% IF true %}text{% endif %}",
-            _ => throw new ArgumentOutOfRangeException(nameof(keyword))
-        };
-
         try
         {
-            _ = new Template(templateText);
+            _ = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", templateFile));
             Assert.Fail("A case-sensitive statement keyword should throw.");
         }
         catch (TemplateParseException)
@@ -121,17 +112,21 @@ public class BasicIfStatementTests
     }
 
     [TestMethod]
-    [DataRow(true, "Header\n\n  Included\n\nFooter")]
-    [DataRow(false, "Header\n\nFooter")]
-    public void IfStatementWorksAcrossMultipleLines(bool enabled, string expected)
+    [DataRow(true)]
+    [DataRow(false)]
+    public void IfStatementWorksAcrossMultipleLines(bool enabled)
     {
-        var template = new Template("Header\n{% IF enabled %}\n  Included\n{% ENDIF %}\nFooter");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "MultilineConditional.txt"));
         var context = new Dictionary<string, object>
         {
             ["enabled"] = enabled
         };
 
         var rendered = template.Render(context);
+        var newline = Environment.NewLine;
+        var expected = enabled
+            ? $"Header{newline}{newline}  Included{newline}{newline}Footer"
+            : $"Header{newline}{newline}Footer";
 
         Assert.AreEqual(expected, rendered);
     }
@@ -139,11 +134,7 @@ public class BasicIfStatementTests
     [TestMethod]
     public void ElseIfStatementWorksAcrossMultipleLines()
     {
-        var template = new Template(
-            "{% IF score >= 90 %}\nA\n" +
-            "{% ELSEIF score >= 80 %}\nB\n" +
-            "{% ELSE %}\nF\n" +
-            "{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "MultilineElseIf.txt"));
         var context = new Dictionary<string, object>
         {
             ["score"] = 85
@@ -151,13 +142,13 @@ public class BasicIfStatementTests
 
         var rendered = template.Render(context);
 
-        Assert.AreEqual("\nB\n", rendered);
+        Assert.AreEqual($"{Environment.NewLine}B{Environment.NewLine}", rendered);
     }
 
     [TestMethod]
     public void IfStatementCanIncludeExpressions()
     {
-        var template = new Template("{% IF enabled %}Total: {{subtotal + tax}}{% ENDIF %}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "If", "Expression.txt"));
         var context = new Dictionary<string, object>
         {
             ["enabled"] = true,

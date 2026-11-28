@@ -1,7 +1,7 @@
 ﻿using RTemplates.Core.TemplateParts;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
+using System.IO;
 
 namespace RTemplates.Core
 {
@@ -16,199 +16,232 @@ namespace RTemplates.Core
 
         private readonly string _templateRaw;
         private readonly int _textLen;
-        private readonly IEnumerable<TemplatePartBase> _templateParts;
+        private readonly IReadOnlyList<TemplatePartBase> _templateParts;
 
         private int textPos;
         private char? currentChar;
 
-        public Template(string templateRaw)
+        public string? BaseDirectory { get; }
+
+        public Template(string templatePath)
         {
-            _templateRaw = templateRaw;
-            _textLen = templateRaw.Length;
-            SetTextPos(0);
+            ArgumentNullException.ThrowIfNull(templatePath);
 
-            var parts = new List<TemplatePartBase>();
+            var fullPath = Path.GetFullPath(templatePath);
+            if (!File.Exists(fullPath))
+                throw new FileNotFoundException($"Template file '{templatePath}' was not found.", fullPath);
 
-            do
-            {
-                var part = ParseNextPart();
+            BaseDirectory = Path.GetDirectoryName(fullPath);
+            _templateRaw = File.ReadAllText(fullPath);
+            _textLen = _templateRaw.Length;
+            _templateParts = ParseTemplate();
+        }
 
-                if (part != null)
-                    parts.Add(part);
-                else
-                    break;
-
-            } while (textPos < _textLen);
-
-            _templateParts = parts.ToArray();
+        private Template(string templateText, string? baseDirectory)
+        {
+            BaseDirectory = baseDirectory;
+            _templateRaw = templateText;
+            _textLen = templateText.Length;
+            _templateParts = ParseTemplate();
         }
 
         public string Render(Dictionary<string, object>? context)
         {
-            var ret = "";
+            return RenderParts(_templateParts, context);
+        }
 
-            foreach (var part in _templateParts)
-            {
-                ret += part.Render(context);
-            }
+        internal static IReadOnlyList<TemplatePartBase> ParseParts(string templateText, string? baseDirectory)
+        {
+            var template = new Template(templateText, baseDirectory);
+            return template._templateParts;
+        }
 
-            return ret;
+        internal static string RenderParts(IEnumerable<TemplatePartBase> parts, Dictionary<string, object>? context)
+        {
+            var rendered = "";
+            foreach (var part in parts)
+                rendered += part.Render(context);
+            return rendered;
         }
 
         #region Parser
 
-        private TemplatePartBase ParseNextPart()
-        {
-            switch (CurrentToken())
+
+            private IReadOnlyList<TemplatePartBase> ParseTemplate()
             {
-                case StatementStart:
-                    return ParseStatement();
-                case ExpressionStart:
-                    return ParseExpression();
-                case CommentStart:
-                    return ParseComment();
-                default:
-                    return ParseRaw();
+                SetTextPos(0);
+                var parts = new List<TemplatePartBase>();
+
+                do
+                {
+                    var part = ParseNextPart();
+
+                    if (part == null)
+                        break;
+
+                    parts.Add(part);
+                } while (textPos < _textLen);
+
+                return parts;
             }
-        }
 
-        private RawPart ParseRaw()
-        {
-            string rawText = "";
-
-            do
+            private TemplatePartBase ParseNextPart()
             {
-                if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
-                    break;
-
-                rawText += CurrentToken();
-                NextToken();
-
-            } while (currentChar != null);
-
-            return new RawPart(rawText);
-        }
-
-        private TemplatePartBase ParseStatement()
-        {
-            if (CurrentToken() != StatementStart)
-                throw new TemplateParseException("'{%' expected", textPos);
-
-            NextToken();
-            var rawText = "";
-
-            do
-            {
-                if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
-                    throw new TemplateParseException("'%}' expected", textPos);
-
-                if (CurrentToken() is StatementEnd)
+                switch (CurrentToken())
                 {
-                    NextToken();
-                    break;
+                    case StatementStart:
+                        return ParseStatement();
+                    case ExpressionStart:
+                        return ParseExpression();
+                    case CommentStart:
+                        return ParseComment();
+                    default:
+                        return ParseRaw();
                 }
-
-                rawText += CurrentToken();
-                NextToken();
-            } while (currentChar != null);
-
-            var statementPart = StatementPart.ParseBlock(_templateRaw, rawText.Trim(), textPos, out var endPosition);
-            SetTextPos(endPosition);
-
-            return statementPart;
-        }
-
-        private ExpressionPart ParseExpression()
-        {
-            if (CurrentToken() != "{{")
-                throw new TemplateParseException("'{{' expected", textPos);
-
-            NextToken();
-            string rawText = "";
-
-            do
-            {
-                if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
-                    throw new TemplateParseException("'}}' expected", textPos);
-
-                if (CurrentToken() is ExpressionEnd)
-                {
-                    NextToken();
-                    break;
-                }
-
-                rawText += CurrentToken();
-                NextToken();
-
-            } while (currentChar != null);
-
-            return new ExpressionPart(rawText);
-        }
-
-        private CommentPart ParseComment()
-        {
-            if (CurrentToken() != "{#")
-                throw new TemplateParseException("'{#' expected", textPos);
-
-            NextToken();
-            string rawText = "";
-
-            do
-            {
-                if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
-                    throw new TemplateParseException("'#}' expected", textPos);
-
-                if (CurrentToken() is CommentEnd)
-                {
-                    NextToken();
-                    break;
-                }
-
-                rawText += CurrentToken();
-                NextToken();
-
-            } while (currentChar != null);
-
-            return new CommentPart(rawText);
-        }
-
-        private string? CurrentToken()
-        {
-            switch (currentChar)
-            {
-                case '{' when PeekNextChar() == '%':
-                    return "{%";
-                case '{' when PeekNextChar() == '{':
-                    return "{{";
-                case '{' when PeekNextChar() == '#':
-                    return "{#";
-                case '%' when PeekNextChar() == '}':
-                    return "%}";
-                case '}' when PeekNextChar() == '}':
-                    return "}}";
-                case '#' when PeekNextChar() == '}':
-                    return "#}";
-                default:
-                    return currentChar?.ToString();
             }
-        }
 
-        private void NextToken()
-        {
-            SetTextPos(textPos + (CurrentToken()?.Length ?? 0));
-        }
+            private RawPart ParseRaw()
+            {
+                string rawText = "";
 
-        private char? PeekNextChar()
-        {
-            return textPos + 1 < _textLen ? _templateRaw[textPos + 1] : null;
-        }
+                do
+                {
+                    if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
+                        break;
 
-        private void SetTextPos(int pos)
-        {
-            textPos = pos;
-            currentChar = textPos < _textLen ? _templateRaw[textPos] : null;
-        }
+                    rawText += CurrentToken();
+                    NextToken();
 
-        #endregion
-    }
-}
+                } while (currentChar != null);
+
+                return new RawPart(rawText);
+            }
+
+            private TemplatePartBase ParseStatement()
+            {
+                if (CurrentToken() != StatementStart)
+                    throw new TemplateParseException("'{%' expected", textPos);
+
+                NextToken();
+                var rawText = "";
+
+                do
+                {
+                    if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
+                        throw new TemplateParseException("'%}' expected", textPos);
+
+                    if (CurrentToken() is StatementEnd)
+                    {
+                        NextToken();
+                        break;
+                    }
+
+                    rawText += CurrentToken();
+                    NextToken();
+                } while (currentChar != null);
+
+                var statementPart = StatementPart.ParseBlock(
+                    _templateRaw,
+                    rawText.Trim(),
+                    BaseDirectory,
+                    textPos,
+                    out var endPosition);
+                SetTextPos(endPosition);
+
+                return statementPart;
+            }
+
+            private ExpressionPart ParseExpression()
+            {
+                if (CurrentToken() != "{{")
+                    throw new TemplateParseException("'{{' expected", textPos);
+
+                NextToken();
+                string rawText = "";
+
+                do
+                {
+                    if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
+                        throw new TemplateParseException("'}}' expected", textPos);
+
+                    if (CurrentToken() is ExpressionEnd)
+                    {
+                        NextToken();
+                        break;
+                    }
+
+                    rawText += CurrentToken();
+                    NextToken();
+
+                } while (currentChar != null);
+
+                return new ExpressionPart(rawText);
+            }
+
+            private CommentPart ParseComment()
+            {
+                if (CurrentToken() != "{#")
+                    throw new TemplateParseException("'{#' expected", textPos);
+
+                NextToken();
+                string rawText = "";
+
+                do
+                {
+                    if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
+                        throw new TemplateParseException("'#}' expected", textPos);
+
+                    if (CurrentToken() is CommentEnd)
+                    {
+                        NextToken();
+                        break;
+                    }
+
+                    rawText += CurrentToken();
+                    NextToken();
+
+                } while (currentChar != null);
+
+                return new CommentPart(rawText);
+            }
+
+            private string? CurrentToken()
+            {
+                switch (currentChar)
+                {
+                    case '{' when PeekNextChar() == '%':
+                        return "{%";
+                    case '{' when PeekNextChar() == '{':
+                        return "{{";
+                    case '{' when PeekNextChar() == '#':
+                        return "{#";
+                    case '%' when PeekNextChar() == '}':
+                        return "%}";
+                    case '}' when PeekNextChar() == '}':
+                        return "}}";
+                    case '#' when PeekNextChar() == '}':
+                        return "#}";
+                    default:
+                        return currentChar?.ToString();
+                }
+            }
+
+            private void NextToken()
+            {
+                SetTextPos(textPos + (CurrentToken()?.Length ?? 0));
+            }
+
+            private char? PeekNextChar()
+            {
+                return textPos + 1 < _textLen ? _templateRaw[textPos + 1] : null;
+            }
+
+            private void SetTextPos(int pos)
+            {
+                textPos = pos;
+                currentChar = textPos < _textLen ? _templateRaw[textPos] : null;
+            }
+
+                    #endregion
+                }
+            }

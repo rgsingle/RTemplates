@@ -6,14 +6,14 @@ namespace RTemplates.Tests.Core;
 public class BasicExpressionTests
 {
     [TestMethod]
-    [DataRow("{{5 + 7}}", "12")]
-    [DataRow("{{12 - 5}}", "7")]
-    [DataRow("{{6 * 7}}", "42")]
-    [DataRow("{{20 / 5}}", "4")]
-    [DataRow("{{20 % 6}}", "2")]
-    public void BasicArithmeticExpressionIsRendered(string templateText, string expected)
+    [DataRow("Add.txt", "12")]
+    [DataRow("Subtract.txt", "7")]
+    [DataRow("Multiply.txt", "42")]
+    [DataRow("Divide.txt", "4")]
+    [DataRow("Modulo.txt", "2")]
+    public void BasicArithmeticExpressionIsRendered(string templateFile, string expected)
     {
-        var template = new Template(templateText);
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", templateFile));
 
         var rendered = template.Render(null);
 
@@ -21,11 +21,11 @@ public class BasicExpressionTests
     }
 
     [TestMethod]
-    [DataRow("name", "Ada")]
-    [DataRow("greeting", "Welcome")]
-    public void StringVariableIsRendered(string variableName, string variableValue)
+    [DataRow("NameVariable.txt", "name", "Ada")]
+    [DataRow("GreetingVariable.txt", "greeting", "Welcome")]
+    public void StringVariableIsRendered(string templateFile, string variableName, string variableValue)
     {
-        var template = new Template("{{" + variableName + "}}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", templateFile));
         var context = new Dictionary<string, object>
         {
             [variableName] = variableValue
@@ -39,7 +39,7 @@ public class BasicExpressionTests
     [TestMethod]
     public void IntegerVariableIsRendered()
     {
-        var template = new Template("Count: {{count}}");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", "IntegerVariable.txt"));
         var context = new Dictionary<string, object>
         {
             ["count"] = 42
@@ -51,13 +51,13 @@ public class BasicExpressionTests
     }
 
     [TestMethod]
-    [DataRow("{{left + right}}", "30")]
-    [DataRow("{{left - right}}", "10")]
-    [DataRow("{{left * right}}", "200")]
-    [DataRow("{{left / right}}", "2")]
-    public void ArithmeticUsesVariablesFromRenderContext(string expression, string expected)
+    [DataRow("ContextAdd.txt", "30")]
+    [DataRow("ContextSubtract.txt", "10")]
+    [DataRow("ContextMultiply.txt", "200")]
+    [DataRow("ContextDivide.txt", "2")]
+    public void ArithmeticUsesVariablesFromRenderContext(string templateFile, string expected)
     {
-        var template = new Template(expression);
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", templateFile));
         var context = new Dictionary<string, object>
         {
             ["left"] = 20,
@@ -72,7 +72,7 @@ public class BasicExpressionTests
     [TestMethod]
     public void ExpressionCanBeCombinedWithLiteralTextAndVariables()
     {
-        var template = new Template("Hello {{name}}, the total is {{subtotal + tax}}.");
+        var template = new Template(Path.Combine(AppContext.BaseDirectory, "Templates", "Core", "Expressions", "Combined.txt"));
         var context = new Dictionary<string, object>
         {
             ["name"] = "Ada",
