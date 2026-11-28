@@ -1,0 +1,3 @@
+Items:
+{% FOREACH item IN items %}{{ index + 1 }}. {{ item }}
+{% ENDFOREACH %}

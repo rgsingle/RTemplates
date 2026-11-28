@@ -10,5 +10,5 @@
 {% ENDFOREACH %}
 ## Procedure
 
-{% FOREACH step IN deploymentSteps %}1. {{ step }}
+{% FOREACH step IN deploymentSteps INDEX stepNumber %}{{ stepNumber + 1 }}. {{ step }}
 {% ENDFOREACH %}

@@ -90,4 +90,35 @@ public class BasicForEachStatementTests
 
         Assert.AreEqual($"Start{Environment.NewLine}{Environment.NewLine}End", rendered);
     }
+
+    [TestMethod]
+    public void ForEachStatementExposesZeroBasedIndexForNumberedItems()
+    {
+        var template = CoreTemplateFixture.Load("ForEach", "NumberedItems.txt");
+        var context = new Dictionary<string, object?>
+        {
+            ["items"] = new[] { "Prepare", "Build", "Release" },
+            ["index"] = 42
+        };
+
+        var rendered = template.Render(context);
+        var newline = Environment.NewLine;
+
+        Assert.AreEqual($"Items:{newline}1. Prepare{newline}2. Build{newline}3. Release{newline}", rendered);
+        Assert.AreEqual(42, context["index"]);
+    }
+
+    [TestMethod]
+    public void ForEachStatementAllowsNamingTheIndexVariable()
+    {
+        var template = CoreTemplateFixture.Load("ForEach", "NamedIndex.txt");
+        var context = new Dictionary<string, object?>
+        {
+            ["items"] = new[] { "Prepare", "Build", "Release" }
+        };
+
+        var rendered = template.Render(context);
+
+        Assert.AreEqual($"Items:{Environment.NewLine}1. Prepare{Environment.NewLine}2. Build{Environment.NewLine}3. Release{Environment.NewLine}", rendered);
+    }
 }

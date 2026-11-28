@@ -87,7 +87,7 @@ Conditions must evaluate to `bool`. `ELSEIF` and `ELSE` are optional; only the f
 {% ENDFOREACH %}
 ```
 
-`FOREACH` takes the name of a context variable containing an array (JSON arrays work directly). It renders once per element and exposes that element under the loop variable. An empty array renders no body content. Both the collection name and iteration variable are identifiers, not arbitrary expressions.
+`FOREACH` takes the name of a context variable containing an array (JSON arrays work directly). It renders once per element and exposes that element under the loop variable. The zero-based current iteration is available as `index` by default; add `INDEX name` to choose another variable name. Use the index plus one for human-facing numbering. An empty array renders no body content. The collection, iteration, and optional index variable names are identifiers, not arbitrary expressions.
 
 ### Includes
 
@@ -257,7 +257,7 @@ The deployment chapter combines a nested object, a condition, a mapped partial i
 {% ENDFOREACH %}
 ## Procedure
 
-{% FOREACH step IN deploymentSteps %}1. {{ step }}
+{% FOREACH step IN deploymentSteps INDEX stepNumber %}{{ stepNumber + 1 }}. {{ step }}
 {% ENDFOREACH %}
 ```
 

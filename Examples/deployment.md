@@ -23,7 +23,7 @@ dotnet run --project RTemplates -- Examples/Templates/chapters/deployment.md --d
 {% ENDFOREACH %}
 ## Procedure
 
-{% FOREACH step IN deploymentSteps %}1. {{ step }}
+{% FOREACH step IN deploymentSteps INDEX stepNumber %}{{ stepNumber + 1 }}. {{ step }}
 {% ENDFOREACH %}
 ```
 
@@ -49,7 +49,7 @@ Use this procedure to release a verified Northstar build.
 ## Procedure
 
 1. Confirm the release commit and change record.
-1. Deploy the build to the production environment.
-1. Run the post-deployment health checks.
-1. Record the deployment result and notify the team.
+2. Deploy the build to the production environment.
+3. Run the post-deployment health checks.
+4. Record the deployment result and notify the team.
 ```

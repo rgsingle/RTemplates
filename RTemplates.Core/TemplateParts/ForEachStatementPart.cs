@@ -9,18 +9,20 @@ namespace RTemplates.Core.TemplateParts
     internal class ForEachStatementPart : StatementPart
     {
         private static readonly Regex ForEachArgumentsPattern = new Regex(
-            @"^([A-Za-z_][A-Za-z0-9_]*)\s+IN\s+([A-Za-z_][A-Za-z0-9_]*)$",
+            @"^([A-Za-z_][A-Za-z0-9_]*)\s+IN\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+INDEX\s+([A-Za-z_][A-Za-z0-9_]*))?$",
             RegexOptions.CultureInvariant);
 
         private readonly string _iterationVariable;
         private readonly string _collectionVariable;
+        private readonly string _indexVariable;
         private readonly IReadOnlyList<TemplatePartBase> _bodyTemplate;
 
-        private ForEachStatementPart(string iterationVariable, string collectionVariable, string body, string? baseDirectory) : base(
+        private ForEachStatementPart(string iterationVariable, string collectionVariable, string indexVariable, string body, string? baseDirectory) : base(
             "FOREACH " + iterationVariable + " IN " + collectionVariable)
         {
             _iterationVariable = iterationVariable;
             _collectionVariable = collectionVariable;
+            _indexVariable = indexVariable;
             _bodyTemplate = Template.ParseParts(body, baseDirectory);
         }
 
@@ -33,10 +35,11 @@ namespace RTemplates.Core.TemplateParts
         {
             var match = ForEachArgumentsPattern.Match(arguments);
             if (!match.Success)
-                throw new TemplateParseException("FOREACH statement must have the form 'FOREACH variable IN arrayVariable'", bodyStart);
+                throw new TemplateParseException("FOREACH statement must have the form 'FOREACH variable IN arrayVariable [INDEX indexVariable]'", bodyStart);
 
             var iterationVariable = match.Groups[1].Value;
             var collectionVariable = match.Groups[2].Value;
+            var indexVariable = match.Groups[3].Success ? match.Groups[3].Value : "index";
             var body = new StringBuilder();
             var depth = 1;
             var expectedEnds = new Stack<string>();
@@ -71,6 +74,7 @@ namespace RTemplates.Core.TemplateParts
                         return new ForEachStatementPart(
                             iterationVariable,
                             collectionVariable,
+                            indexVariable,
                             body.ToString(),
                             baseDirectory);
                     }
@@ -118,10 +122,12 @@ namespace RTemplates.Core.TemplateParts
 
             var rendered = new StringBuilder();
             var iterationContext = new Dictionary<string, object?>(context);
+            var index = 0;
 
             foreach (var item in array)
             {
                 iterationContext[_iterationVariable] = item;
+                iterationContext[_indexVariable] = index++;
                 rendered.Append(Template.RenderParts(_bodyTemplate, iterationContext));
             }
 
