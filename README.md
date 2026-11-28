@@ -130,6 +130,10 @@ Without `--output`, the CLI writes `<name>-rendered<extension>` beside the input
 
 The JSON file must have a top-level object. Its properties are the context variables and names are case-sensitive. JSON strings, booleans, and `null` become corresponding values; numbers are read as `int`, `long`, `decimal`, or `double` as needed. Arrays become arrays usable by `FOREACH`; nested objects become dictionaries that can be read by key in an expression, such as `chapter["title"]`. Supply all data needed by one rendered page in this single file; the CLI does not merge multiple data files.
 
+### Download a Windows release
+
+Windows x64 releases are published as self-contained packages named `rtemplates-win-x64.zip` on the [GitHub Releases](https://github.com/rgsingle/RTemplates/releases) page. Download and extract the package to use `rtemplates.exe` without installing the .NET runtime. To publish a release, push a version tag matching `v*`, for example `v1.0.0`; the GitHub Actions workflow runs the test suite, publishes the Windows executable, and attaches the package to a GitHub Release.
+
 ## Organize a larger Markdown documentation project
 
 Treat every final Markdown page as an entry-point template. Keep reusable fragments in partials and keep page data in a JSON object. One practical layout is:
