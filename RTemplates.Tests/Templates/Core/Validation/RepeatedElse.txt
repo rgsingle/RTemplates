@@ -1,0 +1,1 @@
+{% IF true %}first{% ELSE %}second{% ELSE %}third{% ENDIF %}

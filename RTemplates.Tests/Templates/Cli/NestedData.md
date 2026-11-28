@@ -1,0 +1,1 @@
+{{ profile["name"] }}|{{ steps[1] }}|{{ count }}|{{ large }}|{{ decimalValue }}|{% IF active %}active{% ENDIF %}|{% IF inactive %}bad{% ELSE %}inactive{% ENDIF %}|{% IF huge > 0 %}double{% ENDIF %}

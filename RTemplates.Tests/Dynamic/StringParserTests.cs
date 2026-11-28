@@ -14,5 +14,12 @@ namespace RTemplates.Tests.Dynamic
 
             Assert.AreEqual(expected, result, "Result doesn't match expected value");
         }
+
+        [TestMethod]
+        public void SingleQuotedStringAndEscapedNewlineAreParsed()
+        {
+            Assert.AreEqual("A", StringParser.ParseStringAndUnescape("'A'", 0));
+            Assert.AreEqual("Line\nbreak", StringParser.ParseStringAndUnescape("\"Line\\nbreak\"", 0));
+        }
     }
 }

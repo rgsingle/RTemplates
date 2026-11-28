@@ -1,0 +1,11 @@
+{
+  "profile": { "name": "Ada" },
+  "steps": ["Prepare", "Build"],
+  "count": 7,
+  "large": 2147483648,
+  "decimalValue": 1.25,
+  "huge": 1e100,
+  "active": true,
+  "inactive": false,
+  "optional": null
+}

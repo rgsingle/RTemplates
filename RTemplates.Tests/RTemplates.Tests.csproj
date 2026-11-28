@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RTemplates.Core\RTemplates.Core.csproj" />
     <ProjectReference Include="..\RTemplates.Dynamic\RTemplates.Dynamic.csproj" />
+    <ProjectReference Include="..\RTemplates\RTemplates.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Templates\**\*.txt;Templates\**\*.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Templates\**\*.txt;Templates\**\*.md;Templates\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

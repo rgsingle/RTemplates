@@ -31,12 +31,14 @@ public class BasicForStatementTests
     }
 
     [TestMethod]
-    public void ForStatementWithZeroUpperBoundRendersNothing()
+    [DataRow(0)]
+    [DataRow(-3)]
+    public void ForStatementWithNonPositiveUpperBoundRendersNothing(int count)
     {
         var template = CoreTemplateFixture.Load("For", "ZeroUpperBound.txt");
         var context = new Dictionary<string, object?>
         {
-            ["count"] = 0
+            ["count"] = count
         };
 
         var rendered = template.Render(context);

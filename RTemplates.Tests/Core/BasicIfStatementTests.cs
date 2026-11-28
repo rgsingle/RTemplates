@@ -67,17 +67,24 @@ public class BasicIfStatementTests
     }
 
     [TestMethod]
-    public void IfStatementSupportsElseIf()
+    [DataRow(90, "A")]
+    [DataRow(89, "B")]
+    [DataRow(85, "B")]
+    [DataRow(80, "B")]
+    [DataRow(79, "C")]
+    [DataRow(70, "C")]
+    [DataRow(69, "F")]
+    public void IfStatementSelectsCorrectElseIfBranch(int score, string expected)
     {
         var template = CoreTemplateFixture.Load("If", "ElseIf.txt");
         var context = new Dictionary<string, object?>
         {
-            ["score"] = 85
+            ["score"] = score
         };
 
         var rendered = template.Render(context);
 
-        Assert.AreEqual("B", rendered);
+        Assert.AreEqual(expected, rendered);
     }
 
     [TestMethod]
@@ -111,14 +118,8 @@ public class BasicIfStatementTests
     [DataRow("LowerEndIf.txt")]
     public void StatementKeywordsAreCaseSensitive(string templateFile)
     {
-        try
-        {
-            _ = CoreTemplateFixture.Load("If", templateFile);
-            Assert.Fail("A case-sensitive statement keyword should throw.");
-        }
-        catch (TemplateParseException)
-        {
-        }
+        Assert.ThrowsExactly<TemplateParseException>(() =>
+            CoreTemplateFixture.Load("If", templateFile));
     }
 
     [TestMethod]

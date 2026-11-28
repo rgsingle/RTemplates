@@ -31,8 +31,7 @@ namespace RTemplates.Tests.Dynamic
 
             var result = Expression.Lambda(resultExpr).Compile().DynamicInvoke();
 
-            Assert.IsNotNull(result, "Result is null");
-            Assert.AreEqual(result, value, "Result doesn't match expected value");
+            Assert.AreEqual(value, result, "Result doesn't match expected value");
         }
 
         [TestMethod]
@@ -51,10 +50,33 @@ namespace RTemplates.Tests.Dynamic
             var result = Expression.Lambda(resultExpr).Compile().DynamicInvoke();
             var result2 = Expression.Lambda(resultExpr2).Compile().DynamicInvoke();
 
-            Assert.IsNotNull(result, "Result is null");
-            Assert.AreEqual(result, value, "Result doesn't match expected value");
-            Assert.IsNotNull(result2, "Result is null");
-            Assert.AreEqual(result2, value, "Result doesn't match expected value");
+            Assert.AreEqual(value, result, "Result doesn't match expected value");
+            Assert.AreEqual(value, result2, "Result doesn't match expected value");
+        }
+
+        [TestMethod]
+        [DataRow("127", typeof(sbyte), (sbyte)127)]
+        [DataRow("255", typeof(byte), (byte)255)]
+        [DataRow("32767", typeof(short), (short)32767)]
+        [DataRow("65535", typeof(ushort), (ushort)65535)]
+        [DataRow("42", typeof(int), 42)]
+        [DataRow("42", typeof(int?), 42)]
+        [DataRow("4294967295", typeof(uint), uint.MaxValue)]
+        [DataRow("9223372036854775807", typeof(long), long.MaxValue)]
+        [DataRow("18446744073709551615", typeof(ulong), ulong.MaxValue)]
+        [DataRow("1.5", typeof(float), 1.5f)]
+        [DataRow("1.5", typeof(double), 1.5d)]
+        public void ParseNumberSupportsNumericTypes(string text, Type type, object expected)
+        {
+            Assert.AreEqual(expected, NumberParser.ParseNumber(text, type));
+        }
+
+        [TestMethod]
+        public void ParseNumberReturnsNullForInvalidOrUnsupportedValues()
+        {
+            Assert.IsNull(NumberParser.ParseNumber("not-a-number", typeof(int)));
+            Assert.IsNull(NumberParser.ParseNumber("true", typeof(bool)));
+            Assert.AreEqual(1.5m, NumberParser.ParseNumber("1.5", typeof(decimal)));
         }
     }
 }

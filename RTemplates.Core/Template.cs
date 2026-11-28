@@ -109,6 +109,7 @@ namespace RTemplates.Core
 
             NextToken();
             var rawText = new StringBuilder();
+            var statementClosed = false;
             while (_currentChar != null)
             {
                 if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
@@ -116,6 +117,7 @@ namespace RTemplates.Core
 
                 if (CurrentToken() == StatementEnd)
                 {
+                    statementClosed = true;
                     NextToken();
                     break;
                 }
@@ -123,6 +125,9 @@ namespace RTemplates.Core
                 rawText.Append(CurrentToken());
                 NextToken();
             }
+
+            if (!statementClosed)
+                throw new TemplateParseException("'%}' expected", _textPosition);
 
             var statementPart = StatementPart.ParseBlock(
                 _templateRaw,
@@ -141,6 +146,7 @@ namespace RTemplates.Core
 
             NextToken();
             var rawText = new StringBuilder();
+            var expressionClosed = false;
             while (_currentChar != null)
             {
                 if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
@@ -148,6 +154,7 @@ namespace RTemplates.Core
 
                 if (CurrentToken() == ExpressionEnd)
                 {
+                    expressionClosed = true;
                     NextToken();
                     break;
                 }
@@ -155,6 +162,9 @@ namespace RTemplates.Core
                 rawText.Append(CurrentToken());
                 NextToken();
             }
+
+            if (!expressionClosed)
+                throw new TemplateParseException("'}}' expected", _textPosition);
 
             return new ExpressionPart(rawText.ToString());
         }
@@ -166,6 +176,7 @@ namespace RTemplates.Core
 
             NextToken();
             var rawText = new StringBuilder();
+            var commentClosed = false;
             while (_currentChar != null)
             {
                 if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
@@ -173,6 +184,7 @@ namespace RTemplates.Core
 
                 if (CurrentToken() == CommentEnd)
                 {
+                    commentClosed = true;
                     NextToken();
                     break;
                 }
@@ -180,6 +192,9 @@ namespace RTemplates.Core
                 rawText.Append(CurrentToken());
                 NextToken();
             }
+
+            if (!commentClosed)
+                throw new TemplateParseException("'#}' expected", _textPosition);
 
             return new CommentPart(rawText.ToString());
         }
