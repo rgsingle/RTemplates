@@ -15,14 +15,14 @@ namespace RTemplates.Core.TemplateParts
         {
             var expressionParser = new ExpressionParser(_raw, context);
 
-            var expression = expressionParser.Parse(typeof(string));
+            var expression = expressionParser.Parse(null);
 
-            var result = Expression.Lambda(expression).Compile().DynamicInvoke() as string;
+            var result = Expression.Lambda(expression).Compile().DynamicInvoke();
 
             if (result == null)
-                throw new Exception($"Expression '{_raw}' could not be converted to a string.");
+                throw new Exception($"Expression '{_raw}' returned null.");
 
-            return result;
+            return result.ToString()!;
         }
     }
 }
