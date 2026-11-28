@@ -1,18 +1,18 @@
-# Control flow: render a release checklist
+# Example: generate a release checklist
 
-This example runs a template file through the CLI to render a conditional status, a numeric `FOR` loop, and a `FOREACH` list.
+This example combines a conditional status with numeric and array loops. It demonstrates how JSON values determine the generated Markdown.
 
-## Run it
+## Command
 
-From the repository root:
+Run from the repository root:
 
 ```sh
 dotnet run --project RTemplates -- Examples/Templates/control-flow.md --data Examples/Data/control-flow.json --output Examples/Output/control-flow.md
 ```
 
-## Before: template source
+## Before: template
 
-[`Templates/control-flow.md`](Templates/control-flow.md)
+Source file: [`Templates/control-flow.md`](Templates/control-flow.md)
 
 ```markdown
 # Control flow: generated release checklist
@@ -34,7 +34,7 @@ This page demonstrates conditional sections and both loop forms. The statements 
 {% ENDFOREACH %}
 ```
 
-Data is loaded from [`Data/control-flow.json`](Data/control-flow.json):
+Input data: [`Data/control-flow.json`](Data/control-flow.json)
 
 ```json
 {
@@ -44,7 +44,7 @@ Data is loaded from [`Data/control-flow.json`](Data/control-flow.json):
 }
 ```
 
-## After: rendered Markdown
+## After: rendered page
 
 ```markdown
 # Control flow: generated release checklist

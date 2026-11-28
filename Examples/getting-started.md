@@ -1,18 +1,18 @@
-# Getting started: render a project summary
+# Example: a data-driven project summary
 
-This example uses the `RTemplates` CLI to render one Markdown template with values from a JSON file.
+This example renders a single Markdown page with the CLI. The template source and JSON data are reusable inputs; the `After` section shows the exact resulting page.
 
-## Run it
+## Command
 
-From the repository root:
+Run from the repository root:
 
 ```sh
 dotnet run --project RTemplates -- Examples/Templates/getting-started.md --data Examples/Data/getting-started.json --output Examples/Output/getting-started.md
 ```
 
-## Before: template source
+## Before: template
 
-[`Templates/getting-started.md`](Templates/getting-started.md)
+Source file: [`Templates/getting-started.md`](Templates/getting-started.md)
 
 ```markdown
 # Getting started: a rendered project summary
@@ -31,7 +31,7 @@ This document is a Markdown template rendered by RTemplates. It demonstrates ins
 The template keeps the document structure readable while the values come from the application context.
 ```
 
-Data is loaded from [`Data/getting-started.json`](Data/getting-started.json):
+Input data: [`Data/getting-started.json`](Data/getting-started.json)
 
 ```json
 {
@@ -41,7 +41,7 @@ Data is loaded from [`Data/getting-started.json`](Data/getting-started.json):
 }
 ```
 
-## After: rendered Markdown
+## After: rendered page
 
 ```markdown
 # Getting started: a rendered project summary

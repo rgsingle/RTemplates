@@ -1,10 +1,10 @@
-# Reusable sections: render a template with an include
+# Example: compose a page from a reusable partial
 
-The CLI renders the selected parent template. RTemplates resolves its include relative to the parent file and passes the current loop value to the partial under a renamed variable.
+The CLI renders the parent file. Its `INCLUDE` loads a partial relative to the parent template and maps each loop's current item to the variable name expected by that partial.
 
-## Run it
+## Command
 
-From the repository root:
+Run from the repository root:
 
 ```sh
 dotnet run --project RTemplates -- Examples/Templates/includes.md --data Examples/Data/includes.json --output Examples/Output/includes.md
@@ -12,7 +12,7 @@ dotnet run --project RTemplates -- Examples/Templates/includes.md --data Example
 
 ## Before: parent template
 
-[`Templates/includes.md`](Templates/includes.md)
+Source file: [`Templates/includes.md`](Templates/includes.md)
 
 ```markdown
 # Reusable sections: included Markdown templates
@@ -25,13 +25,13 @@ This document demonstrates including a partial from a subfolder. The parent maps
 The partial owns the formatting for each contributor; this file owns the page structure and data flow.
 ```
 
-The included partial is [`Templates/partials/contributor.md`](Templates/partials/contributor.md):
+Included partial: [`Templates/partials/contributor.md`](Templates/partials/contributor.md)
 
 ```markdown
 - **{{ displayName }}** — {{ role }}
 ```
 
-Context comes from [`Data/includes.json`](Data/includes.json):
+Input data: [`Data/includes.json`](Data/includes.json)
 
 ```json
 {
@@ -41,7 +41,7 @@ Context comes from [`Data/includes.json`](Data/includes.json):
 }
 ```
 
-## After: rendered Markdown
+## After: rendered page
 
 ```markdown
 # Reusable sections: included Markdown templates

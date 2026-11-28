@@ -1,47 +1,33 @@
 # RTemplates
 
-RTemplates is a small .NET template engine for rendering text and Markdown from file-based templates. Templates support expressions, conditional and loop statements, comments, and relative file includes. It is intended for generating readable, repeatable documents from application data.
+RTemplates is a .NET command-line template renderer for generating Markdown and other text files from file-based templates and JSON data. Use it to build repeatable documentation pages with shared partials, data-driven sections, and predictable output paths.
 
-## Features
+## On this page
 
-- Load a template from a file and render it with a `Dictionary<string, object>` context.
-- Embed values and supported C#-style expressions in `{{ ... }}`.
-- Use `IF` / `ELSEIF` / `ELSE`, integer `FOR`, and array-based `FOREACH` blocks.
-- Include other template files, forward the whole context, or select and rename variables.
-- Resolve includes relative to the file containing the include, including nested includes.
-- Write any text format; the checked-in examples render complete Markdown documents.
+- [Quick start](#quick-start-render-one-file)
+- [Template syntax](#template-syntax)
+- [CLI reference](#cli-reference)
+- [Large documentation projects](#organize-a-larger-markdown-documentation-project)
+- [Examples](#examples)
+- [Build and test](#build-and-test)
+- [Errors and troubleshooting](#errors-and-troubleshooting)
+- [Project layout](#project-layout)
 
 ## Requirements
 
-- .NET 10 SDK (the projects target `net10.0`).
+- .NET 10 SDK.
 
-## Quick start
+## Quick start: render one file
 
-Add a project reference to `RTemplates.Core`, create a template file, and render it with a context:
+From the repository root, run the CLI with a template file, one JSON data file, and an output path:
 
-```csharp
-using RTemplates.Core;
-
-var template = new Template("Templates/greeting.md");
-var context = new Dictionary<string, object>
-{
-    ["name"] = "Ada",
-    ["city"] = "London"
-};
-
-var markdown = template.Render(context);
-Console.WriteLine(markdown);
+```sh
+dotnet run --project RTemplates -- Examples/Templates/getting-started.md --data Examples/Data/getting-started.json --output Examples/Output/getting-started.md
 ```
 
-`Templates/greeting.md`:
+The CLI renders the specified file only. It creates the output directory if needed. If `--output` is omitted, output is written beside the source as `<name>-rendered<extension>`. Use `dotnet run --project RTemplates -- --help` for usage.
 
-```markdown
-# Hello, {{ name }}
-
-Welcome to {{ city }}.
-```
-
-`Template` accepts a file path, resolves it to a full path, checks that the file exists, and records the containing directory as `BaseDirectory`. Includes use that directory as their base. The template's text is read and parsed when the `Template` is constructed; render it again with another context to reuse the parsed template.
+A template is parsed from disk and rendered with the JSON data as its variable context. Markdown and text outside template tags are copied literally. Treat template sources as the layout for the final document; RTemplates does not apply Markdown formatting or escaping for you.
 
 ## Template syntax
 
@@ -57,9 +43,19 @@ All text outside delimiters is copied unchanged. RTemplates does not automatical
 
 ### Expressions
 
-Expressions can use context variables, `true`, `false`, and `null`; integer, real, character, and quoted string literals; parentheses; arithmetic (`+`, `-`, `*`, `/`, `%`); comparisons (`==`, `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=`); boolean operators (`!`, `&&`, `||`); and bitwise/shift operators supported by the parser (`&`, `|`, `<<`, `>>`). Numeric and string operations follow the operand types and conversions supported by the expression parser.
+Expressions can use context variables; `true`, `false`, and `null`; integer, real, character, and quoted string literals; and parentheses. A single-quoted character literal must contain exactly one character. Supported operators include:
 
-A variable can access public members, call applicable methods, and index supported arrays/indexers, for example `{{ name.ToUpper() }}`, `{{ items.Length }}`, or `{{ items[0] }}`. Expressions are evaluated against the current context. A referenced name must exist in the context unless it is a supported literal/keyword or type name.
+| Category | Operators | Example |
+| --- | --- | --- |
+| Unary | `!`, `-` | `!isDraft`, `-balance` |
+| Arithmetic | `+`, `-`, `*`, `/`, `%` | `subtotal + tax` |
+| Comparison | `==`, `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=` | `count >= 3` |
+| Boolean | `&&`, `||` | `isReady && hasContent` |
+| Bitwise and shift | `&`, `|`, `<<`, `>>` | `flags & 1` |
+
+A variable can access public members, call applicable methods, and index supported arrays or indexers, for example `{{ name.ToUpper() }}`, `{{ items.Length }}`, or `{{ items[0] }}`. JSON objects can be indexed by key, for example `{{ chapter["title"] }}` when `chapter` is an object in a JSON array. Use `+` to concatenate strings. Expressions are evaluated against the current context; a referenced variable must be supplied by the JSON data or the current loop/include context. For predictable variable names, use `[A-Za-z_][A-Za-z0-9_]*`; loop variables and include mapping names require this form. Expressions are not a full C# language: use only syntax supported by the expression parser.
+
+Operators follow the parser's precedence from highest to lowest: unary `!` and `-`; multiplication/division/modulo; addition/subtraction; shifts; comparisons; bitwise `&` and `|`; `&&`; then `||`. Use parentheses when an expression should group differently.
 
 ### Conditional blocks
 
@@ -73,43 +69,41 @@ This page is a draft.
 {% ENDIF %}
 ```
 
-Conditions must evaluate to `bool`. `ELSEIF` and `ELSE` are optional; only the first matching branch is rendered.
+Conditions must evaluate to `bool`. `ELSEIF` and `ELSE` are optional; only the first matching branch is rendered. Statement keywords are uppercase and case-sensitive. Blocks can be nested, but each opening `IF`, `FOR`, or `FOREACH` must have its matching closing statement.
 
 ### Integer loops
 
 ```text
-{% FOR index IN pageCount %}
-- Page {{ index + 1 }}
+{% FOR index IN pageCount %}- Page {{ index + 1 }}
 {% ENDFOR %}
 ```
 
-`FOR` evaluates its upper bound as an integer and renders the body for indices from `0` up to (but not including) that value. A zero or negative upper bound renders no iterations. The loop variable is available inside the body; the surrounding context is retained.
+`FOR` evaluates its upper-bound expression as an integer and renders the body for indices from `0` up to, but not including, that value. Zero or negative values render no iterations. The loop variable is available inside the body, and the rest of the context is retained.
 
 ### Array iteration
 
 ```text
-{% FOREACH product IN products %}
-- {{ product }}
+{% FOREACH product IN products %}- {{ product }}
 {% ENDFOREACH %}
 ```
 
-`FOREACH` requires the named context value to be a CLR `Array` (for example, `string[]` or `int[]`). It renders once per element and exposes that element under the loop variable. An empty array renders no body content.
+`FOREACH` takes the name of a context variable containing an array (JSON arrays work directly). It renders once per element and exposes that element under the loop variable. An empty array renders no body content. Both the collection name and iteration variable are identifiers, not arbitrary expressions.
 
 ### Includes
 
-An include path is quoted and relative to the including template's directory:
+An include path must be double-quoted and is resolved relative to the file containing that include:
 
 ```text
 {% INCLUDE "partials/footer.md" %}
 ```
 
-Without a `WITH` clause, the included template receives the current context. To pass only selected values, optionally rename them for the child template:
+Without `WITH`, the included template receives the current context. To pass a smaller context, list variables and optionally rename them:
 
 ```text
 {% INCLUDE "partials/profile.md" WITH user AS person, heading %}
 ```
 
-This passes the current `user` value as `person` and the current `heading` value without renaming it. With a mapping, only listed variables are available to the child. Missing source variables cause a `KeyNotFoundException`. Includes can be placed inside conditional and loop bodies; a loop's current iteration value can be mapped to a child variable. Nested includes resolve from the included file's own directory.
+This passes `user` as `person` and `heading` unchanged. With `WITH`, only listed variables are passed. Names are variable identifiers, not expressions; a missing source variable is an error. Includes work inside `IF`, `FOR`, and `FOREACH`. This lets a loop pass its current item to a reusable partial. Includes can nest; each include path is relative to the template that contains it.
 
 ### Comments
 
@@ -119,50 +113,127 @@ This passes the current `user` value as `person` and the current `heading` value
 
 Comments are not emitted. Template delimiters cannot be nested inside an expression or comment.
 
-## CLI examples
+## CLI reference
 
-These Markdown walkthroughs document direct calls to the `RTemplates` CLI. Each shows the command, template source and data, then the rendered result:
-
-- [Getting started](Examples/getting-started.md) — expressions and `FOREACH`.
-- [Control flow](Examples/control-flow.md) — `IF`, `FOR`, and `FOREACH`.
-- [Reusable sections](Examples/includes.md) — a relative include with loop-variable mapping.
-
-The command inputs and JSON data are also available under [`Examples/Templates`](Examples/Templates/) and [`Examples/Data`](Examples/Data/).
-
-## Render a template file with the CLI
-
-`RTemplates` renders one specified template file. Includes continue to resolve relative to the source template, and only the selected entry-point file is written as output.
-
-```sh
-dotnet run --project RTemplates -- path/to/templates/summary.md \
-  --data path/to/project.json \
-  --output path/to/rendered/summary.md
+```text
+rtemplates <template-file> [--data <json-file>] [--output <output-file>]
 ```
 
-The optional `--data` file must contain one JSON object. Its properties become top-level template variables; JSON arrays are available to `FOREACH`, and nested objects and scalar values are converted to corresponding .NET values. `--data` may be specified at most once. Without `--output`, the rendered file is written beside the template as `<name>-rendered<extension>`. The output file must not overwrite the source template. Include files are loaded relative to the source template and are not independently rendered unless selected as the input file.
+| Argument | Description |
+| --- | --- |
+| `template-file` | Required path to the single template to render. Relative paths are resolved from the current working directory. |
+| `--data <json-file>` | Optional path to one JSON file containing a top-level object. Each property becomes a template variable. JSON arrays become arrays usable by `FOREACH`. |
+| `--output <output-file>` | Optional destination file. Parent directories are created when needed. It must not be the same file as the source template. |
+| `-h`, `--help` | Display CLI help. |
 
-Example `project.json`:
+Without `--output`, the CLI writes `<name>-rendered<extension>` beside the input template. For example, `docs/index.md` becomes `docs/index-rendered.md`. Include files are read relative to their including template; the CLI writes only the selected entry-point output. Errors are written to standard error and return a nonzero exit code.
+
+The JSON file must have a top-level object. Its properties are the context variables and names are case-sensitive. JSON strings, booleans, and `null` become corresponding values; numbers are read as `int`, `long`, `decimal`, or `double` as needed. Arrays become arrays usable by `FOREACH`; nested objects become dictionaries that can be read by key in an expression, such as `chapter["title"]`. Supply all data needed by one rendered page in this single file; the CLI does not merge multiple data files.
+
+## Organize a larger Markdown documentation project
+
+Treat every final Markdown page as an entry-point template. Keep reusable fragments in partials and keep page data in a JSON object. One practical layout is:
+
+```text
+docs/
+  templates/
+    index.md
+    chapters/
+      introduction.md
+      deployment.md
+    partials/
+      header.md
+      warning.md
+  data.json
+  rendered/
+    index.md
+    chapters/
+      introduction.md
+      deployment.md
+```
+
+Each entry-point file produces one output file. The index should link to separately rendered chapters rather than include their entire contents; include partials such as headers, notices, and repeated callouts. Include paths are relative to the template that contains the `INCLUDE`, so a chapter template in `templates/chapters/` would refer to the shared header as `../partials/header.md`.
+
+For example, keep shared project metadata, navigation, and chapter-specific values in the one `docs/data.json` object used for each page:
 
 ```json
 {
   "projectName": "Northstar",
-  "releaseReady": true,
-  "team": ["Ada Lovelace", "Grace Hopper"]
+  "version": "1.4",
+  "chapters": [
+    { "title": "Introduction", "file": "introduction.md" },
+    { "title": "Deployment", "file": "deployment.md" }
+  ],
+  "introduction": { "title": "Introduction", "summary": "Purpose and audience." },
+  "deployment": { "title": "Deployment", "summary": "Build and release steps." }
 }
 ```
 
-Example template `templates/summary.md` (render it by passing this file path):
+`docs/templates/index.md` can render the navigation and reuse a header partial:
 
 ```markdown
-# {{ projectName }}
+{% INCLUDE "partials/header.md" WITH projectName, version %}
 
-{% IF releaseReady %}Ready to ship.{% ELSE %}Still in progress.{% ENDIF %}
+# {{ projectName }} documentation
 
-{% FOREACH member IN team %}- {{ member }}
+{% FOREACH chapter IN chapters %}- [{{ chapter["title"] }}](chapters/{{ chapter["file"] }})
 {% ENDFOREACH %}
 ```
 
-Use `--help` to display CLI options. Failures are reported to standard error and return a nonzero exit code.
+The partial `docs/templates/partials/header.md` receives only the explicitly mapped variables:
+
+```markdown
+**{{ projectName }}** · Version {{ version }}
+```
+
+A chapter template uses its named data object, for example `docs/templates/chapters/introduction.md`:
+
+```markdown
+{% INCLUDE "../partials/header.md" WITH projectName, version %}
+
+# {{ introduction["title"] }}
+
+{{ introduction["summary"] }}
+```
+
+Render each entry point separately, using output paths that preserve the published link layout:
+
+```sh
+dotnet run --project RTemplates -- docs/templates/index.md --data docs/data.json --output docs/rendered/index.md
+dotnet run --project RTemplates -- docs/templates/chapters/introduction.md --data docs/data.json --output docs/rendered/chapters/introduction.md
+dotnet run --project RTemplates -- docs/templates/chapters/deployment.md --data docs/data.json --output docs/rendered/chapters/deployment.md
+```
+
+The output directories are created automatically. Includes are expanded into their parent's output; the partial itself is not written unless selected as the input file. Link and asset paths in the output are your responsibility, so preserve the expected relative layout. The CLI has no directory/batch mode; for repeatable builds, place these invocations in a build script or CI workflow and stop when one returns a nonzero exit code.
+
+### Plan the content and data
+
+1. List the final Markdown pages and decide which are entry points.
+2. Identify repeated content that belongs in partials; use relative includes and pass only the variables each partial needs.
+3. Define the data required by those pages in one JSON object. Arrays drive `FOREACH`; scalar values drive expressions and conditions.
+4. Render each entry point to its final output path, keeping links and assets relative to the published output layout.
+5. Review the rendered Markdown, especially heading levels, blank lines, links, and empty or missing data.
+
+### Markdown formatting and whitespace
+
+RTemplates is a text renderer, not a Markdown formatter. It does not escape Markdown, validate links, or automatically remove whitespace around statements. All text outside tags is copied literally. Newlines adjacent to statements are therefore significant. Put a loop's list-item markup directly after the opening statement and put its newline inside the loop body when you want adjacent list rows:
+
+```text
+{% FOREACH chapter IN chapters %}- [{{ chapter["title"] }}](chapters/{{ chapter["file"] }})
+{% ENDFOREACH %}
+```
+
+A blank line or indentation in the source is preserved in the output. Inspect the rendered file as Markdown rather than assuming template tags control formatting beyond the text they replace.
+
+## Examples
+
+The walkthroughs show the command, source template, data, and rendered result:
+
+- [Getting started](Examples/getting-started.md) — variable expressions and array iteration.
+- [Control flow](Examples/control-flow.md) — conditional sections and both loop forms.
+- [Reusable partials](Examples/includes.md) — relative includes and loop-variable mapping.
+
+The matching inputs live in [`Examples/Templates`](Examples/Templates/) and [`Examples/Data`](Examples/Data/).
 
 ## Build and test
 
@@ -172,17 +243,21 @@ dotnet build RTemplates/RTemplates.csproj
 dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 ```
 
-## Error behavior
+## Errors and troubleshooting
 
-- A missing template file throws `FileNotFoundException` during construction.
-- Invalid or unclosed template syntax throws `TemplateParseException`, with the source position available through `Position`.
-- Unknown context variables and missing include mappings throw `KeyNotFoundException`.
-- Invalid loop values and expressions that cannot be evaluated produce exceptions; they are not silently replaced with empty output.
+- A missing template or included file is reported as a file-loading error.
+- A missing `--data` file, malformed JSON, or a JSON root that is not an object causes an error before rendering.
+- Invalid template delimiters, statements, or block endings produce `TemplateParseException`; `Position` gives the character index in the template.
+- Invalid expressions and unknown variable names produce `ExpressionParseException`, which also reports a character position.
+- A missing `FOREACH` collection or mapped `INCLUDE` source variable produces `KeyNotFoundException`.
+- `FOREACH` requires an array; `FOR` requires an integer upper bound; an invalid value is an error.
+- An expression that evaluates to `null` cannot be inserted as text; provide a non-null value for every expression rendered into output.
+- The CLI prints failures to standard error and exits nonzero. Check paths relative to the directory from which you ran the command, and check include paths relative to their containing template.
 
 ## Project layout
 
+- `RTemplates` — command-line renderer for one template file with optional JSON data.
 - `RTemplates.Core` — file loading, template parsing, and rendering.
 - `RTemplates.Dynamic` — expression parsing and evaluation support used by the core engine.
 - `RTemplates.Tests` — unit tests and file-based template fixtures.
-- `Examples` — Markdown CLI walkthroughs with template and JSON input files.
-- `RTemplates` — command-line renderer for an individual template file with optional JSON data.
+- `Examples` — CLI walkthroughs, source templates, reusable partials, and JSON data.
