@@ -3,15 +3,30 @@ using System.Collections.Generic;
 
 namespace RTemplates.Core.TemplateParts
 {
-    internal class StatementPart : TemplatePartBase
+    internal abstract class StatementPart : TemplatePartBase
     {
-        public StatementPart(string raw) : base(raw)
+        protected StatementPart(string raw) : base(raw)
         {
         }
 
-        internal override string Render(Dictionary<string, object>? context)
+        internal static bool IsStatement(string statement, string name, out string argument)
         {
-            throw new NotImplementedException();
+            argument = string.Empty;
+
+            if (statement.Length < name.Length)
+                return false;
+
+            if (!statement.StartsWith(name, StringComparison.Ordinal))
+                return false;
+
+            if (statement.Length > name.Length && !char.IsWhiteSpace(statement[name.Length]))
+                return false;
+
+            argument = statement.Length == name.Length
+                ? string.Empty
+                : statement[name.Length..].Trim();
+
+            return true;
         }
     }
 }

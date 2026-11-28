@@ -89,19 +89,16 @@ namespace RTemplates.Core
             return new RawPart(rawText);
         }
 
-        private StatementPart ParseStatement()
+        private TemplatePartBase ParseStatement()
         {
             if (CurrentToken() != StatementStart)
                 throw new TemplateParseException("'{%' expected", textPos);
 
             NextToken();
-            string rawText = "";
+            var rawText = "";
 
             do
             {
-                if (CurrentToken() is StatementStart or ExpressionStart or CommentStart)
-                    throw new TemplateParseException("'%}' expected", textPos);
-
                 if (CurrentToken() is StatementEnd)
                 {
                     NextToken();
@@ -110,10 +107,18 @@ namespace RTemplates.Core
 
                 rawText += CurrentToken();
                 NextToken();
-
             } while (currentChar != null);
 
-            return new StatementPart(rawText);
+            var statement = rawText.Trim();
+            if (!StatementPart.IsStatement(statement, "IF", out var condition))
+                throw new TemplateParseException($"Unknown statement '{statement}'", textPos);
+
+            if (string.IsNullOrWhiteSpace(condition))
+                throw new TemplateParseException("IF statement requires a condition", textPos);
+
+            var ifStatement = IfStatementPart.Parse(_templateRaw, condition, textPos, out var endPosition);
+            SetTextPos(endPosition);
+            return ifStatement;
         }
 
         private ExpressionPart ParseExpression()
