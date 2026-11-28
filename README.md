@@ -119,23 +119,56 @@ This passes the current `user` value as `person` and the current `heading` value
 
 Comments are not emitted. Template delimiters cannot be nested inside an expression or comment.
 
-## Render the examples
+## CLI examples
 
-The examples are self-describing Markdown templates. Each source explains what it demonstrates, and the runner renders each template to a formatted Markdown document. The generated examples are checked in under [`RenderedExamples`](RenderedExamples/) so they can be read without running the project.
+These Markdown walkthroughs document direct calls to the `RTemplates` CLI. Each shows the command, template source and data, then the rendered result:
 
-Regenerate them from the repository root:
+- [Getting started](Examples/getting-started.md) — expressions and `FOREACH`.
+- [Control flow](Examples/control-flow.md) — `IF`, `FOR`, and `FOREACH`.
+- [Reusable sections](Examples/includes.md) — a relative include with loop-variable mapping.
+
+The command inputs and JSON data are also available under [`Examples/Templates`](Examples/Templates/) and [`Examples/Data`](Examples/Data/).
+
+## Render a template file with the CLI
+
+`RTemplates` renders one specified template file. Includes continue to resolve relative to the source template, and only the selected entry-point file is written as output.
 
 ```sh
-dotnet run --project RTemplates.Examples -- RenderedExamples
+dotnet run --project RTemplates -- path/to/templates/summary.md \
+  --data path/to/project.json \
+  --output path/to/rendered/summary.md
 ```
 
-The command writes `getting-started.md`, `control-flow.md`, and `includes.md` to the chosen output directory (default: `RenderedExamples`). The templates and included partials are copied alongside the runner at build time. You can provide another output directory as the sole argument.
+The optional `--data` file must contain one JSON object. Its properties become top-level template variables; JSON arrays are available to `FOREACH`, and nested objects and scalar values are converted to corresponding .NET values. `--data` may be specified at most once. Without `--output`, the rendered file is written beside the template as `<name>-rendered<extension>`. The output file must not overwrite the source template. Include files are loaded relative to the source template and are not independently rendered unless selected as the input file.
+
+Example `project.json`:
+
+```json
+{
+  "projectName": "Northstar",
+  "releaseReady": true,
+  "team": ["Ada Lovelace", "Grace Hopper"]
+}
+```
+
+Example template `templates/summary.md` (render it by passing this file path):
+
+```markdown
+# {{ projectName }}
+
+{% IF releaseReady %}Ready to ship.{% ELSE %}Still in progress.{% ENDIF %}
+
+{% FOREACH member IN team %}- {{ member }}
+{% ENDFOREACH %}
+```
+
+Use `--help` to display CLI options. Failures are reported to standard error and return a nonzero exit code.
 
 ## Build and test
 
 ```sh
 dotnet build RTemplates.slnx
-dotnet build RTemplates.Examples/RTemplates.Examples.csproj
+dotnet build RTemplates/RTemplates.csproj
 dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 ```
 
@@ -151,5 +184,5 @@ dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 - `RTemplates.Core` — file loading, template parsing, and rendering.
 - `RTemplates.Dynamic` — expression parsing and evaluation support used by the core engine.
 - `RTemplates.Tests` — unit tests and file-based template fixtures.
-- `RTemplates.Examples` — runnable Markdown template examples and their generator.
-- `RenderedExamples` — generated Markdown output from the examples.
+- `Examples` — Markdown CLI walkthroughs with template and JSON input files.
+- `RTemplates` — command-line renderer for an individual template file with optional JSON data.

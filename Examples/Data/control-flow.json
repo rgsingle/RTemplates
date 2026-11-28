@@ -1,0 +1,5 @@
+{
+  "isReady": true,
+  "pageCount": 3,
+  "checks": ["Build succeeds", "Tests pass", "Docs are current"]
+}
