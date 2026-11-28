@@ -4,10 +4,10 @@ The index is one entry point in a small documentation site. It uses shared proje
 
 ## Render it
 
-From the repository root:
+From the repository root, with the folder containing `rtemplates.exe` on `PATH`:
 
-```sh
-dotnet run --project RTemplates -- Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+```powershell
+rtemplates.exe Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
 ```
 
 ## Before: `Templates/index.md`

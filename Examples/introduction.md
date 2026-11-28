@@ -4,8 +4,10 @@ Chapter templates are independent entry points, so they can be rendered to the s
 
 ## Render it
 
-```sh
-dotnet run --project RTemplates -- Examples/Templates/chapters/introduction.md --data Examples/Data/documentation.json --output Examples/Output/chapters/introduction.md
+From the repository root, with the folder containing `rtemplates.exe` on `PATH`:
+
+```powershell
+rtemplates.exe Examples/Templates/chapters/introduction.md --data Examples/Data/documentation.json --output Examples/Output/chapters/introduction.md
 ```
 
 ## Before: `Templates/chapters/introduction.md`

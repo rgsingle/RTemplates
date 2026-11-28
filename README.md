@@ -15,17 +15,20 @@ RTemplates is a .NET command-line template renderer for generating Markdown and 
 
 ## Requirements
 
-- .NET 10 SDK.
+- To run the prebuilt Windows x64 CLI: download and extract the [latest release](https://github.com/rgsingle/RTemplates/releases). The package is self-contained and does not require the .NET runtime or SDK.
+- To build or test from source: .NET 10 SDK.
 
 ## Quick start: render one file
 
-From the repository root, run the CLI with a template file, one JSON data file, and an output path:
+Download and extract the Windows x64 release, then add the folder containing `rtemplates.exe` to `PATH`. From the repository root, run the executable with a template file, one JSON data file, and an output path:
 
-```sh
-dotnet run --project RTemplates -- Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+```powershell
+rtemplates.exe Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
 ```
 
-The CLI renders the specified file only. It creates the output directory if needed. If `--output` is omitted, output is written beside the source as `<name>-rendered<extension>`. Use `dotnet run --project RTemplates -- --help` for usage.
+Use `rtemplates.exe --help` for usage.
+
+The CLI renders the specified file only. It creates the output directory if needed. If `--output` is omitted, output is written beside the source as `<name>-rendered<extension>`.
 
 A template is parsed from disk and rendered with the JSON data as its variable context. Markdown and text outside template tags are copied literally. Treat template sources as the layout for the final document; RTemplates does not apply Markdown formatting or escaping for you.
 
@@ -116,7 +119,7 @@ Comments are not emitted. Template delimiters cannot be nested inside an express
 ## CLI reference
 
 ```text
-rtemplates <template-file> [--data <json-file>] [--output <output-file>]
+rtemplates.exe <template-file> [--data <json-file>] [--output <output-file>]
 ```
 
 | Argument | Description |
@@ -265,12 +268,12 @@ The deployment chapter combines a nested object, a condition, a mapped partial i
 {% ENDFOREACH %}
 ```
 
-Render each entry point separately, using output paths that preserve the published link layout:
+Render each entry point separately, using the executable available on `PATH` and output paths that preserve the published link layout:
 
-```sh
-dotnet run --project RTemplates -- Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
-dotnet run --project RTemplates -- Examples/Templates/chapters/introduction.md --data Examples/Data/documentation.json --output Examples/Output/chapters/introduction.md
-dotnet run --project RTemplates -- Examples/Templates/chapters/deployment.md --data Examples/Data/documentation.json --output Examples/Output/chapters/deployment.md
+```powershell
+rtemplates.exe Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+rtemplates.exe Examples/Templates/chapters/introduction.md --data Examples/Data/documentation.json --output Examples/Output/chapters/introduction.md
+rtemplates.exe Examples/Templates/chapters/deployment.md --data Examples/Data/documentation.json --output Examples/Output/chapters/deployment.md
 ```
 
 The output directories are created automatically. Includes are expanded into their parent's output; the partial itself is not written unless selected as the input file. Link and asset paths in the output are your responsibility, so preserve the expected relative layout. The CLI has no directory/batch mode; for repeatable builds, place these invocations in a build script or CI workflow and stop when one returns a nonzero exit code.

@@ -4,8 +4,10 @@ The deployment page combines nested JSON data, a condition, array iteration, and
 
 ## Render it
 
-```sh
-dotnet run --project RTemplates -- Examples/Templates/chapters/deployment.md --data Examples/Data/documentation.json --output Examples/Output/chapters/deployment.md
+From the repository root, with the folder containing `rtemplates.exe` on `PATH`:
+
+```powershell
+rtemplates.exe Examples/Templates/chapters/deployment.md --data Examples/Data/documentation.json --output Examples/Output/chapters/deployment.md
 ```
 
 ## Before: `Templates/chapters/deployment.md`
