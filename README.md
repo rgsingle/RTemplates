@@ -53,8 +53,8 @@ Expressions can use context variables; `true`, `false`, and `null`; integer, rea
 | Unary | `!`, `-` | `!isDraft`, `-balance` |
 | Arithmetic | `+`, `-`, `*`, `/`, `%` | `subtotal + tax` |
 | Comparison | `==`, `=`, `!=`, `<>`, `<`, `<=`, `>`, `>=` | `count >= 3` |
-| Boolean | `&&`, `||` | `isReady && hasContent` |
-| Bitwise and shift | `&`, `|`, `<<`, `>>` | `flags & 1` |
+| Boolean | `&&`, <code>&#124;&#124;</code> | `isReady && hasContent` |
+| Bitwise and shift | `&`, <code>&#124;</code>, `<<`, `>>` | `flags & 1` |
 
 A variable can access public members, call applicable methods, and index supported arrays or indexers, for example `{{ name.ToUpper() }}`, `{{ items.Length }}`, or `{{ items[0] }}`. JSON objects can be indexed by key, for example `{{ chapter["title"] }}` when `chapter` is an object in a JSON array. Use `+` to concatenate strings. Expressions are evaluated against the current context; a referenced variable must be supplied by the JSON data or the current loop/include context. For predictable variable names, use `[A-Za-z_][A-Za-z0-9_]*`; loop variables and include mapping names require this form. Expressions are not a full C# language: use only syntax supported by the expression parser.
 
