@@ -25,18 +25,24 @@ namespace RTemplates.Core.TemplateParts
             if (IsStatement(statement, "FOR", out var forArguments))
                 return ForStatementPart.Parse(templateText, forArguments, bodyStart, out endPosition);
 
+            if (IsStatement(statement, "FOREACH", out var foreachArguments))
+                return ForEachStatementPart.Parse(templateText, foreachArguments, bodyStart, out endPosition);
+
             throw new TemplateParseException($"Unknown statement '{statement}'", bodyStart);
         }
 
         protected static bool IsBlockStart(string statement)
         {
-            return IsStatement(statement, "IF", out _) || IsStatement(statement, "FOR", out _);
+            return IsStatement(statement, "IF", out _) ||
+                IsStatement(statement, "FOR", out _) ||
+                IsStatement(statement, "FOREACH", out _);
         }
 
         protected static bool IsBlockEnd(string statement, out string argument)
         {
             return IsStatement(statement, "ENDIF", out argument) ||
-                IsStatement(statement, "ENDFOR", out argument);
+                IsStatement(statement, "ENDFOR", out argument) ||
+                IsStatement(statement, "ENDFOREACH", out argument);
         }
 
         internal static bool IsStatement(string statement, string name, out string argument)

@@ -1,0 +1,125 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace RTemplates.Core.TemplateParts
+{
+    internal class ForEachStatementPart : StatementPart
+    {
+        private static readonly Regex ForEachArgumentsPattern = new Regex(
+            @"^([A-Za-z_][A-Za-z0-9_]*)\s+IN\s+([A-Za-z_][A-Za-z0-9_]*)$",
+            RegexOptions.CultureInvariant);
+
+        private readonly string _iterationVariable;
+        private readonly string _collectionVariable;
+        private readonly Template _bodyTemplate;
+
+        private ForEachStatementPart(string iterationVariable, string collectionVariable, string body) : base(
+            "FOREACH " + iterationVariable + " IN " + collectionVariable)
+        {
+            _iterationVariable = iterationVariable;
+            _collectionVariable = collectionVariable;
+            _bodyTemplate = new Template(body);
+        }
+
+        internal static ForEachStatementPart Parse(
+            string templateText,
+            string arguments,
+            int bodyStart,
+            out int endPosition)
+        {
+            var match = ForEachArgumentsPattern.Match(arguments);
+            if (!match.Success)
+                throw new TemplateParseException("FOREACH statement must have the form 'FOREACH variable IN arrayVariable'", bodyStart);
+
+            var iterationVariable = match.Groups[1].Value;
+            var collectionVariable = match.Groups[2].Value;
+            var body = new StringBuilder();
+            var depth = 1;
+            var segmentStart = bodyStart;
+
+            while (segmentStart < templateText.Length)
+            {
+                var statementStart = templateText.IndexOf("{%", segmentStart, StringComparison.Ordinal);
+                if (statementStart < 0)
+                    throw new TemplateParseException("ENDFOREACH expected", bodyStart);
+
+                body.Append(templateText, segmentStart, statementStart - segmentStart);
+
+                var statementEnd = templateText.IndexOf("%}", statementStart + 2, StringComparison.Ordinal);
+                if (statementEnd < 0)
+                    throw new TemplateParseException("'%}' expected", statementStart);
+
+                var nestedStatement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
+                var statementLength = statementEnd - statementStart + 2;
+
+                if (IsBlockStart(nestedStatement))
+                {
+                    body.Append(templateText, statementStart, statementLength);
+                    depth++;
+                }
+                else if (IsStatement(nestedStatement, "ENDFOREACH", out var endForeachArgument))
+                {
+                    if (!string.IsNullOrWhiteSpace(endForeachArgument))
+                        throw new TemplateParseException("ENDFOREACH does not accept arguments", statementStart);
+
+                    if (depth == 1)
+                    {
+                        endPosition = statementEnd + 2;
+                        return new ForEachStatementPart(
+                            iterationVariable,
+                            collectionVariable,
+                            body.ToString());
+                    }
+
+                    body.Append(templateText, statementStart, statementLength);
+                    depth--;
+                }
+                else if (IsBlockEnd(nestedStatement, out var endBlockArgument))
+                {
+                    if (!string.IsNullOrWhiteSpace(endBlockArgument))
+                        throw new TemplateParseException("Block end statement does not accept arguments", statementStart);
+
+                    if (depth == 1)
+                        throw new TemplateParseException($"Unexpected statement '{nestedStatement}'", statementStart);
+
+                    body.Append(templateText, statementStart, statementLength);
+                    depth--;
+                }
+                else
+                {
+                    if (depth == 1)
+                        throw new TemplateParseException($"Unexpected statement '{nestedStatement}' in FOREACH block", statementStart);
+
+                    body.Append(templateText, statementStart, statementLength);
+                }
+
+                segmentStart = statementEnd + 2;
+            }
+
+            throw new TemplateParseException("ENDFOREACH expected", bodyStart);
+        }
+
+        internal override string Render(Dictionary<string, object>? context)
+        {
+            if (context == null || !context.TryGetValue(_collectionVariable, out var collection))
+                throw new KeyNotFoundException($"FOREACH collection variable '{_collectionVariable}' was not provided.");
+
+            if (collection is not Array array)
+                throw new InvalidOperationException($"FOREACH variable '{_collectionVariable}' must contain an array.");
+
+            var rendered = new StringBuilder();
+            var iterationContext = new Dictionary<string, object>(context);
+
+            foreach (var item in array)
+            {
+                iterationContext[_iterationVariable] = item!;
+                rendered.Append(_bodyTemplate.Render(iterationContext));
+            }
+
+            return rendered.ToString();
+        }
+    }
+}
