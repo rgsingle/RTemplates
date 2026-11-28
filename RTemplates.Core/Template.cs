@@ -110,15 +110,9 @@ namespace RTemplates.Core
             } while (currentChar != null);
 
             var statement = rawText.Trim();
-            if (!StatementPart.IsStatement(statement, "IF", out var condition))
-                throw new TemplateParseException($"Unknown statement '{statement}'", textPos);
-
-            if (string.IsNullOrWhiteSpace(condition))
-                throw new TemplateParseException("IF statement requires a condition", textPos);
-
-            var ifStatement = IfStatementPart.Parse(_templateRaw, condition, textPos, out var endPosition);
+            var statementPart = StatementPart.ParseBlock(_templateRaw, statement, textPos, out var endPosition);
             SetTextPos(endPosition);
-            return ifStatement;
+            return statementPart;
         }
 
         private ExpressionPart ParseExpression()

@@ -69,7 +69,7 @@ namespace RTemplates.Core.TemplateParts
                 var nestedStatement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
                 var statementLength = statementEnd - statementStart + 2;
 
-                if (IsStatement(nestedStatement, "IF", out _))
+                if (IsBlockStart(nestedStatement))
                 {
                     activeTemplate.Append(templateText, statementStart, statementLength);
                     depth++;
@@ -132,6 +132,17 @@ namespace RTemplates.Core.TemplateParts
                             elseIfBranches,
                             elseTemplate.ToString());
                     }
+
+                    activeTemplate.Append(templateText, statementStart, statementLength);
+                    depth--;
+                }
+                else if (IsBlockEnd(nestedStatement, out var endBlockArgument))
+                {
+                    if (!string.IsNullOrWhiteSpace(endBlockArgument))
+                        throw new TemplateParseException("Block end statement does not accept arguments", statementStart);
+
+                    if (depth == 1)
+                        throw new TemplateParseException($"Unexpected statement '{nestedStatement}'", statementStart);
 
                     activeTemplate.Append(templateText, statementStart, statementLength);
                     depth--;

@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 
 namespace RTemplates.Core.TemplateParts
 {
@@ -7,6 +6,37 @@ namespace RTemplates.Core.TemplateParts
     {
         protected StatementPart(string raw) : base(raw)
         {
+        }
+
+        internal static StatementPart ParseBlock(
+            string templateText,
+            string statement,
+            int bodyStart,
+            out int endPosition)
+        {
+            if (IsStatement(statement, "IF", out var condition))
+            {
+                if (string.IsNullOrWhiteSpace(condition))
+                    throw new TemplateParseException("IF statement requires a condition", bodyStart);
+
+                return IfStatementPart.Parse(templateText, condition, bodyStart, out endPosition);
+            }
+
+            if (IsStatement(statement, "FOR", out var forArguments))
+                return ForStatementPart.Parse(templateText, forArguments, bodyStart, out endPosition);
+
+            throw new TemplateParseException($"Unknown statement '{statement}'", bodyStart);
+        }
+
+        protected static bool IsBlockStart(string statement)
+        {
+            return IsStatement(statement, "IF", out _) || IsStatement(statement, "FOR", out _);
+        }
+
+        protected static bool IsBlockEnd(string statement, out string argument)
+        {
+            return IsStatement(statement, "ENDIF", out argument) ||
+                IsStatement(statement, "ENDFOR", out argument);
         }
 
         internal static bool IsStatement(string statement, string name, out string argument)

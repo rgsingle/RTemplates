@@ -1,0 +1,129 @@
+using RTemplates.Dynamic;
+using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace RTemplates.Core.TemplateParts
+{
+    internal class ForStatementPart : StatementPart
+    {
+        private static readonly Regex ForArgumentsPattern = new Regex(
+            @"^([A-Za-z_][A-Za-z0-9_]*)\s+IN\s+(.+)$",
+            RegexOptions.CultureInvariant);
+
+        private readonly string _iterationVariable;
+        private readonly string _upperBoundExpression;
+        private readonly Template _bodyTemplate;
+
+        private ForStatementPart(string iterationVariable, string upperBoundExpression, string body) : base(
+            "FOR " + iterationVariable + " IN " + upperBoundExpression)
+        {
+            _iterationVariable = iterationVariable;
+            _upperBoundExpression = upperBoundExpression;
+            _bodyTemplate = new Template(body);
+        }
+
+        internal static ForStatementPart Parse(
+            string templateText,
+            string arguments,
+            int bodyStart,
+            out int endPosition)
+        {
+            var match = ForArgumentsPattern.Match(arguments);
+            if (!match.Success)
+                throw new TemplateParseException("FOR statement must have the form 'FOR variable IN upperBound'", bodyStart);
+
+            var iterationVariable = match.Groups[1].Value;
+            var upperBoundExpression = match.Groups[2].Value.Trim();
+            var body = new StringBuilder();
+            var depth = 1;
+            var segmentStart = bodyStart;
+
+            while (segmentStart < templateText.Length)
+            {
+                var statementStart = templateText.IndexOf("{%", segmentStart, StringComparison.Ordinal);
+                if (statementStart < 0)
+                    throw new TemplateParseException("ENDFOR expected", bodyStart);
+
+                body.Append(templateText, segmentStart, statementStart - segmentStart);
+
+                var statementEnd = templateText.IndexOf("%}", statementStart + 2, StringComparison.Ordinal);
+                if (statementEnd < 0)
+                    throw new TemplateParseException("'%}' expected", statementStart);
+
+                var nestedStatement = templateText.Substring(statementStart + 2, statementEnd - statementStart - 2).Trim();
+                var statementLength = statementEnd - statementStart + 2;
+
+                if (IsBlockStart(nestedStatement))
+                {
+                    body.Append(templateText, statementStart, statementLength);
+                    depth++;
+                }
+                else if (IsStatement(nestedStatement, "ENDFOR", out var endForArgument))
+                {
+                    if (!string.IsNullOrWhiteSpace(endForArgument))
+                        throw new TemplateParseException("ENDFOR does not accept arguments", statementStart);
+
+                    if (depth == 1)
+                    {
+                        endPosition = statementEnd + 2;
+                        return new ForStatementPart(
+                            iterationVariable,
+                            upperBoundExpression,
+                            body.ToString());
+                    }
+
+                    body.Append(templateText, statementStart, statementLength);
+                    depth--;
+                }
+                else if (IsBlockEnd(nestedStatement, out var endBlockArgument))
+                {
+                    if (!string.IsNullOrWhiteSpace(endBlockArgument))
+                        throw new TemplateParseException("Block end statement does not accept arguments", statementStart);
+
+                    if (depth == 1)
+                        throw new TemplateParseException($"Unexpected statement '{nestedStatement}'", statementStart);
+
+                    body.Append(templateText, statementStart, statementLength);
+                    depth--;
+                }
+                else
+                {
+                    if (depth == 1)
+                        throw new TemplateParseException($"Unexpected statement '{nestedStatement}' in FOR block", statementStart);
+
+                    body.Append(templateText, statementStart, statementLength);
+                }
+
+                segmentStart = statementEnd + 2;
+            }
+
+            throw new TemplateParseException("ENDFOR expected", bodyStart);
+        }
+
+        internal override string Render(Dictionary<string, object>? context)
+        {
+            var parser = new ExpressionParser(_upperBoundExpression, context);
+            var expression = parser.Parse(typeof(int));
+            var upperBound = Expression.Lambda(expression).Compile().DynamicInvoke();
+
+            if (upperBound is not int iterationCount)
+                throw new InvalidOperationException($"FOR upper bound '{_upperBoundExpression}' did not evaluate to an integer.");
+
+            var rendered = new StringBuilder();
+            var iterationContext = context == null
+                ? new Dictionary<string, object>()
+                : new Dictionary<string, object>(context);
+
+            for (var iteration = 0; iteration < iterationCount; iteration++)
+            {
+                iterationContext[_iterationVariable] = iteration;
+                rendered.Append(_bodyTemplate.Render(iterationContext));
+            }
+
+            return rendered.ToString();
+        }
+    }
+}
