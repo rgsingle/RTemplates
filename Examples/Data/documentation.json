@@ -1,0 +1,44 @@
+{
+  "projectName": "Northstar",
+  "version": "1.4",
+  "description": "A practical guide to building, reviewing, and publishing the Northstar service.",
+  "chapters": [
+    {
+      "title": "Introduction",
+      "file": "introduction.md",
+      "summary": "Purpose, audience, and the structure of this guide."
+    },
+    {
+      "title": "Deployment",
+      "file": "deployment.md",
+      "summary": "Prerequisites and the release procedure."
+    }
+  ],
+  "introduction": {
+    "title": "Introduction",
+    "summary": "This guide explains how to build, review, and deploy the Northstar service.",
+    "audience": "Engineers and operators responsible for maintaining Northstar."
+  },
+  "introductionTopics": [
+    "How the service is organized",
+    "How to prepare a change",
+    "How to release and verify a deployment"
+  ],
+  "deployment": {
+    "title": "Deployment",
+    "summary": "Use this procedure to release a verified Northstar build."
+  },
+  "approvalRequired": true,
+  "deploymentWarning": "Obtain release-manager approval before deploying to production.",
+  "deploymentPrerequisites": [
+    "A passing CI build for the release commit",
+    "Access to the Northstar production environment",
+    "An approved change record"
+  ],
+  "deploymentSteps": [
+    "Confirm the release commit and change record.",
+    "Deploy the build to the production environment.",
+    "Run the post-deployment health checks.",
+    "Record the deployment result and notify the team."
+  ]
+}

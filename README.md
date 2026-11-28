@@ -22,7 +22,7 @@ RTemplates is a .NET command-line template renderer for generating Markdown and 
 From the repository root, run the CLI with a template file, one JSON data file, and an output path:
 
 ```sh
-dotnet run --project RTemplates -- Examples/Templates/getting-started.md --data Examples/Data/getting-started.json --output Examples/Output/getting-started.md
+dotnet run --project RTemplates -- Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
 ```
 
 The CLI renders the specified file only. It creates the output directory if needed. If `--output` is omitted, output is written beside the source as `<name>-rendered<extension>`. Use `dotnet run --project RTemplates -- --help` for usage.
@@ -135,8 +135,8 @@ The JSON file must have a top-level object. Its properties are the context varia
 Treat every final Markdown page as an entry-point template. Keep reusable fragments in partials and keep page data in a JSON object. One practical layout is:
 
 ```text
-docs/
-  templates/
+Examples/
+  Templates/
     index.md
     chapters/
       introduction.md
@@ -144,64 +144,129 @@ docs/
     partials/
       header.md
       warning.md
-  data.json
-  rendered/
+  Data/
+    documentation.json
+  Output/
     index.md
     chapters/
       introduction.md
       deployment.md
 ```
 
-Each entry-point file produces one output file. The index should link to separately rendered chapters rather than include their entire contents; include partials such as headers, notices, and repeated callouts. Include paths are relative to the template that contains the `INCLUDE`, so a chapter template in `templates/chapters/` would refer to the shared header as `../partials/header.md`.
+Each entry-point file produces one output file. The index links to separately rendered chapters rather than including their entire contents; partials provide shared headers, notices, and repeated callouts. Include paths are relative to the template that contains the `INCLUDE`, so a chapter template in `Templates/chapters/` refers to the shared header as `../partials/header.md`.
 
-For example, keep shared project metadata, navigation, and chapter-specific values in the one `docs/data.json` object used for each page:
+The working example keeps shared project metadata, navigation, and chapter content in [`Examples/Data/documentation.json`](Examples/Data/documentation.json). Its structure is:
 
 ```json
 {
   "projectName": "Northstar",
   "version": "1.4",
+  "description": "A practical guide to building, reviewing, and publishing the Northstar service.",
   "chapters": [
-    { "title": "Introduction", "file": "introduction.md" },
-    { "title": "Deployment", "file": "deployment.md" }
+    {
+      "title": "Introduction",
+      "file": "introduction.md",
+      "summary": "Purpose, audience, and the structure of this guide."
+    },
+    {
+      "title": "Deployment",
+      "file": "deployment.md",
+      "summary": "Prerequisites and the release procedure."
+    }
   ],
-  "introduction": { "title": "Introduction", "summary": "Purpose and audience." },
-  "deployment": { "title": "Deployment", "summary": "Build and release steps." }
+  "introduction": {
+    "title": "Introduction",
+    "summary": "This guide explains how to build, review, and deploy the Northstar service.",
+    "audience": "Engineers and operators responsible for maintaining Northstar."
+  },
+  "introductionTopics": [
+    "How the service is organized",
+    "How to prepare a change",
+    "How to release and verify a deployment"
+  ],
+  "deployment": {
+    "title": "Deployment",
+    "summary": "Use this procedure to release a verified Northstar build."
+  },
+  "approvalRequired": true,
+  "deploymentWarning": "Obtain release-manager approval before deploying to production.",
+  "deploymentPrerequisites": [
+    "A passing CI build for the release commit",
+    "Access to the Northstar production environment",
+    "An approved change record"
+  ],
+  "deploymentSteps": [
+    "Confirm the release commit and change record.",
+    "Deploy the build to the production environment.",
+    "Run the post-deployment health checks.",
+    "Record the deployment result and notify the team."
+  ]
 }
 ```
 
-`docs/templates/index.md` can render the navigation and reuse a header partial:
+`Examples/Templates/index.md` renders the navigation and reuses a header partial:
 
 ```markdown
+# {{ projectName }} Documentation
+
 {% INCLUDE "partials/header.md" WITH projectName, version %}
+{{ description }}
 
-# {{ projectName }} documentation
+## Contents
 
-{% FOREACH chapter IN chapters %}- [{{ chapter["title"] }}](chapters/{{ chapter["file"] }})
+{% FOREACH chapter IN chapters %}- [{{ chapter["title"] }}](chapters/{{ chapter["file"] }}) — {{ chapter["summary"] }}
 {% ENDFOREACH %}
 ```
 
-The partial `docs/templates/partials/header.md` receives only the explicitly mapped variables:
+The partial `Examples/Templates/partials/header.md` receives only the explicitly mapped variables:
 
 ```markdown
 **{{ projectName }}** · Version {{ version }}
 ```
 
-A chapter template uses its named data object, for example `docs/templates/chapters/introduction.md`:
+A chapter template uses its named data object and a root-level array, for example `Examples/Templates/chapters/introduction.md`:
 
 ```markdown
 {% INCLUDE "../partials/header.md" WITH projectName, version %}
-
 # {{ introduction["title"] }}
 
 {{ introduction["summary"] }}
+
+## Who this guide is for
+
+{{ introduction["audience"] }}
+
+## What you will learn
+
+{% FOREACH topic IN introductionTopics %}- {{ topic }}
+{% ENDFOREACH %}
+```
+
+The deployment chapter combines a nested object, a condition, a mapped partial include, and root-level arrays:
+
+```markdown
+{% INCLUDE "../partials/header.md" WITH projectName, version %}
+# {{ deployment["title"] }}
+
+{{ deployment["summary"] }}
+
+{% IF approvalRequired %}{% INCLUDE "../partials/warning.md" WITH deploymentWarning AS message %}{% ENDIF %}
+## Prerequisites
+
+{% FOREACH prerequisite IN deploymentPrerequisites %}- {{ prerequisite }}
+{% ENDFOREACH %}
+## Procedure
+
+{% FOREACH step IN deploymentSteps %}1. {{ step }}
+{% ENDFOREACH %}
 ```
 
 Render each entry point separately, using output paths that preserve the published link layout:
 
 ```sh
-dotnet run --project RTemplates -- docs/templates/index.md --data docs/data.json --output docs/rendered/index.md
-dotnet run --project RTemplates -- docs/templates/chapters/introduction.md --data docs/data.json --output docs/rendered/chapters/introduction.md
-dotnet run --project RTemplates -- docs/templates/chapters/deployment.md --data docs/data.json --output docs/rendered/chapters/deployment.md
+dotnet run --project RTemplates -- Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+dotnet run --project RTemplates -- Examples/Templates/chapters/introduction.md --data Examples/Data/documentation.json --output Examples/Output/chapters/introduction.md
+dotnet run --project RTemplates -- Examples/Templates/chapters/deployment.md --data Examples/Data/documentation.json --output Examples/Output/chapters/deployment.md
 ```
 
 The output directories are created automatically. Includes are expanded into their parent's output; the partial itself is not written unless selected as the input file. Link and asset paths in the output are your responsibility, so preserve the expected relative layout. The CLI has no directory/batch mode; for repeatable builds, place these invocations in a build script or CI workflow and stop when one returns a nonzero exit code.
@@ -229,11 +294,11 @@ A blank line or indentation in the source is preserved in the output. Inspect th
 
 The walkthroughs show the command, source template, data, and rendered result:
 
-- [Getting started](Examples/getting-started.md) — variable expressions and array iteration.
-- [Control flow](Examples/control-flow.md) — conditional sections and both loop forms.
-- [Reusable partials](Examples/includes.md) — relative includes and loop-variable mapping.
+- [Index page](Examples/index.md) — shared header, JSON data, and chapter navigation.
+- [Introduction chapter](Examples/introduction.md) — nested JSON object access and an array loop.
+- [Deployment chapter](Examples/deployment.md) — conditional warning, partial mapping, and repeated procedure steps.
 
-The matching inputs live in [`Examples/Templates`](Examples/Templates/) and [`Examples/Data`](Examples/Data/).
+The matching inputs live in [`Examples/Templates`](Examples/Templates/) and [`Examples/Data/documentation.json`](Examples/Data/documentation.json).
 
 ## Build and test
 
@@ -260,4 +325,4 @@ dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 - `RTemplates.Core` — file loading, template parsing, and rendering.
 - `RTemplates.Dynamic` — expression parsing and evaluation support used by the core engine.
 - `RTemplates.Tests` — unit tests and file-based template fixtures.
-- `Examples` — CLI walkthroughs, source templates, reusable partials, and JSON data.
+- `Examples` — the Northstar documentation project, source templates, shared partials, JSON data, and rendered-page walkthroughs.
