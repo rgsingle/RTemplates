@@ -7,6 +7,9 @@ using System.Reflection;
 
 namespace RTemplates.Dynamic.Helpers
 {
+    /// <summary>
+    /// Builds and promotes expression-tree operations shared by the parser.
+    /// </summary>
     internal static class ExpressionHelper
     {
         private static readonly Expression _nullExpression = Expression.Constant(null);
@@ -170,6 +173,9 @@ namespace RTemplates.Dynamic.Helpers
             );
         }
 
+        /// <summary>
+        /// Materializes nonempty enumerable values as an object array.
+        /// </summary>
         private static object[] ConvertIfIEnumerableHasValues(IEnumerable? input)
         {
             if (input != null && input.Cast<object>().Any())
@@ -177,9 +183,12 @@ namespace RTemplates.Dynamic.Helpers
                 return input.Cast<object>().ToArray();
             }
 
-            return [];
+            return Array.Empty<object>();
         }
 
+        /// <summary>
+        /// Resolves and invokes a matching static binary method with compatible operand types.
+        /// </summary>
         private static MethodCallExpression StaticMethodCall(string methodName, Expression left, Expression right)
         {
             if (!TryGetStaticMethod(methodName, left, right, out var methodInfo))
@@ -201,12 +210,17 @@ namespace RTemplates.Dynamic.Helpers
                 right = Expression.Convert(right, parameterTypeRight);
             }
 
-            return Expression.Call(null, methodInfo, [left, right]);
+            return Expression.Call(null, methodInfo, new[] { left, right });
         }
 
+        /// <summary>
+        /// Finds a static binary method on either operand type.
+        /// </summary>
         private static bool TryGetStaticMethod(string methodName, Expression left, Expression right, [NotNullWhen(true)] out MethodInfo? methodInfo)
         {
-            methodInfo = left.Type.GetMethod(methodName, [left.Type, right.Type]) ?? right.Type.GetMethod(methodName, [left.Type, right.Type]);
+            var parameterTypes = new[] { left.Type, right.Type };
+            methodInfo = left.Type.GetMethod(methodName, parameterTypes)
+                ?? right.Type.GetMethod(methodName, parameterTypes);
             return methodInfo != null;
         }
 

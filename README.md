@@ -5,7 +5,9 @@ RTemplates is a .NET command-line template renderer for generating Markdown and 
 ## Requirements
 
 - **Release:** a self-contained Windows x64 package from [GitHub Releases](https://github.com/rgsingle/RTemplates/releases).
-- **Source:** the .NET 10 SDK.
+- **Source:** the .NET 6, .NET 8, or .NET 10 SDK for the matching target framework. Projects target `net6.0`, `net8.0`, and `net10.0`.
+
+> **.NET 6 caveat:** `net6.0` remains buildable for existing consumers, but .NET 6 is out of support. Prefer .NET 8 or .NET 10 for new deployments.
 
 ## Quick start
 
@@ -41,8 +43,10 @@ Use `rtemplates.exe --help` for the complete command summary. Without an output 
 Documentation is generated from the templates, data, partials, and manifest in [`Examples/Templates/Docs`](Examples/Templates/Docs):
 
 ```powershell
-rtemplates build Examples/Templates/Docs/manifest.json --output Docs
+dotnet run --project RTemplates/RTemplates.csproj --framework net10.0 -- build Examples/Templates/Docs/manifest.json --output Docs
 ```
+
+Use `--framework net6.0` with the .NET 6 SDK or `--framework net8.0` with the .NET 8 SDK to generate the same output from those targets.
 
 ## Examples
 
@@ -55,12 +59,23 @@ The [`Examples`](Examples) directory contains entry templates, partials, definit
 
 ## Build and test
 
+Use the classic solution for SDK compatibility:
+
 ```powershell
-dotnet build RTemplates.slnx
+dotnet build RTemplates.sln --framework net6.0
+dotnet test RTemplates.Tests/RTemplates.Tests.csproj --framework net6.0
+```
+
+Replace `net6.0` with `net8.0` when using the .NET 8 SDK. With the .NET 10 SDK and all required runtimes installed, omit `--framework` to build and test all three target frameworks:
+
+```powershell
+dotnet build RTemplates.sln
 dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 ```
 
-The test suite includes a freshness check that regenerates `Docs` and compares it with the checked-in output.
+`RTemplates.sln` and `RTemplates.slnx` contain the same projects. The classic `.sln` works with older SDKs; `.slnx` remains available for newer tooling that supports it.
+
+The test suite runs against the CLI target matching each test framework and includes a freshness check that regenerates `Docs` and compares it with the checked-in output.
 
 ## Project layout
 

@@ -78,7 +78,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -102,7 +102,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -125,7 +125,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -145,7 +145,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -165,7 +165,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -185,7 +185,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -209,7 +209,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -229,7 +229,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -251,7 +251,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -272,7 +272,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -292,7 +292,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -313,7 +313,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -337,7 +337,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -372,7 +372,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -401,12 +401,21 @@ public class RTemplatesCliTests
             var index = File.ReadAllText(Path.Combine(outputDirectory, "index.md"));
             StringAssert.Contains(index, "- [main](main.md)");
             StringAssert.Contains(index, "- [early](children/early.md)");
+#if NET6_0
+            Assert.IsTrue(
+                index.IndexOf("- [main]", StringComparison.Ordinal)
+                    < index.IndexOf("- [early]", StringComparison.Ordinal));
+            Assert.IsTrue(
+                index.IndexOf("- [early]", StringComparison.Ordinal)
+                    < index.IndexOf("- [grandchild]", StringComparison.Ordinal));
+#else
             Assert.IsLessThan(
                 index.IndexOf("- [early]", StringComparison.Ordinal),
                 index.IndexOf("- [main]", StringComparison.Ordinal));
             Assert.IsLessThan(
                 index.IndexOf("- [grandchild]", StringComparison.Ordinal),
                 index.IndexOf("- [early]", StringComparison.Ordinal));
+#endif
 
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "main.md")),
                 "[Next: early →](children/early.md)");
@@ -421,7 +430,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -445,7 +454,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -468,7 +477,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -501,7 +510,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -526,7 +535,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -549,7 +558,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(duplicateOutputDirectory, recursive: true);
+            DeleteTestDirectory(duplicateOutputDirectory);
         }
     }
 
@@ -573,7 +582,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -604,7 +613,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -641,7 +650,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -694,7 +703,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -729,7 +738,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -753,7 +762,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -783,27 +792,25 @@ public class RTemplatesCliTests
                 "{\"equipment\":\"base\",\"limit\":1}");
             File.WriteAllText(
                 Path.Combine(directory, "manifest.json"),
-                """
-                {
-                  "imports": ["Templates/Definitions/common.md"],
-                  "documents": [
-                    {
-                      "template": "Templates/run.md",
-                      "imports": ["Templates/Definitions/procedure.md"],
-                      "data": "Data/base.json",
-                      "parameters": { "equipment": "scope", "limit": 0.25 },
-                      "output": "scope.md"
-                    },
-                    {
-                      "template": "Templates/run.md",
-                      "imports": ["Templates/Definitions/procedure.md"],
-                      "data": "Data/base.json",
-                      "parameters": { "equipment": "meter", "limit": 2 },
-                      "output": "meter.md"
-                    }
-                  ]
-                }
-                """);
+                @"{
+  ""imports"": [""Templates/Definitions/common.md""],
+  ""documents"": [
+    {
+      ""template"": ""Templates/run.md"",
+      ""imports"": [""Templates/Definitions/procedure.md""],
+      ""data"": ""Data/base.json"",
+      ""parameters"": { ""equipment"": ""scope"", ""limit"": 0.25 },
+      ""output"": ""scope.md""
+    },
+    {
+      ""template"": ""Templates/run.md"",
+      ""imports"": [""Templates/Definitions/procedure.md""],
+      ""data"": ""Data/base.json"",
+      ""parameters"": { ""equipment"": ""meter"", ""limit"": 2 },
+      ""output"": ""meter.md""
+    }
+  ]
+}");
 
             var result = RunManifestBuild(directory, Path.Combine(directory, "manifest.json"));
 
@@ -815,7 +822,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -841,7 +848,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -871,7 +878,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -902,7 +909,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            DeleteTestDirectory(directory);
         }
     }
 
@@ -936,7 +943,7 @@ public class RTemplatesCliTests
         }
         finally
         {
-            Directory.Delete(generatedDirectory, recursive: true);
+            DeleteTestDirectory(generatedDirectory);
         }
     }
 
@@ -952,11 +959,11 @@ public class RTemplatesCliTests
     {
         var expectedFiles = Directory.GetFiles(expectedDirectory, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(expectedDirectory, path))
-            .Order(StringComparer.Ordinal)
+            .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
         var actualFiles = Directory.GetFiles(actualDirectory, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(actualDirectory, path))
-            .Order(StringComparer.Ordinal)
+            .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
 
         CollectionAssert.AreEqual(expectedFiles, actualFiles, "Generated documentation file sets differ.");
@@ -976,7 +983,7 @@ public class RTemplatesCliTests
         RunCliFromDirectory(workingDirectory, "build", manifestPath, "--output", "published");
 
     /// <summary>
-    /// Runs the current test build of the CLI and captures its complete process result.
+    /// Runs the CLI for the test assembly's target framework and captures its complete process result.
     /// </summary>
     private static CliResult RunCliFromDirectory(string workingDirectory, params string[] arguments)
     {
@@ -995,6 +1002,8 @@ public class RTemplatesCliTests
             ?? throw new InvalidOperationException("Could not determine the test build configuration from the output directory."));
         startInfo.ArgumentList.Add("--project");
         startInfo.ArgumentList.Add(Path.Combine(projectPath, "RTemplates", "RTemplates.csproj"));
+        startInfo.ArgumentList.Add("--framework");
+        startInfo.ArgumentList.Add(new DirectoryInfo(AppContext.BaseDirectory).Name);
         startInfo.ArgumentList.Add("--");
         foreach (var argument in arguments)
             startInfo.ArgumentList.Add(argument);
@@ -1003,13 +1012,30 @@ public class RTemplatesCliTests
             ?? throw new InvalidOperationException("Failed to start the RTemplates CLI process.");
         var standardOutput = process.StandardOutput.ReadToEndAsync();
         var standardError = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(30000))
+        var timedOut = !process.WaitForExit(30000);
+        if (timedOut)
         {
-            process.Kill(entireProcessTree: true);
-            Assert.Fail("The RTemplates CLI process did not exit within 30 seconds.");
+            try
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+                // The process exited between the timeout and termination attempt.
+            }
         }
 
+        process.WaitForExit();
         Task.WaitAll(standardOutput, standardError);
+        if (timedOut)
+        {
+            Assert.Fail(
+                "The RTemplates CLI process did not exit within 30 seconds." +
+                $"{Environment.NewLine}Standard output: {standardOutput.Result}{Environment.NewLine}" +
+                $"Standard error: {standardError.Result}");
+        }
+
         return new CliResult(process.ExitCode, standardOutput.Result, standardError.Result);
     }
 
@@ -1035,6 +1061,29 @@ public class RTemplatesCliTests
         var directory = Path.Combine(Path.GetTempPath(), $"RTemplates.Cli.Tests.{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         return directory;
+    }
+
+    /// <summary>
+    /// Deletes a test directory after allowing transient process handles to close.
+    /// </summary>
+    private static void DeleteTestDirectory(string directory)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                Thread.Sleep(100);
+            }
+            catch (UnauthorizedAccessException) when (attempt < 20)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     /// <summary>

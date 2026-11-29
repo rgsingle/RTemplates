@@ -10,11 +10,6 @@ internal static class ManifestBuilder
 {
     private const string IndexFileName = "index.md";
     private const string MarkdownPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
-    private static readonly JsonSerializerOptions ManifestJsonOptions = new()
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        AllowDuplicateProperties = false
-    };
 
     /// <summary>
     /// Builds every manifest output after all sources parse and render successfully.
@@ -79,7 +74,10 @@ internal static class ManifestBuilder
         ManifestDefinition? definition;
         try
         {
-            definition = JsonSerializer.Deserialize<ManifestDefinition>(File.ReadAllText(manifestPath), ManifestJsonOptions);
+            var json = File.ReadAllText(manifestPath);
+            using var jsonDocument = JsonDocument.Parse(json);
+            RejectDuplicateProperties(jsonDocument.RootElement);
+            definition = JsonSerializer.Deserialize<ManifestDefinition>(json);
         }
         catch (JsonException exception)
         {
@@ -88,6 +86,7 @@ internal static class ManifestBuilder
 
         if (definition == null)
             throw new JsonException("Manifest must contain a top-level object.");
+        RejectUnknownProperties(definition);
         if (definition.Documents == null)
             throw new JsonException("Manifest is missing the required 'documents' array.");
         if (definition.Documents.Count == 0)
@@ -128,6 +127,46 @@ internal static class ManifestBuilder
         }
 
         return new Manifest(outputDirectory, globalImports, documents);
+    }
+
+    /// <summary>
+    /// Rejects duplicate JSON member names at any nesting level.
+    /// </summary>
+    private static void RejectDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var propertyNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!propertyNames.Add(property.Name))
+                    throw new JsonException($"Duplicate property '{property.Name}' is not allowed.");
+
+                RejectDuplicateProperties(property.Value);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var child in element.EnumerateArray())
+                RejectDuplicateProperties(child);
+        }
+    }
+
+    /// <summary>
+    /// Rejects manifest fields outside the supported root and document schemas.
+    /// </summary>
+    private static void RejectUnknownProperties(ManifestDefinition definition)
+    {
+        var unknownRootProperty = definition.UnknownProperties?.Keys.FirstOrDefault();
+        if (unknownRootProperty != null)
+            throw new JsonException($"Unrecognized manifest property '{unknownRootProperty}'.");
+
+        foreach (var document in definition.Documents ?? Enumerable.Empty<ManifestDocumentDefinition?>())
+        {
+            var unknownDocumentProperty = document?.UnknownProperties?.Keys.FirstOrDefault();
+            if (unknownDocumentProperty != null)
+                throw new JsonException($"Unrecognized manifest document property '{unknownDocumentProperty}'.");
+        }
     }
 
     /// <summary>
@@ -412,6 +451,12 @@ internal static class ManifestBuilder
         /// </summary>
         [JsonPropertyName("documents")]
         public List<ManifestDocumentDefinition?>? Documents { get; init; }
+
+        /// <summary>
+        /// Captures unsupported root fields for explicit rejection.
+        /// </summary>
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? UnknownProperties { get; init; }
     }
 
     /// <summary>
@@ -448,6 +493,12 @@ internal static class ManifestBuilder
         /// </summary>
         [JsonPropertyName("parameters")]
         public JsonElement Parameters { get; init; }
+
+        /// <summary>
+        /// Captures unsupported document fields for explicit rejection.
+        /// </summary>
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? UnknownProperties { get; init; }
     }
 
     /// <summary>

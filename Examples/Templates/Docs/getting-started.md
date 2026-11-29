@@ -2,7 +2,10 @@
 ## Requirements
 
 - Use a self-contained Windows x64 release to run `rtemplates.exe` without the .NET SDK.
-- Use the .NET 10 SDK to build and test from source.
+- Use the .NET 6, .NET 8, or .NET 10 SDK to build and run the matching source target.
+- Use the classic `RTemplates.sln` with SDK 6 or SDK 8. `RTemplates.slnx` is synchronized for newer tooling.
+
+.NET 6 is out of support, but the `net6.0` target is retained for existing consumers and validation. Prefer .NET 8 or .NET 10 for new deployments.
 
 ## Render one file
 
@@ -21,6 +24,31 @@ rtemplates build Examples/manifest.json --output Examples/Output
 ```
 
 The manifest validates and renders all documents before writing output. It creates the document files plus a generated `index.md`.
+
+## Run from source
+
+Select the framework that matches the SDK used for the run:
+
+```powershell
+dotnet run --project RTemplates/RTemplates.csproj --framework net6.0 -- --help
+dotnet run --project RTemplates/RTemplates.csproj --framework net8.0 -- --help
+dotnet run --project RTemplates/RTemplates.csproj --framework net10.0 -- --help
+```
+
+For a specific render, pass the normal CLI arguments after `--`, for example:
+
+```powershell
+dotnet run --project RTemplates/RTemplates.csproj --framework net8.0 -- Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+```
+
+Build and test the matching SDK target with the classic solution:
+
+```powershell
+dotnet build RTemplates.sln --framework net6.0
+dotnet test RTemplates.Tests/RTemplates.Tests.csproj --framework net6.0
+```
+
+Use `net8.0` for SDK 8. With SDK 10 and all required runtimes installed, omit `--framework` to build and test all targets.
 
 ## Example sources
 

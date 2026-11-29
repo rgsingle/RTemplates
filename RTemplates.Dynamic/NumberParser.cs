@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace RTemplates.Dynamic
 {
     /// <summary>
-    /// NumberParser
+    /// Parses invariant-culture numeric literals into expression constants.
     /// </summary>
     public static class NumberParser
     {
@@ -60,7 +60,7 @@ namespace RTemplates.Dynamic
 
 
         /// <summary>
-        /// Tries to parse the text into a IntegerLiteral ConstantExpression.
+        /// Parses an integer literal, including supported base and suffix forms.
         /// </summary>
         /// <param name="tokenPosition">The current token position (needed for error reporting).</param>
         /// <param name="text">The text.</param>
@@ -77,10 +77,10 @@ namespace RTemplates.Dynamic
             var qualifiers = isHexadecimal ? QualifiersHex : Qualifiers;
 
             string? qualifier = null;
-            if (qualifiers.Contains(last))
+            if (Array.IndexOf(qualifiers, last) >= 0)
             {
                 int pos = text.Length - 1, count = 0;
-                while (qualifiers.Contains(text[pos]))
+                while (Array.IndexOf(qualifiers, text[pos]) >= 0)
                 {
                     ++count;
                     --pos;
@@ -118,7 +118,7 @@ namespace RTemplates.Dynamic
                         return Expression.Constant((long)unsignedValue);
                     }
 
-                    if (QualifiersReal.Contains(qualifier))
+                    if (Array.IndexOf(QualifiersReal, qualifier) >= 0)
                     {
                         return ParseRealLiteral(tokenPosition, text, false, qualifier[0]);
                     }
@@ -171,7 +171,7 @@ namespace RTemplates.Dynamic
                     return Expression.Constant(value);
                 }
 
-                if (QualifiersReal.Contains(qualifier))
+                if (Array.IndexOf(QualifiersReal, qualifier) >= 0)
                 {
                     return ParseRealLiteral(tokenPosition, text, false, qualifier[0]);
                 }
@@ -188,7 +188,7 @@ namespace RTemplates.Dynamic
         }
 
         /// <summary>
-        /// Parse the text into a Real ConstantExpression
+        /// Parses a real-number literal and applies its optional type suffix.
         /// </summary>
         /// <param name="text">Text to parse</param>
         /// <param name="stripQualifier">If true, will attempt to strip the qualifier from the end of the 'text' parameter.</param>
@@ -199,7 +199,7 @@ namespace RTemplates.Dynamic
             if (stripQualifier)
             {
                 var pos = text.Length - 1;
-                while (pos >= 0 && Qualifiers.Contains(text[pos]))
+                while (pos >= 0 && Array.IndexOf(Qualifiers, text[pos]) >= 0)
                 {
                     pos--;
                 }
