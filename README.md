@@ -6,6 +6,7 @@ RTemplates is a .NET command-line template renderer for generating Markdown and 
 
 - [Quick start](#quick-start-render-one-file)
 - [Template syntax](#template-syntax)
+- [Reusable procedures](#reusable-procedures)
 - [CLI reference](#cli-reference)
 - [Large documentation projects](#organize-a-larger-markdown-documentation-project)
 - [Examples](#examples)
@@ -108,6 +109,36 @@ Without `WITH`, the included template receives the current context. To pass a sm
 
 This passes `user` as `person` and `heading` unchanged. With `WITH`, only listed variables are passed. Names are variable identifiers, not expressions; a missing source variable is an error. Includes work inside `IF`, `FOR`, and `FOREACH`. This lets a loop pass its current item to a reusable partial. Includes can nest; each include path is relative to the template that contains it.
 
+### Reusable procedures
+
+Use named definitions when a procedure or subprocedure needs declared parameters, defaults, and composition rather than simple partial expansion. Definition libraries contain definitions, imports, comments, and whitespace; they do not emit document content:
+
+```text
+{% DEFINE "setup" WITH equipment %}
+## Setup
+Connect {{ equipment }}.
+{% ENDDEFINE %}
+
+{% DEFINE "test_procedure" WITH equipment, limit, mode = "standard" %}
+{% CALL "setup" WITH equipment %}
+## Verification
+Confirm the result is within {{ limit }} in {{ mode }} mode.
+{% ENDDEFINE %}
+```
+
+Import a library relative to the template that contains the `IMPORT`, then call one or more definitions:
+
+```text
+{% IMPORT "../procedures/common.md" %}
+{% CALL "test_procedure" WITH selectedEquipment AS equipment, tolerance AS limit %}
+```
+
+`DEFINE` names and parameter names use `[A-Za-z_][A-Za-z0-9_]*`. Parameters with defaults must follow required parameters. A `CALL` can pass an expression with `AS parameter`; an unaliased argument must be a variable with the same name as the target parameter. Missing or unknown parameters are errors.
+
+A call receives an isolated context containing its supplied parameters and evaluated defaults. The caller's other variables are not implicitly copied, and calls do not mutate the caller. This makes reusable setup, safety, execution, verification, and teardown blocks explicit. Definitions and calls can use conditions, loops, includes, and other definitions. Names are static and resolved before rendering; circular imports and recursive definition calls are rejected. Imported libraries may not contain ordinary rendered content.
+
+`INCLUDE` remains appropriate for ordinary text partials and inherits the full caller context when no `WITH` list is provided. `DEFINE`/`CALL` is appropriate for reusable procedures with a declared interface.
+
 ### Comments
 
 ```text
@@ -140,6 +171,27 @@ rtemplates.exe build Examples/manifest.json --output Examples/Output
 ```
 
 The manifest contains a `documents` array. Each document needs only its `template` and `data` source paths and an `output` path. Source paths are resolved relative to the manifest; output paths are relative to the required `--output` directory and must stay inside it. The output directory is resolved from the current working directory. The generated index and previous/next links follow the array order. Link labels are derived from each output filename, so no IDs, titles, parent references, or ordering fields are required. The included [`Examples/manifest.json`](Examples/manifest.json) demonstrates nested output paths and writes to `Examples/Output/`.
+
+For reusable procedures, an optional top-level `imports` array loads definition libraries for every document. A document can add its own `imports`. A document's optional `parameters` object shallow-overlays the JSON data object: each supplied top-level key replaces the same key from the data file, while arrays and nested objects are replaced rather than deep-merged.
+
+```json
+{
+  "imports": ["Templates/procedures/common.md"],
+  "documents": [
+    {
+      "template": "Templates/procedures/run.md",
+      "data": "Data/procedures.json",
+      "parameters": {
+        "equipment": "oscilloscope",
+        "limit": 0.25
+      },
+      "output": "procedures/oscilloscope.md"
+    }
+  ]
+}
+```
+
+Template-level `IMPORT` is also available for a single-file render or local composition. Manifest imports and nested template imports are part of the same duplicate/cycle validation and output-overwrite checks.
 
 The `--output` option can appear before or after the manifest path. Paths passed to `--output` are resolved from the current working directory. The build rejects duplicate or overlapping output paths, including file-vs-directory conflicts, and prevents outputs from overwriting entry templates, JSON data, or nested `INCLUDE` dependencies. Output file stems are used as generated link labels; choose descriptive output names such as `chapters/deployment.md`.
 
@@ -318,6 +370,7 @@ The walkthroughs show the command, source template, data, and rendered result:
 - [Index page](Examples/index.md) — shared header, JSON data, and chapter navigation.
 - [Introduction chapter](Examples/introduction.md) — nested JSON object access and an array loop.
 - [Deployment chapter](Examples/deployment.md) — conditional warning, partial mapping, and repeated procedure steps.
+- [Reusable test procedures](Examples/reusable-procedures.md) — composed procedure definitions, shared blocks, and manifest parameter specialization.
 
 The matching inputs live in [`Examples/Templates`](Examples/Templates/) and [`Examples/Data/documentation.json`](Examples/Data/documentation.json).
 

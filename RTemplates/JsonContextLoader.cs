@@ -1,8 +1,14 @@
 using System.Text.Json;
 
+/// <summary>
+/// Loads JSON objects into expression contexts and applies supported manifest specialization values.
+/// </summary>
 internal static class JsonContextLoader
 {
-    public static Dictionary<string, object?> Load(string? dataFile)
+    /// <summary>
+    /// Loads a top-level JSON object and optionally replaces top-level values with manifest parameters.
+    /// </summary>
+    public static Dictionary<string, object?> Load(string? dataFile, JsonElement? parameters = null)
     {
         var context = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (dataFile == null)
@@ -16,10 +22,30 @@ internal static class JsonContextLoader
         foreach (var property in document.RootElement.EnumerateObject())
             context[property.Name] = ConvertJsonValue(property.Value);
 
+        if (parameters.HasValue)
+            ApplyParameters(context, parameters.Value);
+
         return context;
     }
 
-    private static object? ConvertJsonValue(JsonElement value)
+    /// <summary>
+    /// Applies a manifest parameters object as a shallow, deterministic context overlay.
+    /// </summary>
+    internal static void ApplyParameters(
+        IDictionary<string, object?> context,
+        JsonElement parameters)
+    {
+        if (parameters.ValueKind != JsonValueKind.Object)
+            throw new JsonException("Manifest property 'parameters' must be a JSON object.");
+
+        foreach (var property in parameters.EnumerateObject())
+            context[property.Name] = ConvertJsonValue(property.Value);
+    }
+
+    /// <summary>
+    /// Converts JSON values into the CLR shapes understood by the template expression engine.
+    /// </summary>
+    internal static object? ConvertJsonValue(JsonElement value)
     {
         return value.ValueKind switch
         {

@@ -1,4 +1,7 @@
 {
+  "imports": [
+    "Templates/procedures/common.md"
+  ],
   "documents": [
     {
       "template": "Templates/index.md",
@@ -14,6 +17,28 @@
       "template": "Templates/chapters/deployment.md",
       "data": "Data/documentation.json",
       "output": "chapters/deployment.md"
+    },
+    {
+      "template": "Templates/run-procedure.md",
+      "data": "Data/procedures.json",
+      "parameters": {
+        "title": "Oscilloscope calibration procedure",
+        "equipment": "oscilloscope",
+        "stimulus": "the calibration pulse",
+        "limit": "0.25 V"
+      },
+      "output": "procedures/oscilloscope.md"
+    },
+    {
+      "template": "Templates/run-procedure.md",
+      "data": "Data/procedures.json",
+      "parameters": {
+        "title": "Meter verification procedure",
+        "equipment": "digital meter",
+        "stimulus": "the reference voltage",
+        "limit": "0.10 V"
+      },
+      "output": "procedures/meter.md"
     }
   ]
 }
