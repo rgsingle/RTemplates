@@ -18,6 +18,31 @@ internal static class ManifestBuilder
     /// </summary>
     public static void Build(string manifestArgument, string outputDirectoryArgument)
     {
+        var (manifest, outputContents) = Render(manifestArgument, outputDirectoryArgument);
+        foreach (var (path, content) in outputContents)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, content);
+        }
+
+        Console.WriteLine($"Built manifest with {manifest.Documents.Count} documents into {manifest.OutputDirectory}");
+    }
+
+    /// <summary>
+    /// Validates and renders a manifest without publishing its outputs.
+    /// </summary>
+    public static void Check(string manifestArgument, string outputDirectoryArgument)
+    {
+        var (manifest, _) = Render(manifestArgument, outputDirectoryArgument, check: true);
+        Console.WriteLine($"Checked manifest with {manifest.Documents.Count} documents for {manifest.OutputDirectory}");
+    }
+
+    /// <summary>
+    /// Prepares every manifest output in memory before publication.
+    /// </summary>
+    private static (Manifest Manifest, Dictionary<string, string> OutputContents) Render(
+        string manifestArgument, string outputDirectoryArgument, bool check = false)
+    {
         var manifestPath = Path.GetFullPath(manifestArgument);
         if (!File.Exists(manifestPath))
             throw new FileNotFoundException($"Manifest file '{manifestArgument}' was not found.", manifestPath);
@@ -29,9 +54,18 @@ internal static class ManifestBuilder
         var includedFiles = new HashSet<string>(PathComparer);
         foreach (var document in manifest.Documents)
         {
-            var template = new Template(
-                document.TemplatePath,
-                manifest.Imports.Concat(document.Imports));
+            Template template;
+            try
+            {
+                template = new Template(
+                    document.TemplatePath,
+                    manifest.Imports.Concat(document.Imports));
+            }
+            catch (Exception exception) when (check)
+            {
+                throw new InvalidOperationException(
+                    $"Manifest document at position {document.ManifestPosition} ('{document.TemplatePath}') could not be compiled: {exception.Message}", exception);
+            }
             templates.Add(document.OutputPath, template);
             includedFiles.UnionWith(template.IncludedFiles);
         }
@@ -41,10 +75,18 @@ internal static class ManifestBuilder
         var renderedDocuments = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var document in manifest.Documents)
         {
-            var context = JsonContextLoader.Load(
-                document.DataPath,
-                document.HasParameters ? document.Parameters : null);
-            renderedDocuments[document.OutputPath] = templates[document.OutputPath].Render(context);
+            try
+            {
+                var context = JsonContextLoader.Load(
+                    document.DataPath,
+                    document.HasParameters ? document.Parameters : null);
+                renderedDocuments[document.OutputPath] = templates[document.OutputPath].Render(context);
+            }
+            catch (Exception exception) when (check)
+            {
+                throw new InvalidOperationException(
+                    $"Manifest document at position {document.ManifestPosition} ('{document.TemplatePath}', data '{document.DataPath}') could not be rendered: {exception.Message}", exception);
+            }
         }
 
         var kit = manifest.Kit == null ? null : new HtmlDocumentation(manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script);
@@ -64,13 +106,7 @@ internal static class ManifestBuilder
         if (manifest.Documents.Any(document => document.Format != "markdown"))
             outputContents.Add(Path.Combine(manifest.OutputDirectory, HtmlIndexFileName), RenderHtmlIndex(manifest, kit!));
 
-        foreach (var (path, content) in outputContents)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, content);
-        }
-
-        Console.WriteLine($"Built manifest with {manifest.Documents.Count} documents into {manifest.OutputDirectory}");
+        return (manifest, outputContents);
     }
 
     /// <summary>

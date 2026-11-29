@@ -13,7 +13,7 @@ namespace RTemplates.Core.Lexing
         private const string CommentStart = "{#";
 
         private readonly string _source;
-        private readonly string? _sourcePath;
+        private readonly SourceMap _sourceMap;
 
         /// <summary>
         /// Initializes a lexer for one complete template source.
@@ -21,7 +21,7 @@ namespace RTemplates.Core.Lexing
         internal TemplateLexer(string source, string? sourcePath)
         {
             _source = source;
-            _sourcePath = sourcePath;
+            _sourceMap = new SourceMap(source, sourcePath);
         }
 
         /// <summary>
@@ -41,7 +41,8 @@ namespace RTemplates.Core.Lexing
                     tokens.Add(new TemplateToken(
                         TemplateTokenKind.Text,
                         text,
-                        CreateLocation(position, text.Length)));
+                        CreateLocation(position, text.Length),
+                        _sourceMap));
                 }
                 else if (delimiterStart < 0)
                 {
@@ -49,7 +50,8 @@ namespace RTemplates.Core.Lexing
                     tokens.Add(new TemplateToken(
                         TemplateTokenKind.Text,
                         text,
-                        CreateLocation(position, text.Length)));
+                        CreateLocation(position, text.Length),
+                        _sourceMap));
                     break;
                 }
 
@@ -99,7 +101,7 @@ namespace RTemplates.Core.Lexing
                     var tokenLength = position + 2 - start;
                     var content = _source[contentStart..position];
                     position += 2;
-                    return new TemplateToken(kind, content, CreateLocation(start, tokenLength));
+                    return new TemplateToken(kind, content, CreateLocation(start, tokenLength), _sourceMap);
                 }
 
                 if (_source.AsSpan(position).StartsWith(StatementStart, StringComparison.Ordinal) ||
@@ -119,24 +121,7 @@ namespace RTemplates.Core.Lexing
         /// Creates a source location including human-readable line and column coordinates.
         /// </summary>
         private SourceLocation CreateLocation(int offset, int length)
-        {
-            var line = 1;
-            var column = 1;
-            for (var index = 0; index < offset && index < _source.Length; index++)
-            {
-                if (_source[index] == '\n')
-                {
-                    line++;
-                    column = 1;
-                }
-                else
-                {
-                    column++;
-                }
-            }
-
-            return new SourceLocation(_sourcePath, offset, line, column, length);
-        }
+            => _sourceMap.Locate(offset, length);
 
         /// <summary>
         /// Creates a parse exception with an offset and available source identity.

@@ -16,6 +16,8 @@ The builder parses, validates, and renders every document before writing. It rej
 
 An optional document `format` is `markdown`, `html`, or `markdown-to-html`. If omitted, the legacy Markdown behavior is retained for any output extension. Explicit `markdown` requires `.md`; the HTML formats require `.html`. HTML formats also require an `htmlKit` object containing `shell`, `style`, and `script` paths relative to the manifest. See [HTML sites](html-sites.md) for an example and its trust boundary.
 
+Use `rtemplates check manifest <manifest.json> --output <output-directory>` to perform the same validation and rendering without publishing. Specify the intended destination so conflicts are checked against the actual output paths. Check does not guarantee that later filesystem writes will succeed.
+
 ## Scope and layout
 
 Use one entry template and one data file per final page. Keep shared fragments in partials and path-specific includes relative to each template. Publication is not an atomic filesystem transaction: a write failure can leave some files updated.

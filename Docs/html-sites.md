@@ -47,7 +47,7 @@ The shell and styles include semantic navigation, keyboard focus, a skip link, a
 
 ## Trust and template delimiters
 
-Templates, data, HTML fragments, shell and assets are trusted inputs. RTemplates interpolates values without HTML escaping or sanitization. Escape untrusted text and attribute values for their destination before supplying them, and do not treat disabling Markdown raw HTML as a general sanitizer. Authors are responsible for safe URLs and content.
+Templates, data, HTML fragments, shell and assets are trusted inputs. Ordinary expressions interpolate values without HTML escaping or sanitization. Use `{% EMIT HTML VALUE value %}` for untrusted text or quoted HTML attribute values, as shown in the HTML example; this does not validate URLs or sanitize markup. Do not treat disabling Markdown raw HTML as a general sanitizer. Authors remain responsible for safe URLs and content.
 
 Template delimiters in source code snippets are parsed as template syntax, including inside HTML code blocks. Store literal delimiters in JSON data and interpolate them instead, as in the [example fragment](../Examples/HtmlSite/pages/intro.html); inserted data is not parsed again as a template.
 

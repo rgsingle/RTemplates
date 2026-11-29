@@ -15,9 +15,22 @@ rtemplates build <manifest.json> --output <output-directory>
 
 `--output` can appear before or after the manifest path. Relative command-line paths are resolved from the working directory.
 
+## Check without publishing
+
+```text
+rtemplates check template <template-file> [--data <json-file>] [--output <output-file>]
+rtemplates check manifest <manifest.json> --output <output-directory>
+```
+
+Checks load data, parse templates, resolve dependencies, validate output paths and render in memory without writing output files or creating output directories. A manifest check requires the intended build destination and uses the same path and collision checks as `build`; its `--output` option can precede the manifest path. A template check uses the same default output path and source-overwrite check as single-template rendering.
+
+Checks only exercise paths reached with the supplied data. Rendering evaluates expressions, including methods, getters, indexers and enumeration; these may have side effects, including I/O. Checks are not a sandbox. They cannot guarantee a later write will succeed: permissions, disk space, filesystem state, symlinks or inputs may change. Existing path comparisons are lexical rather than symlink-identity checks. Rendering still consumes time and memory.
+
+API callers can compile and validate a file with `new Template(path)` (or supply definition imports), inspect `IncludedFiles`, and call `Render(context)` for in-memory rendering; the same expression side-effect limitations apply. There is no public manifest check API.
+
 ## Options and exit behavior
 
-`-h` and `--help` print usage. Invalid options, missing files, malformed JSON, render errors, and output conflicts write an error to standard error and return a nonzero exit code.
+`-h` and `--help` print usage and exit 0. Successful commands exit 0; invalid options, missing files, malformed JSON, render errors, and output conflicts write an error to standard error and exit 1. Invoking without arguments prints usage and exits 2.
 
 ## Example sources
 

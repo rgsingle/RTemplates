@@ -5,6 +5,40 @@ namespace RTemplates.Tests.Core;
 [TestClass]
 public class BasicExpressionTests
 {
+    /// <summary>
+    /// In-memory rendering evaluates context methods and can cause their side effects.
+    /// </summary>
+    [TestMethod]
+    public void RenderExecutesContextMethods()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"RTemplates.Expression.{Guid.NewGuid():N}.txt");
+        try
+        {
+            File.WriteAllText(path, "{{ counter.Increment() }}");
+            var counter = new Counter();
+            var rendered = new Template(path).Render(new Dictionary<string, object?> { ["counter"] = counter });
+            Assert.AreEqual("1", rendered);
+            Assert.AreEqual(1, counter.Value);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Provides a visible side effect for expression evaluation.
+    /// </summary>
+    public sealed class Counter
+    {
+        public int Value { get; private set; }
+
+        /// <summary>
+        /// Increments and returns the counter.
+        /// </summary>
+        public int Increment() => ++Value;
+    }
+
     [TestMethod]
     [DataRow("Add.txt", "12")]
     [DataRow("Subtract.txt", "7")]
@@ -59,7 +93,8 @@ public class BasicExpressionTests
             ["name"] = null
         };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(context));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(context));
+        Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
     }
 
     [TestMethod]

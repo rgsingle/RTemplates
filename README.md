@@ -23,7 +23,18 @@ Build a mixed-format documentation site with standalone offline HTML:
 rtemplates.exe build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` locally. The HTML pages embed their CSS and JavaScript; no server is required. The kit is a source example, not part of release packaging. For a Markdown-only manifest, see [`Examples/manifest.json`](Examples/manifest.json). Use `rtemplates.exe --help` for the complete command summary. Without an output option, a single-template render writes `<name>-rendered<extension>` beside its source.
+Open `Examples/Output/index.html` locally. The HTML pages embed their CSS and JavaScript; no server is required. The kit is a source example, not part of release packaging. For a Markdown-only manifest, see [`Examples/manifest.json`](Examples/manifest.json).
+
+Check a template or manifest without publishing output:
+
+```powershell
+rtemplates.exe check template Examples/Templates/index.md --data Examples/Data/documentation.json
+rtemplates.exe check manifest Examples/manifest.json --output Examples/Output
+```
+
+Checks render using the supplied data, so expressions can have side effects; they are not a sandbox and cannot guarantee a later write will succeed.
+
+Use `rtemplates.exe --help` for the complete command summary. Without an output option, a single-template render writes `<name>-rendered<extension>` beside its source.
 
 ## Documentation
 

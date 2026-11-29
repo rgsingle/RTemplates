@@ -1,3 +1,5 @@
+using RTemplates.Core.Lexing;
+
 namespace RTemplates.Core.Syntax
 {
     /// <summary>
@@ -8,7 +10,7 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Initializes one branch of an IF statement.
         /// </summary>
-        internal ConditionalBranch(string condition, TemplateDocument body)
+        internal ConditionalBranch(SourceExpression condition, TemplateDocument body)
         {
             Condition = condition;
             Body = body;
@@ -17,7 +19,7 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Gets the expression required to select this branch.
         /// </summary>
-        internal string Condition { get; }
+        internal SourceExpression Condition { get; }
 
         /// <summary>
         /// Gets the branch's parsed body.
