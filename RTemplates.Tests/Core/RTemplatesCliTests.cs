@@ -496,6 +496,56 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
+    public void BuildReportsMalformedAndInvalidManifestFieldsClearly()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("First", "first.md"));
+            File.WriteAllText(manifestPath, "{");
+
+            var result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "contains invalid JSON or a value with the wrong type");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            manifestPath = CreateManifest(directory, new ManifestEntry("First", "first.md"));
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["documents"]![0]!.AsObject().Remove("data");
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "property 'data' must be a non-empty string");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            manifest["documents"]![0]!["data"] = 42;
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "contains invalid JSON or a value with the wrong type");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            File.WriteAllText(manifestPath, "{\"documents\":[null]}");
+
+            result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "document at position 0 must be an object");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void BuildRejectsOutputPathsOutsideTheManifestOutputDirectory()
     {
         var directory = CreateTestDirectory();

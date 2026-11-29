@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using RTemplates.Core;
 
 internal static class ManifestBuilder
@@ -47,38 +48,43 @@ internal static class ManifestBuilder
 
     private static Manifest LoadManifest(string manifestPath, string outputDirectoryArgument)
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
-            throw new JsonException("Manifest must contain a top-level object.");
+        ManifestDefinition? definition;
+        try
+        {
+            definition = JsonSerializer.Deserialize<ManifestDefinition>(File.ReadAllText(manifestPath));
+        }
+        catch (JsonException exception)
+        {
+            throw new JsonException($"Manifest '{manifestPath}' contains invalid JSON or a value with the wrong type: {exception.Message}", exception);
+        }
 
-        var documentsElement = GetRequiredProperty(root, "documents", "manifest");
-        if (documentsElement.ValueKind != JsonValueKind.Array)
-            throw new JsonException("Manifest property 'documents' must be an array.");
+        if (definition == null)
+            throw new JsonException("Manifest must contain a top-level object.");
+        if (definition.Documents == null)
+            throw new JsonException("Manifest is missing the required 'documents' array.");
+        if (definition.Documents.Count == 0)
+            throw new JsonException("Manifest property 'documents' must contain at least one document.");
 
         var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
         var outputDirectory = Path.GetFullPath(outputDirectoryArgument);
         var documents = new List<ManifestDocument>();
-        var position = 0;
-        foreach (var element in documentsElement.EnumerateArray())
+        for (var position = 0; position < definition.Documents.Count; position++)
         {
-            if (element.ValueKind != JsonValueKind.Object)
+            var sourceDocument = definition.Documents[position];
+            if (sourceDocument == null)
                 throw new JsonException($"Manifest document at position {position} must be an object.");
 
             var owner = $"document at position {position}";
-            var templateArgument = ReadRequiredString(element, "template", owner);
-            var dataArgument = ReadRequiredString(element, "data", owner);
-            var outputArgument = ReadRequiredString(element, "output", owner);
+            var templateArgument = ReadRequiredString(sourceDocument.Template, "template", owner);
+            var dataArgument = ReadRequiredString(sourceDocument.Data, "data", owner);
+            var outputArgument = ReadRequiredString(sourceDocument.Output, "output", owner);
 
             documents.Add(new ManifestDocument(
                 ResolveSourcePath(manifestDirectory, templateArgument),
                 ResolveSourcePath(manifestDirectory, dataArgument),
                 ResolveOutputPath(outputDirectory, outputArgument, position),
-                position++));
+                position));
         }
-
-        if (documents.Count == 0)
-            throw new JsonException("Manifest property 'documents' must contain at least one document.");
 
         return new Manifest(outputDirectory, documents);
     }
@@ -202,25 +208,35 @@ internal static class ManifestBuilder
         return fullPath;
     }
 
-    private static string ReadRequiredString(JsonElement element, string propertyName, string owner)
+    private static string ReadRequiredString(string? value, string propertyName, string owner)
     {
-        var property = GetRequiredProperty(element, propertyName, owner);
-        if (property.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(property.GetString()))
+        if (string.IsNullOrWhiteSpace(value))
             throw new JsonException($"{owner} property '{propertyName}' must be a non-empty string.");
-        return property.GetString()!;
-    }
-
-    private static JsonElement GetRequiredProperty(JsonElement element, string propertyName, string owner)
-    {
-        if (!element.TryGetProperty(propertyName, out var property))
-            throw new JsonException($"{owner} is missing required property '{propertyName}'.");
-        return property;
+        return value;
     }
 
     private static StringComparer PathComparer =>
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private sealed record Manifest(string OutputDirectory, List<ManifestDocument> Documents);
+
+    private sealed class ManifestDefinition
+    {
+        [JsonPropertyName("documents")]
+        public List<ManifestDocumentDefinition?>? Documents { get; init; }
+    }
+
+    private sealed class ManifestDocumentDefinition
+    {
+        [JsonPropertyName("template")]
+        public string? Template { get; init; }
+
+        [JsonPropertyName("data")]
+        public string? Data { get; init; }
+
+        [JsonPropertyName("output")]
+        public string? Output { get; init; }
+    }
 
     private sealed record ManifestDocument(
         string TemplatePath,
