@@ -3,6 +3,7 @@ using RTemplates.Core.Syntax;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace RTemplates.Core.Rendering
@@ -54,6 +55,7 @@ namespace RTemplates.Core.Rendering
                 TextNode text => text.Text,
                 CommentNode => string.Empty,
                 ExpressionNode expression => RenderExpression(expression, context),
+                EmitNode emit => RenderEmit(emit, context),
                 IfNode conditional => RenderIf(conditional, context),
                 ForNode loop => RenderFor(loop, context),
                 ForEachNode loop => RenderForEach(loop, context),
@@ -76,6 +78,102 @@ namespace RTemplates.Core.Rendering
             if (result == null)
                 throw new InvalidOperationException($"Expression '{node.Expression}' returned null.");
             return result.ToString()!;
+        }
+
+        /// <summary>
+        /// Evaluates, optionally formats, and encodes an explicit output expression.
+        /// </summary>
+        private static string RenderEmit(EmitNode node, RenderContext context)
+        {
+            var parser = new ExpressionParser(node.Expression, context.Values);
+            var result = ExpressionEvaluator.Evaluate(parser.Parse(null));
+            if (result == null)
+                throw new InvalidOperationException($"EMIT expression '{node.Expression}' returned null at {DescribeLocation(node)}.");
+
+            string text;
+            if (node.Format == null)
+            {
+                text = result.ToString()!;
+            }
+            else
+            {
+                if (result is not (sbyte or byte or short or ushort or int or uint or long or ulong or
+                    float or double or decimal or DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan))
+                {
+                    throw new InvalidOperationException($"EMIT FORMAT does not support type '{result.GetType().Name}' at {DescribeLocation(node)}.");
+                }
+
+                try
+                {
+                    text = ((IFormattable)result).ToString(node.Format, CultureInfo.InvariantCulture);
+                }
+                catch (FormatException ex)
+                {
+                    throw new FormatException($"Invalid EMIT format '{node.Format}' at {DescribeLocation(node)}.", ex);
+                }
+            }
+
+            return node.Encoding switch
+            {
+                EmitEncoding.None => text,
+                EmitEncoding.Html => EncodeHtml(text),
+                EmitEncoding.Markdown => EncodeMarkdown(text, node),
+                _ => throw new InvalidOperationException("Unsupported EMIT encoding.")
+            };
+        }
+
+        /// <summary>
+        /// Describes an output statement's source for rendering errors.
+        /// </summary>
+        private static string DescribeLocation(EmitNode node) =>
+            $"{node.Location.SourcePath ?? "<template>"}:{node.Location.Line}:{node.Location.Column}";
+
+        /// <summary>
+        /// Encodes the five HTML-sensitive characters without reprocessing output.
+        /// </summary>
+        private static string EncodeHtml(string text)
+        {
+            var output = new StringBuilder();
+            foreach (var character in text)
+            {
+                output.Append(character switch
+                {
+                    '&' => "&amp;",
+                    '<' => "&lt;",
+                    '>' => "&gt;",
+                    '"' => "&quot;",
+                    '\'' => "&#39;",
+                    _ => character.ToString()
+                });
+            }
+            return output.ToString();
+        }
+
+        /// <summary>
+        /// Encodes single-line inline Markdown text, rejecting control characters.
+        /// </summary>
+        private static string EncodeMarkdown(string text, EmitNode node)
+        {
+            const string punctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+            var output = new StringBuilder();
+            foreach (var character in text)
+            {
+                if (char.IsControl(character) || character is '\u2028' or '\u2029')
+                    throw new InvalidOperationException($"EMIT MARKDOWN does not support control or line separator characters at {DescribeLocation(node)}.");
+
+                switch (character)
+                {
+                    case '&': output.Append("&amp;"); break;
+                    case '<': output.Append("&lt;"); break;
+                    case '>': output.Append("&gt;"); break;
+                    default:
+                        if (punctuation.IndexOf(character) >= 0)
+                            output.Append('\\');
+                        output.Append(character);
+                        break;
+                }
+            }
+            return output.ToString();
         }
 
         /// <summary>

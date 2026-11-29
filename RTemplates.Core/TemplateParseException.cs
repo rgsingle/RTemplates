@@ -35,6 +35,17 @@ namespace RTemplates.Core
         }
 
         /// <summary>
+        /// Initializes a source-located parse failure and preserves its cause.
+        /// </summary>
+        internal TemplateParseException(string message, SourceLocation location, Exception ex) : base(message, ex)
+        {
+            Position = location.Offset;
+            SourcePath = location.SourcePath;
+            Line = location.Line;
+            Column = location.Column;
+        }
+
+        /// <summary>
         /// Initializes a parse failure at a source offset and preserves its cause.
         /// </summary>
         public TemplateParseException(string message, int pos, Exception ex) : base(message, ex)
