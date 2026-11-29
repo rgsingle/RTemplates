@@ -1,6 +1,7 @@
 ﻿using RTemplates.Dynamic.Helpers;
 using RTemplates.Dynamic.SupportedOperands;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,6 +15,11 @@ namespace RTemplates.Dynamic
     /// </summary>
     public class ExpressionParser
     {
+        // Bound retained runtime types and delegates; insertion order controls eviction.
+        private const int IndexAccessorCacheLimit = 256;
+        private static readonly ConcurrentDictionary<IndexSignature, Func<object, object?[], object?>> IndexAccessors = new();
+        private static readonly Queue<IndexSignature> IndexAccessorOrder = new();
+        private static readonly object IndexAccessorLock = new();
         private readonly IReadOnlyDictionary<string, object?> _variables;
         private readonly IReadOnlyDictionary<string, object> _internalKeywords;
         private readonly ExpressionLexer _lexer;
@@ -635,10 +641,76 @@ namespace RTemplates.Dynamic
             if (receiver == null)
                 throw new InvalidOperationException("Cannot index a null value.");
 
-            var args = values.Select(value => Expression.Constant(value)).Cast<Expression>().ToArray();
-            var access = CreateElementAccess(Expression.Constant(receiver), args, position);
-            return Expression.Lambda<Func<object?>>(
-                Expression.Convert(access, typeof(object))).Compile()();
+            var signature = new IndexSignature(receiver.GetType(), values);
+            if (!IndexAccessors.TryGetValue(signature, out var accessor))
+            {
+                lock (IndexAccessorLock)
+                {
+                    if (!IndexAccessors.TryGetValue(signature, out accessor))
+                    {
+                        accessor = CreateObjectIndexAccessor(signature, position);
+                        if (IndexAccessorOrder.Count == IndexAccessorCacheLimit)
+                            IndexAccessors.TryRemove(IndexAccessorOrder.Dequeue(), out _);
+                        IndexAccessors.TryAdd(signature, accessor);
+                        IndexAccessorOrder.Enqueue(signature);
+                    }
+                }
+            }
+
+            return accessor(receiver, values);
+        }
+
+        /// <summary>
+        /// Compiles an accessor without capturing any receiver or index values.
+        /// </summary>
+        private static Func<object, object?[], object?> CreateObjectIndexAccessor(IndexSignature signature, int position)
+        {
+            var receiver = Expression.Parameter(typeof(object), "receiver");
+            var values = Expression.Parameter(typeof(object[]), "values");
+            var args = signature.ArgumentTypes.Select((type, index) => type == null
+                ? (Expression)Expression.Constant(null)
+                : Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(index)), type)).ToArray();
+            var access = CreateElementAccess(Expression.Convert(receiver, signature.ReceiverType), args, position);
+            return Expression.Lambda<Func<object, object?[], object?>>(
+                Expression.Convert(access, typeof(object)), receiver, values).Compile();
+        }
+
+        /// <summary>
+        /// Identifies a runtime indexer by receiver and argument types, including null arguments.
+        /// </summary>
+        private sealed class IndexSignature : IEquatable<IndexSignature>
+        {
+            internal IndexSignature(Type receiverType, object?[] values)
+            {
+                ReceiverType = receiverType;
+                ArgumentTypes = values.Select(value => value?.GetType()).ToArray();
+            }
+
+            internal Type ReceiverType { get; }
+            internal Type?[] ArgumentTypes { get; }
+
+            /// <summary>
+            /// Compares the runtime types used for indexer resolution.
+            /// </summary>
+            public bool Equals(IndexSignature? other) =>
+                other != null && ReceiverType == other.ReceiverType && ArgumentTypes.SequenceEqual(other.ArgumentTypes);
+
+            /// <summary>
+            /// Compares another object as an index signature.
+            /// </summary>
+            public override bool Equals(object? other) => Equals(other as IndexSignature);
+
+            /// <summary>
+            /// Hashes the receiver and argument types.
+            /// </summary>
+            public override int GetHashCode()
+            {
+                var hash = new HashCode();
+                hash.Add(ReceiverType);
+                foreach (var type in ArgumentTypes)
+                    hash.Add(type);
+                return hash.ToHashCode();
+            }
         }
 
         /// <summary>

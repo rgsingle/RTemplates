@@ -154,6 +154,24 @@ public class ForEachExpressionTests
     }
 
     /// <summary>
+    /// Accepts keyword-named variables and treats unbound literals as non-array expressions.
+    /// </summary>
+    [TestMethod]
+    [DataRow("true")]
+    [DataRow("false")]
+    [DataRow("null")]
+    public void LiteralSourcesPreserveVariablePrecedence(string name)
+    {
+        WithTemplate($"{{% FOREACH item IN {name} %}}{{{{ item }}}}{{% ENDFOREACH %}}", path =>
+        {
+            var template = new Template(path);
+            var error = Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(null));
+            StringAssert.Contains(error.Message, "expression");
+            Assert.AreEqual("value", template.Render(new Dictionary<string, object?> { [name] = new[] { "value" } }));
+        });
+    }
+
+    /// <summary>
     /// Creates a temporary template for a single test and removes it afterward.
     /// </summary>
     private static void WithTemplate(string source, Action<string> action)

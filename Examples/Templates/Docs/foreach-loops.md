@@ -7,6 +7,8 @@ Use `FOREACH item IN collectionExpression [INDEX indexVariable]` and close it wi
 
 The collection expression is evaluated once when the loop is entered, in the incoming scope, and must produce an array. One body is rendered per element; the optional index defaults to `index` and starts at zero. An empty array emits no body content. Invalid expressions and indexing errors are reported; null or non-array results are rejected.
 
+For bare `true`, `false`, or `null` sources, a context variable with that name takes precedence; otherwise the literal is evaluated and rejected as a non-array.
+
 ## Scope
 
 The current element and index are visible only to the iteration body. Nested loops create isolated child scopes and do not mutate caller data.

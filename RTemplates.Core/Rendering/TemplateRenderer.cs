@@ -136,21 +136,19 @@ namespace RTemplates.Core.Rendering
         /// </summary>
         private string RenderForEach(ForEachNode node, RenderContext context)
         {
-            object? collection;
-            if (node.CollectionIsVariable)
+            object? collection = null;
+            var isVariable = node.CollectionIsVariable && context.TryGetValue(node.Collection, out collection);
+            if (!isVariable)
             {
-                if (!context.TryGetValue(node.Collection, out collection))
+                if (node.CollectionIsVariable && node.Collection is not ("true" or "false" or "null"))
                     throw new KeyNotFoundException($"FOREACH collection variable '{node.Collection}' was not provided.");
-            }
-            else
-            {
                 var parser = new ExpressionParser(node.Collection, context.Values);
                 collection = ExpressionEvaluator.Evaluate(parser.Parse(null));
             }
 
             if (collection is not Array array)
             {
-                var description = node.CollectionIsVariable ? "variable" : "expression";
+                var description = isVariable ? "variable" : "expression";
                 throw new InvalidOperationException($"FOREACH {description} '{node.Collection}' must contain an array.");
             }
 

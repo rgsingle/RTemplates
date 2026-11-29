@@ -51,6 +51,46 @@ public class ObjectIndexingTests
     }
 
     /// <summary>
+    /// Reuses runtime index signatures without retaining old receivers or argument values.
+    /// </summary>
+    [TestMethod]
+    public void RuntimeIndexingUsesCurrentValuesAndSelectsOverloads()
+    {
+        var root = new Dictionary<string, object?>
+        {
+            ["indexer"] = new OverloadedIndexer("first"),
+            ["key"] = 1
+        };
+        const string expression = "root[\"indexer\"][root[\"key\"]]";
+
+        Assert.AreEqual("first:int:1", Evaluate(expression, root));
+        root["indexer"] = new OverloadedIndexer("second");
+        root["key"] = 2;
+        Assert.AreEqual("second:int:2", Evaluate(expression, root));
+        root["key"] = "name";
+        Assert.AreEqual("second:string:name", Evaluate(expression, root));
+        root["key"] = null;
+        Assert.AreEqual("second:string:null", Evaluate(expression, root));
+    }
+
+    /// <summary>
+    /// Shares accessors safely when the same runtime signature is evaluated concurrently.
+    /// </summary>
+    [TestMethod]
+    public void RuntimeIndexingSupportsConcurrentReceivers()
+    {
+        Parallel.For(0, 64, index =>
+        {
+            var root = new Dictionary<string, object?>
+            {
+                ["indexer"] = new ConcurrentIndexer(index),
+                ["key"] = index
+            };
+            Assert.AreEqual(index * 2, Evaluate("root[\"indexer\"][root[\"key\"]]", root));
+        });
+    }
+
+    /// <summary>
     /// Reports invalid runtime receivers and indexes rather than returning a value.
     /// </summary>
     [TestMethod]
@@ -105,5 +145,36 @@ public class ObjectIndexingTests
             IndexCalls++;
             return 0;
         }
+    }
+
+    /// <summary>
+    /// Provides distinguishable overloaded indexers for runtime type resolution.
+    /// </summary>
+    public sealed class OverloadedIndexer
+    {
+        private readonly string _name;
+
+        /// <summary>
+        /// Initializes the label returned from each indexer.
+        /// </summary>
+        public OverloadedIndexer(string name) => _name = name;
+
+        public string this[int index] => $"{_name}:int:{index}";
+        public string this[string? index] => $"{_name}:string:{index ?? "null"}";
+    }
+
+    /// <summary>
+    /// Exposes receiver-specific data through an integer indexer.
+    /// </summary>
+    public sealed class ConcurrentIndexer
+    {
+        private readonly int _value;
+
+        /// <summary>
+        /// Initializes the receiver-specific value.
+        /// </summary>
+        public ConcurrentIndexer(int value) => _value = value;
+
+        public int this[int index] => _value + index;
     }
 }
