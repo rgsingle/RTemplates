@@ -190,12 +190,14 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
-    /// Verifies single-template and manifest errors show the source and actual include site.
+    /// Verifies render and check errors show the source and actual include site.
     /// </summary>
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void RenderFailuresReportSourceAndIncludeChain(bool manifest)
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void RenderFailuresReportSourceAndIncludeChain(bool manifest, bool check)
     {
         var directory = CreateTestDirectory();
         try
@@ -210,7 +212,11 @@ public class RTemplatesCliTests
                 entry = Path.Combine(directory, "Templates", "0.md");
                 child = Path.Combine(directory, "Templates", "child.md");
                 File.WriteAllText(child, "\n{{ @ }}");
-                result = RunManifestBuild(directory, manifestPath);
+                result = check
+                    ? RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", "published")
+                    : RunManifestBuild(directory, manifestPath);
+                if (check)
+                    StringAssert.Contains(result.StandardError, "Manifest document at position 0");
                 Assert.IsFalse(File.Exists(Path.Combine(directory, "published", "page.md")));
             }
             else
@@ -219,7 +225,9 @@ public class RTemplatesCliTests
                 child = Path.Combine(directory, "child.md");
                 File.WriteAllText(entry, entrySource);
                 File.WriteAllText(child, "\n{{ @ }}");
-                result = RunCliFromDirectory(directory, entry);
+                result = check
+                    ? RunCliFromDirectory(directory, "check", "template", entry)
+                    : RunCliFromDirectory(directory, entry);
                 Assert.IsFalse(File.Exists(Path.Combine(directory, "entry-rendered.md")));
             }
 

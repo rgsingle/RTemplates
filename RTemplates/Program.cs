@@ -11,14 +11,18 @@ internal static class Program
         catch (Exception exception)
         {
             Console.Error.WriteLine($"Error: {exception.Message}");
-            if (exception is TemplateRenderException renderException)
+            for (var cause = exception; cause != null; cause = cause.InnerException)
             {
+                if (cause is not TemplateRenderException renderException)
+                    continue;
+
                 foreach (var frame in renderException.Frames)
                 {
                     var location = frame.Location;
                     Console.Error.WriteLine(
                         $"  {frame.Kind} {frame.Target} at {location.SourcePath ?? "<template>"}:{location.Line}:{location.Column}");
                 }
+                break;
             }
             return 1;
         }
