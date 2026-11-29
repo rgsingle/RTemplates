@@ -28,15 +28,21 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildRequiresExactlyOneManifestPath()
+    public void BuildRequiresManifestAndOutputDirectory()
     {
         var missingManifest = RunCli("build");
-        var extraArgument = RunCli("build", "manifest.json", "unexpected");
+        var missingOutput = RunCli("build", "manifest.json");
+        var malformedOption = RunCli("build", "manifest.json", "--output");
+        var extraArgument = RunCli("build", "manifest.json", "--output", "published", "unexpected");
 
         Assert.AreEqual(1, missingManifest.ExitCode);
-        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <manifest.json>");
+        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <manifest.json> --output <output-directory>");
+        Assert.AreEqual(1, missingOutput.ExitCode);
+        StringAssert.Contains(missingOutput.StandardError, "--output <output-directory>");
+        Assert.AreEqual(1, malformedOption.ExitCode);
+        StringAssert.Contains(malformedOption.StandardError, "--output <output-directory>");
         Assert.AreEqual(1, extraArgument.ExitCode);
-        StringAssert.Contains(extraArgument.StandardError, "Usage: rtemplates build <manifest.json>");
+        StringAssert.Contains(extraArgument.StandardError, "--output <output-directory>");
     }
 
     [TestMethod]
@@ -295,7 +301,7 @@ public class RTemplatesCliTests
                 new ManifestEntry("First body", "chapters/first.md"),
                 new ManifestEntry("Second body", "chapters/second.md"));
 
-            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var result = RunManifestBuild(directory, manifestPath);
             var outputDirectory = Path.Combine(directory, "published");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -331,7 +337,7 @@ public class RTemplatesCliTests
                 new ManifestEntry("Late body", "children/late.md"),
                 new ManifestEntry("Appendix body", "appendix.md"));
 
-            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var result = RunManifestBuild(directory, manifestPath);
             var outputDirectory = Path.Combine(directory, "published");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -363,6 +369,27 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
+    public void BuildWritesToTheOutputDirectoryPassedOnTheCommandLine()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("First", "nested/first.md"));
+            var result = RunCliFromDirectory(directory, "build", manifestPath, "--output", "custom-output");
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "custom-output", "index.md")));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "custom-output", "nested", "first.md")));
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void BuildEscapesMarkdownOutputNamesInGeneratedNavigation()
     {
         var directory = CreateTestDirectory();
@@ -372,7 +399,7 @@ public class RTemplatesCliTests
                 new ManifestEntry("Parent body", "Parent [A].md"),
                 new ManifestEntry("Chapter body", "nested/Chapter [A](bad).md"));
 
-            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var result = RunManifestBuild(directory, manifestPath);
             var outputDirectory = Path.Combine(directory, "published");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -402,7 +429,7 @@ public class RTemplatesCliTests
                 new ManifestEntry("Rendered", "first.md"),
                 new ManifestEntry("{{ missing }}", "second.md"));
 
-            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var result = RunManifestBuild(directory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "missing");
@@ -423,7 +450,7 @@ public class RTemplatesCliTests
             var manifestPath = CreateManifest(duplicateOutputDirectory,
                 new ManifestEntry("First", "same.md"),
                 new ManifestEntry("Second", "same.md"));
-            var result = RunCliFromDirectory(duplicateOutputDirectory, "build", manifestPath);
+            var result = RunManifestBuild(duplicateOutputDirectory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Duplicate output path");
@@ -446,7 +473,7 @@ public class RTemplatesCliTests
             data["documents"]![0]!["data"] = "Data/missing.json";
             File.WriteAllText(manifestPath, data.ToJsonString());
 
-            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var result = RunManifestBuild(directory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Data file for manifest document at position 0 was not found");
@@ -456,7 +483,7 @@ public class RTemplatesCliTests
             data["documents"]![0]!["template"] = "Templates/missing.md";
             File.WriteAllText(manifestPath, data.ToJsonString());
 
-            result = RunCliFromDirectory(directory, "build", manifestPath);
+            result = RunManifestBuild(directory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Template for manifest document at position 0 was not found");
@@ -476,7 +503,7 @@ public class RTemplatesCliTests
         {
             var manifestPath = CreateManifest(directory,
                 new ManifestEntry("First", "../outside.md"));
-            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var result = RunManifestBuild(directory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "must stay inside the output directory");
@@ -490,6 +517,9 @@ public class RTemplatesCliTests
     }
 
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
+
+    private static CliResult RunManifestBuild(string workingDirectory, string manifestPath) =>
+        RunCliFromDirectory(workingDirectory, "build", manifestPath, "--output", "published");
 
     private static CliResult RunCliFromDirectory(string workingDirectory, params string[] arguments)
     {
@@ -570,7 +600,6 @@ public class RTemplatesCliTests
         var manifestPath = Path.Combine(directory, "manifest.json");
         var manifest = new
         {
-            outputDirectory = "published",
             documents = manifestDocuments
         };
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));

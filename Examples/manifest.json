@@ -1,5 +1,4 @@
 {
-  "outputDirectory": "Output",
   "documents": [
     {
       "template": "Templates/index.md",

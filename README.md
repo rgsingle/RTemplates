@@ -136,10 +136,10 @@ Without `--output`, the CLI writes `<name>-rendered<extension>` beside the input
 The original single-template command remains available. To render related pages and generate navigation, use the opt-in manifest command:
 
 ```powershell
-rtemplates.exe build Examples/manifest.json
+rtemplates.exe build Examples/manifest.json --output Examples/Output
 ```
 
-The manifest contains an `outputDirectory` and a `documents` array. Each document needs only its `template` and `data` source paths and an `output` path. Source paths are resolved relative to the manifest; output paths are relative to the output directory and must stay inside it. The generated index and previous/next links follow the array order. Link labels are derived from each output filename, so no IDs, titles, parent references, or ordering fields are required. The included [`Examples/manifest.json`](Examples/manifest.json) demonstrates nested output paths and writes to `Examples/Output/`.
+The manifest contains a `documents` array. Each document needs only its `template` and `data` source paths and an `output` path. Source paths are resolved relative to the manifest; output paths are relative to the required `--output` directory and must stay inside it. The output directory is resolved from the current working directory. The generated index and previous/next links follow the array order. Link labels are derived from each output filename, so no IDs, titles, parent references, or ordering fields are required. The included [`Examples/manifest.json`](Examples/manifest.json) demonstrates nested output paths and writes to `Examples/Output/`.
 
 The build validates the complete manifest and renders every document before writing any outputs. It reports missing sources and duplicate output paths. A generated `index.md` contains one link per document with links relative to the index; each rendered document receives a link back to the index and previous/next links. `index.md` is reserved for the generated manifest index.
 

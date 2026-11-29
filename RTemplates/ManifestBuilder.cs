@@ -7,13 +7,13 @@ internal static class ManifestBuilder
     private const string IndexFileName = "index.md";
     private const string MarkdownPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
-    public static void Build(string manifestArgument)
+    public static void Build(string manifestArgument, string outputDirectoryArgument)
     {
         var manifestPath = Path.GetFullPath(manifestArgument);
         if (!File.Exists(manifestPath))
             throw new FileNotFoundException($"Manifest file '{manifestArgument}' was not found.", manifestPath);
 
-        var manifest = LoadManifest(manifestPath);
+        var manifest = LoadManifest(manifestPath, outputDirectoryArgument);
         ValidateManifest(manifest);
 
         // Defer all filesystem writes until every source has parsed and rendered successfully.
@@ -45,20 +45,19 @@ internal static class ManifestBuilder
         Console.WriteLine($"Built manifest with {manifest.Documents.Count} documents into {manifest.OutputDirectory}");
     }
 
-    private static Manifest LoadManifest(string manifestPath)
+    private static Manifest LoadManifest(string manifestPath, string outputDirectoryArgument)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(manifestPath));
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
             throw new JsonException("Manifest must contain a top-level object.");
 
-        var outputDirectoryArgument = ReadRequiredString(root, "outputDirectory", "manifest");
         var documentsElement = GetRequiredProperty(root, "documents", "manifest");
         if (documentsElement.ValueKind != JsonValueKind.Array)
             throw new JsonException("Manifest property 'documents' must be an array.");
 
         var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
-        var outputDirectory = Path.GetFullPath(outputDirectoryArgument, manifestDirectory);
+        var outputDirectory = Path.GetFullPath(outputDirectoryArgument);
         var documents = new List<ManifestDocument>();
         var position = 0;
         foreach (var element in documentsElement.EnumerateArray())

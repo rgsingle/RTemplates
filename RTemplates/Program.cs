@@ -27,10 +27,14 @@ static int Run(string[] arguments)
 
 static int RunBuild(string[] arguments)
 {
-    if (arguments.Length != 2 || arguments[1].StartsWith("-", StringComparison.Ordinal))
-        throw new ArgumentException("Usage: rtemplates build <manifest.json>");
+    if (arguments.Length != 4 ||
+        arguments[1].StartsWith("-", StringComparison.Ordinal) ||
+        !string.Equals(arguments[2], "--output", StringComparison.Ordinal) ||
+        string.IsNullOrWhiteSpace(arguments[3]) ||
+        arguments[3].StartsWith("-", StringComparison.Ordinal))
+        throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
 
-    ManifestBuilder.Build(arguments[1]);
+    ManifestBuilder.Build(arguments[1], arguments[3]);
     return 0;
 }
 
@@ -109,15 +113,16 @@ static void PrintUsage()
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  rtemplates <template-file> [--data <json-file>] [--output <output-file>]");
-    Console.WriteLine("  rtemplates build <manifest.json>");
+    Console.WriteLine("  rtemplates build <manifest.json> --output <output-directory>");
     Console.WriteLine();
     Console.WriteLine("Options:");
     Console.WriteLine("  --data <json-file>  Load variables from a JSON object (may be specified once).");
     Console.WriteLine("  --output <output-file>  Write rendered content to this file.");
+    Console.WriteLine("  build --output <directory>  Write manifest outputs to this directory.");
     Console.WriteLine("  -h, --help  Show this help.");
     Console.WriteLine();
     Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");
-    Console.WriteLine("Use 'rtemplates build <manifest.json>' to render related documents.");
+    Console.WriteLine("Use 'rtemplates build <manifest.json> --output <directory>' to render related documents.");
 }
 
 internal sealed record SingleTemplateArguments(string TemplateFile, string? DataFile, string? OutputFile);
