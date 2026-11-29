@@ -27,14 +27,24 @@ static int Run(string[] arguments)
 
 static int RunBuild(string[] arguments)
 {
-    if (arguments.Length != 4 ||
-        arguments[1].StartsWith("-", StringComparison.Ordinal) ||
-        !string.Equals(arguments[2], "--output", StringComparison.Ordinal) ||
-        string.IsNullOrWhiteSpace(arguments[3]) ||
-        arguments[3].StartsWith("-", StringComparison.Ordinal))
+    if (arguments.Length != 4)
         throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
 
-    ManifestBuilder.Build(arguments[1], arguments[3]);
+    var outputOptionIndex = Array.IndexOf(arguments, "--output", 1);
+    if (outputOptionIndex < 0 ||
+        outputOptionIndex > 2 ||
+        outputOptionIndex >= arguments.Length - 1)
+        throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
+
+    var manifestIndex = outputOptionIndex == 1 ? 3 : 1;
+    var outputDirectoryIndex = outputOptionIndex + 1;
+    if (manifestIndex >= arguments.Length ||
+        arguments[manifestIndex].StartsWith("-", StringComparison.Ordinal) ||
+        string.IsNullOrWhiteSpace(arguments[outputDirectoryIndex]) ||
+        arguments[outputDirectoryIndex].StartsWith("-", StringComparison.Ordinal))
+        throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
+
+    ManifestBuilder.Build(arguments[manifestIndex], arguments[outputDirectoryIndex]);
     return 0;
 }
 
@@ -117,8 +127,9 @@ static void PrintUsage()
     Console.WriteLine();
     Console.WriteLine("Options:");
     Console.WriteLine("  --data <json-file>  Load variables from a JSON object (may be specified once).");
-    Console.WriteLine("  --output <output-file>  Write rendered content to this file.");
-    Console.WriteLine("  build --output <directory>  Write manifest outputs to this directory.");
+    Console.WriteLine("  --output <output-file>  (single-template) Write rendered content to this file.");
+    Console.WriteLine("  build --output <output-directory>  (manifest) Write documents and index to this directory.");
+    Console.WriteLine("  Manifest output-directory paths are resolved from the current working directory.");
     Console.WriteLine("  -h, --help  Show this help.");
     Console.WriteLine();
     Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");

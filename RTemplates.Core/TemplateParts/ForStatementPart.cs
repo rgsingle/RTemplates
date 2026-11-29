@@ -131,5 +131,17 @@ namespace RTemplates.Core.TemplateParts
 
             return rendered.ToString();
         }
+
+        internal override IEnumerable<string> IncludedFiles
+        {
+            get
+            {
+                foreach (var part in _bodyTemplate)
+                {
+                    foreach (var includedFile in part.IncludedFiles)
+                        yield return includedFile;
+                }
+            }
+        }
     }
 }

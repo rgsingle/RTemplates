@@ -390,6 +390,26 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
+    public void BuildAcceptsOutputOptionBeforeManifestArgument()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("First", "first.md"));
+            var result = RunCliFromDirectory(directory, "build", "--output", "custom-output", manifestPath);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "custom-output", "index.md")));
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "custom-output", "first.md")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void BuildEscapesMarkdownOutputNamesInGeneratedNavigation()
     {
         var directory = CreateTestDirectory();
@@ -458,6 +478,55 @@ public class RTemplatesCliTests
         finally
         {
             Directory.Delete(duplicateOutputDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsOutputPathsThatConflictAsFileAndDirectory()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("Parent", "docs"),
+                new ManifestEntry("Child", "docs/chapter.md"));
+            var result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "overlap as files and directories");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsOutputThatWouldOverwriteNestedIncludeDependency()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("{% INCLUDE \"partials/shared.md\" %}", "partials/nested/deeper.md"));
+            var templateDirectory = Path.Combine(directory, "Templates");
+            var includePath = Path.Combine(templateDirectory, "partials", "nested", "deeper.md");
+            var parentIncludePath = Path.Combine(templateDirectory, "partials", "shared.md");
+            Directory.CreateDirectory(Path.GetDirectoryName(includePath)!);
+            File.WriteAllText(parentIncludePath, "{% INCLUDE \"nested/deeper.md\" %}");
+            File.WriteAllText(includePath, "nested partial");
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath, "--output", "Templates");
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "conflicts with template dependencies");
+            Assert.AreEqual("nested partial", File.ReadAllText(includePath));
+            Assert.AreEqual("{% INCLUDE \"nested/deeper.md\" %}", File.ReadAllText(parentIncludePath));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
         }
     }
 
@@ -537,6 +606,38 @@ public class RTemplatesCliTests
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "document at position 0 must be an object");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsUnknownAndDuplicateManifestProperties()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("First", "first.md"));
+            File.WriteAllText(manifestPath,
+                "{\"documents\":[{\"template\":\"Templates/0.md\",\"data\":\"Data/0.json\",\"output\":\"first.md\",\"extra\":true}]}");
+
+            var result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "extra");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            File.WriteAllText(manifestPath,
+                "{\"documents\":[{\"template\":\"Templates/0.md\",\"data\":\"Data/0.json\",\"output\":\"first.md\",\"output\":\"second.md\"}]}");
+
+            result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError.ToLowerInvariant(), "duplicate");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
         }
         finally

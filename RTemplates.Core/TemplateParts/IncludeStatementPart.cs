@@ -73,6 +73,16 @@ namespace RTemplates.Core.TemplateParts
             return _template.Render(includedContext);
         }
 
+        internal override IEnumerable<string> IncludedFiles
+        {
+            get
+            {
+                yield return _template.SourcePath!;
+                foreach (var includedFile in _template.IncludedFiles)
+                    yield return includedFile;
+            }
+        }
+
         private static IReadOnlyList<(string Source, string Target)> ParseVariableMappings(
             string mappings,
             int statementPosition)

@@ -7,6 +7,11 @@ internal static class ManifestBuilder
 {
     private const string IndexFileName = "index.md";
     private const string MarkdownPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+    private static readonly JsonSerializerOptions ManifestJsonOptions = new()
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false
+    };
 
     public static void Build(string manifestArgument, string outputDirectoryArgument)
     {
@@ -17,12 +22,22 @@ internal static class ManifestBuilder
         var manifest = LoadManifest(manifestPath, outputDirectoryArgument);
         ValidateManifest(manifest);
 
+        var templates = new Dictionary<string, Template>(StringComparer.Ordinal);
+        var includedFiles = new HashSet<string>(PathComparer);
+        foreach (var document in manifest.Documents)
+        {
+            var template = new Template(document.TemplatePath);
+            templates.Add(document.OutputPath, template);
+            includedFiles.UnionWith(template.IncludedFiles);
+        }
+        ValidateOutputDependencies(manifest, includedFiles);
+
         // Defer all filesystem writes until every source has parsed and rendered successfully.
         var renderedDocuments = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var document in manifest.Documents)
         {
             var context = JsonContextLoader.Load(document.DataPath);
-            renderedDocuments[document.OutputPath] = new Template(document.TemplatePath).Render(context);
+            renderedDocuments[document.OutputPath] = templates[document.OutputPath].Render(context);
         }
 
         var outputContents = new Dictionary<string, string>(PathComparer);
@@ -51,7 +66,7 @@ internal static class ManifestBuilder
         ManifestDefinition? definition;
         try
         {
-            definition = JsonSerializer.Deserialize<ManifestDefinition>(File.ReadAllText(manifestPath));
+            definition = JsonSerializer.Deserialize<ManifestDefinition>(File.ReadAllText(manifestPath), ManifestJsonOptions);
         }
         catch (JsonException exception)
         {
@@ -109,12 +124,61 @@ internal static class ManifestBuilder
         }
         var sourcePaths = manifest.Documents
             .SelectMany(document => new[] { document.TemplatePath, document.DataPath })
-            .ToHashSet(PathComparer);
-        foreach (var outputPath in outputPaths)
+            .ToArray();
+
+        ValidateNoOverlappingPaths(outputPaths, sourcePaths, "manifest source files");
+    }
+
+    private static void ValidateOutputDependencies(Manifest manifest, HashSet<string> includedFiles)
+    {
+        var outputPaths = manifest.Documents
+            .Select(document => document.OutputPath)
+            .Append(Path.Combine(manifest.OutputDirectory, IndexFileName))
+            .ToArray();
+        ValidateNoOverlappingPaths(outputPaths, includedFiles, "template dependencies");
+    }
+
+    private static void ValidateNoOverlappingPaths(
+        IReadOnlyCollection<string> outputPaths,
+        IEnumerable<string> dependencyPaths,
+        string conflictDescription)
+    {
+        var outputs = outputPaths.ToArray();
+        for (var index = 0; index < outputs.Length; index++)
         {
-            if (sourcePaths.Contains(outputPath))
-                throw new ArgumentException($"Output path '{outputPath}' must not overwrite a manifest template or data file.");
+            for (var otherIndex = index + 1; otherIndex < outputs.Length; otherIndex++)
+            {
+                if (PathsOverlap(outputs[index], outputs[otherIndex]))
+                    throw new ArgumentException($"Conflicting output paths '{outputs[index]}' and '{outputs[otherIndex]}' overlap as files and directories.");
+            }
         }
+
+        foreach (var dependencyPath in dependencyPaths)
+        {
+            foreach (var outputPath in outputs)
+            {
+                if (PathsOverlap(outputPath, dependencyPath))
+                    throw new ArgumentException($"Output path '{outputPath}' conflicts with {conflictDescription} at '{dependencyPath}'.");
+            }
+        }
+    }
+
+    private static bool PathsOverlap(string firstPath, string secondPath)
+    {
+        if (PathComparer.Equals(firstPath, secondPath))
+            return true;
+
+        return IsAncestorPath(firstPath, secondPath) || IsAncestorPath(secondPath, firstPath);
+    }
+
+    private static bool IsAncestorPath(string possibleAncestor, string path)
+    {
+        var prefix = Path.EndsInDirectorySeparator(possibleAncestor)
+            ? possibleAncestor
+            : possibleAncestor + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal);
     }
 
     private static string RenderIndex(Manifest manifest)
