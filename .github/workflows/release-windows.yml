@@ -26,8 +26,14 @@ jobs:
             8.0.x
             10.0.x
 
-      - name: Test all target frameworks
-        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release
+      - name: Test net6.0
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net6.0
+
+      - name: Test net8.0
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net8.0
+
+      - name: Test net10.0
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net10.0
 
       - name: Publish self-contained Windows executable
         run: dotnet publish RTemplates\RTemplates.csproj --configuration Release --framework net10.0 --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --output artifacts\publish

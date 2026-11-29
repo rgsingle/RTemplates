@@ -68,5 +68,11 @@ jobs:
       - name: Build all frameworks with .NET 10
         run: dotnet build RTemplates.sln --configuration Release
 
-      - name: Test all frameworks with .NET 10
-        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --no-build
+      - name: Test net6.0 with .NET 10
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net6.0 --no-build
+
+      - name: Test net8.0 with .NET 10
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net8.0 --no-build
+
+      - name: Test net10.0 with .NET 10
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net10.0 --no-build
