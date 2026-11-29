@@ -1,9 +1,12 @@
+using RTemplates.Core.Lexing;
+using RTemplates.Core.Parsing;
+using RTemplates.Core.Syntax;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace RTemplates.Core
+namespace RTemplates.Core.Compilation
 {
     /// <summary>
     /// Builds and validates the dependency and reusable-definition graph for one rendering entry point.

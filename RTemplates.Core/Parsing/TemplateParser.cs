@@ -1,10 +1,13 @@
+using RTemplates.Core.Compilation;
+using RTemplates.Core.Lexing;
+using RTemplates.Core.Syntax;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace RTemplates.Core
+namespace RTemplates.Core.Parsing
 {
     /// <summary>
     /// Recursively converts located lexer tokens into a typed template syntax tree.

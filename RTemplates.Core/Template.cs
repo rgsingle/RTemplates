@@ -1,3 +1,6 @@
+using RTemplates.Core.Compilation;
+using RTemplates.Core.Rendering;
+using RTemplates.Core.Syntax;
 using System;
 using System.Collections.Generic;
 using System.IO;
