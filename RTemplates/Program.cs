@@ -18,60 +18,42 @@ static int Run(string[] arguments)
         return arguments.Length == 0 ? 2 : 0;
     }
 
+    // Dispatch named commands before interpreting the first token as a template path.
     if (string.Equals(arguments[0], "build", StringComparison.Ordinal))
-    {
-        if (arguments.Length != 2)
-            throw new ArgumentException("Usage: rtemplates build <suite.json>");
+        return RunBuild(arguments);
 
-        SuiteBuilder.Build(arguments[1]);
-        return 0;
-    }
+    return RunSingleTemplate(arguments);
+}
 
-    var templateFileArgument = arguments[0];
-    if (templateFileArgument.StartsWith("-", StringComparison.Ordinal))
-        throw new ArgumentException("A template file must be the first argument.");
+static int RunBuild(string[] arguments)
+{
+    if (arguments.Length != 2 || arguments[1].StartsWith("-", StringComparison.Ordinal))
+        throw new ArgumentException("Usage: rtemplates build <suite.json>");
 
+    SuiteBuilder.Build(arguments[1]);
+    return 0;
+}
+
+static int RunSingleTemplate(string[] arguments)
+{
+    var parsedArguments = ParseSingleTemplateArguments(arguments);
+    var templateFileArgument = parsedArguments.TemplateFile;
     var templatePath = Path.GetFullPath(templateFileArgument);
     if (Directory.Exists(templatePath))
         throw new ArgumentException($"'{templateFileArgument}' is a directory. Specify an individual template file.");
     if (!File.Exists(templatePath))
         throw new FileNotFoundException($"Template file '{templateFileArgument}' was not found.", templatePath);
 
-    string? outputFileArgument = null;
-    string? dataFileArgument = null;
-    for (var index = 1; index < arguments.Length; index++)
-    {
-        switch (arguments[index])
-        {
-            case "--data":
-                if (dataFileArgument != null)
-                    throw new ArgumentException("--data can only be specified once.");
-                if (++index >= arguments.Length)
-                    throw new ArgumentException("--data requires a JSON file path.");
-                dataFileArgument = arguments[index];
-                break;
-            case "--output":
-                if (++index >= arguments.Length)
-                    throw new ArgumentException("--output requires an output file path.");
-                if (outputFileArgument != null)
-                    throw new ArgumentException("--output can only be specified once.");
-                outputFileArgument = arguments[index];
-                break;
-            default:
-                throw new ArgumentException($"Unknown argument '{arguments[index]}'. Use --help for usage.");
-        }
-    }
-
     var templateDirectory = Path.GetDirectoryName(templatePath)!;
     var templateName = Path.GetFileNameWithoutExtension(templatePath);
     var templateExtension = Path.GetExtension(templatePath);
     var defaultOutputPath = Path.Combine(templateDirectory, templateName + "-rendered" + templateExtension);
-    var outputPath = Path.GetFullPath(outputFileArgument ?? defaultOutputPath);
+    var outputPath = Path.GetFullPath(parsedArguments.OutputFile ?? defaultOutputPath);
     var pathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
     if (string.Equals(outputPath, templatePath, pathComparison))
         throw new ArgumentException("The output file must not overwrite the source template.");
 
-    var context = JsonContextLoader.Load(dataFileArgument);
+    var context = JsonContextLoader.Load(parsedArguments.DataFile);
     var renderedContent = new Template(templatePath).Render(context);
     var outputDirectory = Path.GetDirectoryName(outputPath)!;
     Directory.CreateDirectory(outputDirectory);
@@ -79,6 +61,46 @@ static int Run(string[] arguments)
     Console.WriteLine($"Rendered {templatePath} -> {outputPath}");
 
     return 0;
+}
+
+static SingleTemplateArguments ParseSingleTemplateArguments(string[] arguments)
+{
+    var templateFile = arguments[0];
+    if (templateFile.StartsWith("-", StringComparison.Ordinal))
+        throw new ArgumentException("A template file must be the first argument.");
+
+    string? dataFile = null;
+    string? outputFile = null;
+    for (var index = 1; index < arguments.Length; index++)
+    {
+        switch (arguments[index])
+        {
+            case "--data":
+                if (dataFile != null)
+                    throw new ArgumentException("--data can only be specified once.");
+                dataFile = ReadOptionValue(arguments, ref index, "--data", "a JSON file path");
+                break;
+            case "--output":
+                if (outputFile != null)
+                    throw new ArgumentException("--output can only be specified once.");
+                outputFile = ReadOptionValue(arguments, ref index, "--output", "an output file path");
+                break;
+            default:
+                throw new ArgumentException($"Unknown argument '{arguments[index]}'. Use --help for usage.");
+        }
+    }
+
+    return new SingleTemplateArguments(templateFile, dataFile, outputFile);
+}
+
+static string ReadOptionValue(string[] arguments, ref int index, string option, string expectedValue)
+{
+    if (index + 1 >= arguments.Length ||
+        string.IsNullOrWhiteSpace(arguments[index + 1]) ||
+        arguments[index + 1].StartsWith("-", StringComparison.Ordinal))
+        throw new ArgumentException($"{option} requires {expectedValue}.");
+
+    return arguments[++index];
 }
 
 static void PrintUsage()
@@ -97,3 +119,5 @@ static void PrintUsage()
     Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");
     Console.WriteLine("Use 'rtemplates build <suite.json>' to render a suite of related documents.");
 }
+
+internal sealed record SingleTemplateArguments(string TemplateFile, string? DataFile, string? OutputFile);

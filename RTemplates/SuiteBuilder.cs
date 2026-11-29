@@ -15,6 +15,7 @@ internal static class SuiteBuilder
         var suite = LoadSuite(manifestPath);
         ValidateSuite(suite);
 
+        // Defer all filesystem writes until every source has parsed and rendered successfully.
         var renderedDocuments = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var document in suite.Documents)
         {
@@ -22,6 +23,7 @@ internal static class SuiteBuilder
             renderedDocuments[document.Id] = new Template(document.TemplatePath).Render(context);
         }
 
+        // Parent links define the hierarchy; order controls the sequence navigation.
         var orderedDocuments = suite.Documents
             .OrderBy(document => document.Order)
             .ThenBy(document => document.ManifestPosition)

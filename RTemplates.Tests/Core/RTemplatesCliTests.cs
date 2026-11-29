@@ -28,6 +28,18 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
+    public void BuildRequiresExactlyOneSuiteManifest()
+    {
+        var missingManifest = RunCli("build");
+        var extraArgument = RunCli("build", "suite.json", "unexpected");
+
+        Assert.AreEqual(1, missingManifest.ExitCode);
+        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <suite.json>");
+        Assert.AreEqual(1, extraArgument.ExitCode);
+        StringAssert.Contains(extraArgument.StandardError, "Usage: rtemplates build <suite.json>");
+    }
+
+    [TestMethod]
     public void RenderLoadsNestedJsonAndWritesCustomOutput()
     {
         var directory = CreateTestDirectory();
@@ -155,6 +167,23 @@ public class RTemplatesCliTests
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, expectedError);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void RenderRejectsAnOptionWhereAPathValueIsRequired()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", "--output", "page.md");
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "--data requires a JSON file path");
         }
         finally
         {
@@ -404,6 +433,27 @@ public class RTemplatesCliTests
 
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Template for document 'first' was not found");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsOutputPathsOutsideTheSuiteOutputDirectory()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(directory,
+                new SuiteDocument("first", "First", "First", "../outside.md", null, 0));
+            var result = RunCliFromDirectory(directory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "must stay inside the suite output directory");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "outside.md")));
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
         }
         finally
