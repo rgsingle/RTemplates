@@ -23,6 +23,15 @@ Build a related document set:
 rtemplates.exe build Examples/manifest.json --output Examples/Output
 ```
 
+Check a template or manifest without publishing output:
+
+```powershell
+rtemplates.exe check template Examples/Templates/index.md --data Examples/Data/documentation.json
+rtemplates.exe check manifest Examples/manifest.json --output Examples/Output
+```
+
+Checks render using the supplied data, so expressions can have side effects; they are not a sandbox and cannot guarantee a later write will succeed.
+
 Use `rtemplates.exe --help` for the complete command summary. Without an output option, a single-template render writes `<name>-rendered<extension>` beside its source.
 
 ## Documentation

@@ -108,10 +108,11 @@ public class BasicIncludeStatementTests
     {
         var template = CoreTemplateFixture.Load("Include", "RenameVariables.txt");
 
-        Assert.ThrowsExactly<KeyNotFoundException>(() => template.Render(new Dictionary<string, object?>
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(new Dictionary<string, object?>
         {
             ["name"] = "Ada"
         }));
+        Assert.IsInstanceOfType<KeyNotFoundException>(exception.InnerException);
     }
 
 }

@@ -1,6 +1,7 @@
 ﻿using RTemplates.Dynamic.Helpers;
 using RTemplates.Dynamic.SupportedOperands;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -14,6 +15,11 @@ namespace RTemplates.Dynamic
     /// </summary>
     public class ExpressionParser
     {
+        // Bound retained runtime types and delegates; insertion order controls eviction.
+        private const int IndexAccessorCacheLimit = 256;
+        private static readonly ConcurrentDictionary<IndexSignature, Func<object, object?[], object?>> IndexAccessors = new();
+        private static readonly Queue<IndexSignature> IndexAccessorOrder = new();
+        private static readonly object IndexAccessorLock = new();
         private readonly IReadOnlyDictionary<string, object?> _variables;
         private readonly IReadOnlyDictionary<string, object> _internalKeywords;
         private readonly ExpressionLexer _lexer;
@@ -613,18 +619,117 @@ namespace RTemplates.Dynamic
             ValidateToken(TokenId.CloseBracket, "']' or ',' expected");
             NextToken();
 
+            if (expr.Type == typeof(object))
+            {
+                return Expression.Call(
+                    typeof(ExpressionParser),
+                    nameof(AccessObjectIndex),
+                    null,
+                    expr,
+                    Expression.NewArrayInit(typeof(object), args.Select(arg => Expression.Convert(arg, typeof(object)))),
+                    Expression.Constant(_lexer.TextPos));
+            }
+
+            return CreateElementAccess(expr, args, _lexer.TextPos);
+        }
+
+        /// <summary>
+        /// Resolves an object-valued receiver's indexer at execution time.
+        /// </summary>
+        private static object? AccessObjectIndex(object? receiver, object?[] values, int position)
+        {
+            if (receiver == null)
+                throw new InvalidOperationException("Cannot index a null value.");
+
+            var signature = new IndexSignature(receiver.GetType(), values);
+            if (!IndexAccessors.TryGetValue(signature, out var accessor))
+            {
+                lock (IndexAccessorLock)
+                {
+                    if (!IndexAccessors.TryGetValue(signature, out accessor))
+                    {
+                        accessor = CreateObjectIndexAccessor(signature, position);
+                        if (IndexAccessorOrder.Count == IndexAccessorCacheLimit)
+                            IndexAccessors.TryRemove(IndexAccessorOrder.Dequeue(), out _);
+                        IndexAccessors.TryAdd(signature, accessor);
+                        IndexAccessorOrder.Enqueue(signature);
+                    }
+                }
+            }
+
+            return accessor(receiver, values);
+        }
+
+        /// <summary>
+        /// Compiles an accessor without capturing any receiver or index values.
+        /// </summary>
+        private static Func<object, object?[], object?> CreateObjectIndexAccessor(IndexSignature signature, int position)
+        {
+            var receiver = Expression.Parameter(typeof(object), "receiver");
+            var values = Expression.Parameter(typeof(object[]), "values");
+            var args = signature.ArgumentTypes.Select((type, index) => type == null
+                ? (Expression)Expression.Constant(null)
+                : Expression.Convert(Expression.ArrayIndex(values, Expression.Constant(index)), type)).ToArray();
+            var access = CreateElementAccess(Expression.Convert(receiver, signature.ReceiverType), args, position);
+            return Expression.Lambda<Func<object, object?[], object?>>(
+                Expression.Convert(access, typeof(object)), receiver, values).Compile();
+        }
+
+        /// <summary>
+        /// Identifies a runtime indexer by receiver and argument types, including null arguments.
+        /// </summary>
+        private sealed class IndexSignature : IEquatable<IndexSignature>
+        {
+            internal IndexSignature(Type receiverType, object?[] values)
+            {
+                ReceiverType = receiverType;
+                ArgumentTypes = values.Select(value => value?.GetType()).ToArray();
+            }
+
+            internal Type ReceiverType { get; }
+            internal Type?[] ArgumentTypes { get; }
+
+            /// <summary>
+            /// Compares the runtime types used for indexer resolution.
+            /// </summary>
+            public bool Equals(IndexSignature? other) =>
+                other != null && ReceiverType == other.ReceiverType && ArgumentTypes.SequenceEqual(other.ArgumentTypes);
+
+            /// <summary>
+            /// Compares another object as an index signature.
+            /// </summary>
+            public override bool Equals(object? other) => Equals(other as IndexSignature);
+
+            /// <summary>
+            /// Hashes the receiver and argument types.
+            /// </summary>
+            public override int GetHashCode()
+            {
+                var hash = new HashCode();
+                hash.Add(ReceiverType);
+                foreach (var type in ArgumentTypes)
+                    hash.Add(type);
+                return hash.ToHashCode();
+            }
+        }
+
+        /// <summary>
+        /// Builds array and indexer access using the same rules for static and runtime types.
+        /// </summary>
+        private static Expression CreateElementAccess(Expression expr, Expression[] args, int position)
+        {
             if (expr.Type.IsArray)
             {
                 if (expr.Type.GetArrayRank() != 1 || args.Length != 1)
                 {
-                    throw ParseError("Indexing of multi-dimensional arrays is not supported");
+                    throw new ExpressionParseException("Indexing of multi-dimensional arrays is not supported", position);
                 }
 
                 var indexExpression = ExpressionPromoter.Promote(args[0], typeof(int), true, false);
 
                 if (indexExpression == null)
                 {
-                    throw ParseError("Array index must be an integer expression");
+                    throw new ExpressionParseException("Array index must be an integer expression", position);
                 }
 
                 return Expression.ArrayIndex(expr, indexExpression);
@@ -633,7 +738,8 @@ namespace RTemplates.Dynamic
             switch (MethodFinder.FindIndexer(expr.Type, args, out var mb))
             {
                 case 0:
-                    throw ParseError("No applicable indexer exists in type '{0}' with {1} parameters", TypeHelper.GetTypeName(expr.Type), args.Length);
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "No applicable indexer exists in type '{0}' with {1} parameters", TypeHelper.GetTypeName(expr.Type), args.Length), position);
 
                 case 1:
                     var indexMethod = (MethodInfo)mb!;
@@ -651,7 +757,8 @@ namespace RTemplates.Dynamic
                     return Expression.Call(expr, indexMethod, indexArgumentExpressions);
 
                 default:
-                    throw ParseError("Ambiguous invocation of indexer in type '{0}'", TypeHelper.GetTypeName(expr.Type));
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "Ambiguous invocation of indexer in type '{0}'", TypeHelper.GetTypeName(expr.Type)), position);
             }
         }
 
