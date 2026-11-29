@@ -2,11 +2,15 @@ using RTemplates.Core;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace RTemplates.Core.TemplateParts
 {
+    /// <summary>
+    /// Repeats a parsed body for a fixed integer upper bound.
+    /// </summary>
     internal class ForStatementPart : StatementPart
     {
         private static readonly Regex ForArgumentsPattern = new Regex(
@@ -17,18 +21,30 @@ namespace RTemplates.Core.TemplateParts
         private readonly string _upperBoundExpression;
         private readonly IReadOnlyList<TemplatePartBase> _bodyTemplate;
 
-        private ForStatementPart(string iterationVariable, string upperBoundExpression, string body, string? baseDirectory) : base(
+        /// <summary>
+        /// Parses the repeated body into the active definition/import compilation.
+        /// </summary>
+        private ForStatementPart(
+            string iterationVariable,
+            string upperBoundExpression,
+            string body,
+            string? baseDirectory,
+            TemplateCompilation compilation) : base(
             "FOR " + iterationVariable + " IN " + upperBoundExpression)
         {
             _iterationVariable = iterationVariable;
             _upperBoundExpression = upperBoundExpression;
-            _bodyTemplate = Template.ParseParts(body, baseDirectory);
+            _bodyTemplate = Template.ParseParts(body, baseDirectory, compilation);
         }
 
+        /// <summary>
+        /// Parses a FOR declaration and locates its matching ENDFOR boundary.
+        /// </summary>
         internal static ForStatementPart Parse(
             string templateText,
             string arguments,
             string? baseDirectory,
+            TemplateCompilation compilation,
             int bodyStart,
             out int endPosition)
         {
@@ -73,7 +89,8 @@ namespace RTemplates.Core.TemplateParts
                             iterationVariable,
                             upperBoundExpression,
                             body.ToString(),
-                            baseDirectory);
+                            baseDirectory,
+                            compilation);
                     }
 
                     body.Append(templateText, statementStart, statementLength);
@@ -91,7 +108,7 @@ namespace RTemplates.Core.TemplateParts
                     body.Append(templateText, statementStart, statementLength);
                     depth--;
                 }
-                else if (IsStatement(nestedStatement, "INCLUDE", out _))
+                else if (IsNonBlockStatement(nestedStatement))
                 {
                     body.Append(templateText, statementStart, statementLength);
                 }
@@ -109,6 +126,9 @@ namespace RTemplates.Core.TemplateParts
             throw new TemplateParseException("ENDFOR expected", bodyStart);
         }
 
+        /// <summary>
+        /// Evaluates the bound and renders one iteration context per index.
+        /// </summary>
         internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             var parser = new ExpressionParser(_upperBoundExpression, context);
@@ -132,6 +152,9 @@ namespace RTemplates.Core.TemplateParts
             return rendered.ToString();
         }
 
+        /// <summary>
+        /// Aggregates source dependencies referenced inside the repeated body.
+        /// </summary>
         internal override IEnumerable<string> IncludedFiles
         {
             get
@@ -143,5 +166,11 @@ namespace RTemplates.Core.TemplateParts
                 }
             }
         }
+
+        /// <summary>
+        /// Exposes definition calls nested in the repeated body.
+        /// </summary>
+        internal override IEnumerable<CallStatementPart> DefinitionCalls =>
+            _bodyTemplate.SelectMany(part => part.DefinitionCalls);
     }
 }

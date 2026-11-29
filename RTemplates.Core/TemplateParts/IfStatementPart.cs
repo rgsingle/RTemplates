@@ -2,21 +2,38 @@ using RTemplates.Core;
 using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace RTemplates.Core.TemplateParts
 {
+    /// <summary>
+    /// Renders the first matching branch in a nested IF/ELSEIF/ELSE block.
+    /// </summary>
     internal class IfStatementPart : StatementPart
     {
+        /// <summary>
+        /// Stores one ELSEIF condition and its parsed branch body.
+        /// </summary>
         private sealed class Branch
         {
+            /// <summary>
+            /// Gets the expression that selects this branch.
+            /// </summary>
             internal string Condition { get; }
+
+            /// <summary>
+            /// Gets the parsed body rendered when the branch condition is true.
+            /// </summary>
             internal IReadOnlyList<TemplatePartBase> TemplateParts { get; }
 
-            internal Branch(string condition, string templateText, string? baseDirectory)
+            /// <summary>
+            /// Parses one ELSEIF branch inside the active template compilation.
+            /// </summary>
+            internal Branch(string condition, string templateText, string? baseDirectory, TemplateCompilation compilation)
             {
                 Condition = condition;
-                TemplateParts = Template.ParseParts(templateText, baseDirectory);
+                TemplateParts = Template.ParseParts(templateText, baseDirectory, compilation);
             }
         }
 
@@ -25,25 +42,33 @@ namespace RTemplates.Core.TemplateParts
         private readonly IReadOnlyList<Branch> _elseIfBranches;
         private readonly IReadOnlyList<TemplatePartBase>? _elseTemplate;
 
+        /// <summary>
+        /// Parses all conditional branch bodies into a single IF statement part.
+        /// </summary>
         private IfStatementPart(
             string condition,
             string trueTemplate,
             IReadOnlyList<Branch> elseIfBranches,
             string elseTemplate,
-            string? baseDirectory) : base("IF " + condition)
+            string? baseDirectory,
+            TemplateCompilation compilation) : base("IF " + condition)
         {
             _condition = condition;
-            _trueTemplate = Template.ParseParts(trueTemplate, baseDirectory);
+            _trueTemplate = Template.ParseParts(trueTemplate, baseDirectory, compilation);
             _elseIfBranches = elseIfBranches;
             _elseTemplate = string.IsNullOrEmpty(elseTemplate)
                 ? null
-                : Template.ParseParts(elseTemplate, baseDirectory);
+                : Template.ParseParts(elseTemplate, baseDirectory, compilation);
         }
 
+        /// <summary>
+        /// Scans an IF block and splits nested ELSEIF and ELSE sections without breaking nested blocks.
+        /// </summary>
         internal static IfStatementPart Parse(
             string templateText,
             string condition,
             string? baseDirectory,
+            TemplateCompilation compilation,
             int bodyStart,
             out int endPosition)
         {
@@ -112,7 +137,7 @@ namespace RTemplates.Core.TemplateParts
                         activeTemplate.Append(templateText, statementStart, statementLength);
                     }
                 }
-                else if (IsStatement(nestedStatement, "INCLUDE", out _))
+                else if (IsNonBlockStatement(nestedStatement))
                 {
                     activeTemplate.Append(templateText, statementStart, statementLength);
                 }
@@ -130,7 +155,8 @@ namespace RTemplates.Core.TemplateParts
                             elseIfBranches.Add(new Branch(
                                 elseIfConditions[i],
                                 elseIfTemplates[i].ToString(),
-                                baseDirectory));
+                                baseDirectory,
+                                compilation));
                         }
 
                         endPosition = statementEnd + 2;
@@ -139,7 +165,8 @@ namespace RTemplates.Core.TemplateParts
                             ifTemplate.ToString(),
                             elseIfBranches,
                             elseTemplate.ToString(),
-                            baseDirectory);
+                            baseDirectory,
+                            compilation);
                     }
 
                     activeTemplate.Append(templateText, statementStart, statementLength);
@@ -168,6 +195,9 @@ namespace RTemplates.Core.TemplateParts
             throw new TemplateParseException("ENDIF expected", bodyStart);
         }
 
+        /// <summary>
+        /// Evaluates branches in declaration order and renders only the first matching body.
+        /// </summary>
         internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             if (EvaluateCondition(_condition, context))
@@ -184,6 +214,9 @@ namespace RTemplates.Core.TemplateParts
                 : Template.RenderParts(_elseTemplate, context);
         }
 
+        /// <summary>
+        /// Aggregates source dependencies from every conditional branch.
+        /// </summary>
         internal override IEnumerable<string> IncludedFiles
         {
             get
@@ -213,6 +246,17 @@ namespace RTemplates.Core.TemplateParts
             }
         }
 
+        /// <summary>
+        /// Aggregates definition calls from every branch for compile-time validation.
+        /// </summary>
+        internal override IEnumerable<CallStatementPart> DefinitionCalls =>
+            _trueTemplate.SelectMany(part => part.DefinitionCalls)
+                .Concat(_elseIfBranches.SelectMany(branch => branch.TemplateParts.SelectMany(part => part.DefinitionCalls)))
+                .Concat(_elseTemplate?.SelectMany(part => part.DefinitionCalls) ?? Array.Empty<CallStatementPart>());
+
+        /// <summary>
+        /// Evaluates a condition and requires the expression language to produce a Boolean result.
+        /// </summary>
         private static bool EvaluateCondition(string condition, IReadOnlyDictionary<string, object?>? context)
         {
             var parser = new ExpressionParser(condition, context);

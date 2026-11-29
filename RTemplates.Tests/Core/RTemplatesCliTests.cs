@@ -4,9 +4,15 @@ using System.Text.Json.Nodes;
 
 namespace RTemplates.Tests.Core;
 
+/// <summary>
+/// Verifies command-line rendering and manifest publication behavior.
+/// </summary>
 [TestClass]
 public class RTemplatesCliTests
 {
+    /// <summary>
+    /// Verifies help options print command usage and exit successfully.
+    /// </summary>
     [TestMethod]
     [DataRow("-h")]
     [DataRow("--help")]
@@ -18,6 +24,9 @@ public class RTemplatesCliTests
         StringAssert.Contains(result.StandardOutput, "Usage:");
     }
 
+    /// <summary>
+    /// Verifies a missing command reports usage and returns the documented error code.
+    /// </summary>
     [TestMethod]
     public void MissingArgumentsPrintUsageAndReturnError()
     {
@@ -27,6 +36,9 @@ public class RTemplatesCliTests
         StringAssert.Contains(result.StandardOutput, "Usage:");
     }
 
+    /// <summary>
+    /// Verifies manifest build arguments require a manifest and output option.
+    /// </summary>
     [TestMethod]
     public void BuildRequiresManifestAndOutputDirectory()
     {
@@ -45,6 +57,9 @@ public class RTemplatesCliTests
         StringAssert.Contains(extraArgument.StandardError, "--output <output-directory>");
     }
 
+    /// <summary>
+    /// Verifies nested JSON values render into an explicitly selected output file.
+    /// </summary>
     [TestMethod]
     public void RenderLoadsNestedJsonAndWritesCustomOutput()
     {
@@ -67,6 +82,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies a template without an output option uses its conventional rendered filename.
+    /// </summary>
     [TestMethod]
     public void RenderUsesDefaultOutputPathBesideTemplate()
     {
@@ -88,6 +106,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies data files must contain a JSON object rather than another root value.
+    /// </summary>
     [TestMethod]
     public void RenderRejectsNonObjectJsonData()
     {
@@ -108,6 +129,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies malformed JSON data is reported as a command failure.
+    /// </summary>
     [TestMethod]
     public void RenderRejectsMalformedJsonData()
     {
@@ -125,6 +149,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies a missing data source is reported without rendering output.
+    /// </summary>
     [TestMethod]
     public void RenderRejectsMissingDataFile()
     {
@@ -142,6 +169,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies a null expression preserves the template expression error contract.
+    /// </summary>
     [TestMethod]
     public void RenderingJsonNullFailsWithTheTemplateExpressionError()
     {
@@ -159,6 +189,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies unknown and incomplete single-template options report clear CLI errors.
+    /// </summary>
     [TestMethod]
     [DataRow("--unknown", "Unknown argument")]
     [DataRow("--data", "--data requires")]
@@ -180,6 +213,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies an option token cannot be consumed as another option's path value.
+    /// </summary>
     [TestMethod]
     public void RenderRejectsAnOptionWhereAPathValueIsRequired()
     {
@@ -197,6 +233,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies the data option cannot be supplied more than once.
+    /// </summary>
     [TestMethod]
     public void DataOptionCanOnlyBeSpecifiedOnce()
     {
@@ -216,6 +255,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies the output option cannot be supplied more than once.
+    /// </summary>
     [TestMethod]
     public void OutputOptionCanOnlyBeSpecifiedOnce()
     {
@@ -234,6 +276,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies a directory is rejected as a single-template source.
+    /// </summary>
     [TestMethod]
     public void RenderRejectsDirectoryAsTemplate()
     {
@@ -251,6 +296,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies a missing entry template is reported as a command failure.
+    /// </summary>
     [TestMethod]
     public void RenderRejectsMissingTemplate()
     {
@@ -269,6 +317,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies single-template rendering cannot overwrite its source.
+    /// </summary>
     [TestMethod]
     public void RenderDoesNotOverwriteTemplate()
     {
@@ -290,6 +341,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies manifest builds preserve nested layouts and generated navigation links.
+    /// </summary>
     [TestMethod]
     public void BuildRendersNestedOutputPathsAndDocumentNavigation()
     {
@@ -322,6 +376,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies manifest array order controls index, previous, and next relationships.
+    /// </summary>
     [TestMethod]
     public void BuildUsesManifestArrayOrderForNavigationAndDerivesLabelsFromOutputPaths()
     {
@@ -368,6 +425,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies the command-line output directory controls all generated paths.
+    /// </summary>
     [TestMethod]
     public void BuildWritesToTheOutputDirectoryPassedOnTheCommandLine()
     {
@@ -389,6 +449,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies the build output option can precede the manifest path.
+    /// </summary>
     [TestMethod]
     public void BuildAcceptsOutputOptionBeforeManifestArgument()
     {
@@ -409,6 +472,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies generated Markdown labels and links escape special filename characters.
+    /// </summary>
     [TestMethod]
     public void BuildEscapesMarkdownOutputNamesInGeneratedNavigation()
     {
@@ -439,6 +505,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies a render failure prevents every manifest output from being published.
+    /// </summary>
     [TestMethod]
     public void BuildDoesNotWriteAnyOutputWhenARenderFails()
     {
@@ -461,6 +530,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies duplicate manifest output paths are rejected.
+    /// </summary>
     [TestMethod]
     public void BuildRejectsDuplicateOutputPaths()
     {
@@ -481,6 +553,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies output files and directories cannot overlap within a manifest.
+    /// </summary>
     [TestMethod]
     public void BuildRejectsOutputPathsThatConflictAsFileAndDirectory()
     {
@@ -502,6 +577,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies manifest output cannot overwrite a nested include dependency.
+    /// </summary>
     [TestMethod]
     public void BuildRejectsOutputThatWouldOverwriteNestedIncludeDependency()
     {
@@ -530,6 +608,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies missing manifest templates and data files fail before rendering.
+    /// </summary>
     [TestMethod]
     public void BuildRejectsMissingTemplateOrDataFile()
     {
@@ -564,6 +645,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies malformed manifests and invalid document field types report clear errors.
+    /// </summary>
     [TestMethod]
     public void BuildReportsMalformedAndInvalidManifestFieldsClearly()
     {
@@ -614,6 +698,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies strict manifest deserialization rejects unknown and duplicate fields.
+    /// </summary>
     [TestMethod]
     public void BuildRejectsUnknownAndDuplicateManifestProperties()
     {
@@ -646,6 +733,9 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies manifest outputs cannot escape the selected publication directory.
+    /// </summary>
     [TestMethod]
     public void BuildRejectsOutputPathsOutsideTheManifestOutputDirectory()
     {
@@ -667,11 +757,169 @@ public class RTemplatesCliTests
         }
     }
 
+    /// <summary>
+    /// Verifies global and document imports plus parameter overlays produce specialized procedures.
+    /// </summary>
+    [TestMethod]
+    public void BuildImportsReusableDefinitionsAndAppliesDocumentParameters()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(directory, "Templates", "Definitions"));
+            Directory.CreateDirectory(Path.Combine(directory, "Data"));
+            File.WriteAllText(
+                Path.Combine(directory, "Templates", "Definitions", "common.md"),
+                "{% DEFINE \"setup\" WITH equipment %}Setup {{ equipment }};{% ENDDEFINE %}");
+            File.WriteAllText(
+                Path.Combine(directory, "Templates", "Definitions", "procedure.md"),
+                "{% DEFINE \"procedure\" WITH equipment, limit %}" +
+                "{% CALL \"setup\" WITH equipment %}Verify {{ limit }};{% ENDDEFINE %}");
+            File.WriteAllText(
+                Path.Combine(directory, "Templates", "run.md"),
+                "{% CALL \"procedure\" WITH equipment, limit %}");
+            File.WriteAllText(
+                Path.Combine(directory, "Data", "base.json"),
+                "{\"equipment\":\"base\",\"limit\":1}");
+            File.WriteAllText(
+                Path.Combine(directory, "manifest.json"),
+                """
+                {
+                  "imports": ["Templates/Definitions/common.md"],
+                  "documents": [
+                    {
+                      "template": "Templates/run.md",
+                      "imports": ["Templates/Definitions/procedure.md"],
+                      "data": "Data/base.json",
+                      "parameters": { "equipment": "scope", "limit": 0.25 },
+                      "output": "scope.md"
+                    },
+                    {
+                      "template": "Templates/run.md",
+                      "imports": ["Templates/Definitions/procedure.md"],
+                      "data": "Data/base.json",
+                      "parameters": { "equipment": "meter", "limit": 2 },
+                      "output": "meter.md"
+                    }
+                  ]
+                }
+                """);
+
+            var result = RunManifestBuild(directory, Path.Combine(directory, "manifest.json"));
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var first = File.ReadAllText(Path.Combine(directory, "published", "scope.md"));
+            var second = File.ReadAllText(Path.Combine(directory, "published", "meter.md"));
+            StringAssert.Contains(first, "Setup scope;Verify 0.25;");
+            StringAssert.Contains(second, "Setup meter;Verify 2;");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies non-object document parameters fail before manifest publication starts.
+    /// </summary>
+    [TestMethod]
+    public void BuildRejectsNonObjectParametersBeforeWritingOutputs()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory, new ManifestEntry("Body", "body.md"));
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["documents"]![0]!["parameters"] = new JsonArray("not an object");
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "parameters' must be a JSON object");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies malformed or wrong-typed definition import arrays are rejected.
+    /// </summary>
+    [TestMethod]
+    [DataRow("null", "array")]
+    [DataRow("\"Definitions/common.md\"", "array")]
+    [DataRow("[42]", "non-empty string")]
+    [DataRow("[\"\"]", "non-empty string")]
+    public void BuildRejectsInvalidDefinitionImportArrays(string importsJson, string error)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory, new ManifestEntry("Body", "body.md"));
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["imports"] = JsonNode.Parse(importsJson);
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var result = RunManifestBuild(directory, manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, error);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Verifies generated outputs cannot overwrite a manifest definition dependency.
+    /// </summary>
+    [TestMethod]
+    public void BuildRejectsOutputThatWouldOverwriteManifestDefinitionImport()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory, new ManifestEntry("Body", "definitions/common.md"));
+            var definitionPath = Path.Combine(directory, "Definitions", "common.md");
+            Directory.CreateDirectory(Path.GetDirectoryName(definitionPath)!);
+            File.WriteAllText(definitionPath, "{% DEFINE \"common\" %}Common{% ENDDEFINE %}");
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["imports"] = new JsonArray("Definitions/common.md");
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath, "--output", directory);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "manifest source files");
+            Assert.AreEqual(
+                "{% DEFINE \"common\" %}Common{% ENDDEFINE %}",
+                File.ReadAllText(definitionPath));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Runs the CLI with the system temporary directory as its working directory.
+    /// </summary>
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
 
+    /// <summary>
+    /// Runs a manifest build into the conventional test publication directory.
+    /// </summary>
     private static CliResult RunManifestBuild(string workingDirectory, string manifestPath) =>
         RunCliFromDirectory(workingDirectory, "build", manifestPath, "--output", "published");
 
+    /// <summary>
+    /// Runs the current test build of the CLI and captures its complete process result.
+    /// </summary>
     private static CliResult RunCliFromDirectory(string workingDirectory, params string[] arguments)
     {
         var projectPath = FindRepositoryRoot();
@@ -707,6 +955,9 @@ public class RTemplatesCliTests
         return new CliResult(process.ExitCode, standardOutput.Result, standardError.Result);
     }
 
+    /// <summary>
+    /// Locates the repository root from the compiled test output directory.
+    /// </summary>
     private static string FindRepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
@@ -718,6 +969,9 @@ public class RTemplatesCliTests
         throw new DirectoryNotFoundException("Could not find the RTemplates project from the test output directory.");
     }
 
+    /// <summary>
+    /// Creates an isolated temporary directory for a CLI scenario.
+    /// </summary>
     private static string CreateTestDirectory()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"RTemplates.Cli.Tests.{Guid.NewGuid():N}");
@@ -725,9 +979,15 @@ public class RTemplatesCliTests
         return directory;
     }
 
+    /// <summary>
+    /// Resolves a copied CLI template fixture by filename.
+    /// </summary>
     private static string TestFile(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "Templates", "Cli", fileName);
 
+    /// <summary>
+    /// Creates a minimal manifest, source templates, and empty JSON data files for a scenario.
+    /// </summary>
     private static string CreateManifest(string directory, params ManifestEntry[] documents)
     {
         var templatesDirectory = Path.Combine(directory, "Templates");
@@ -757,7 +1017,13 @@ public class RTemplatesCliTests
         return manifestPath;
     }
 
+    /// <summary>
+    /// Describes template text and its desired manifest output path.
+    /// </summary>
     private sealed record ManifestEntry(string Template, string Output);
 
+    /// <summary>
+    /// Captures the exit code and standard streams from one CLI process.
+    /// </summary>
     private sealed record CliResult(int ExitCode, string StandardOutput, string StandardError);
 }

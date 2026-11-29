@@ -3,6 +3,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using RTemplates.Core;
 
+/// <summary>
+/// Validates and renders manifest document sets with navigation and reusable definition imports.
+/// </summary>
 internal static class ManifestBuilder
 {
     private const string IndexFileName = "index.md";
@@ -13,6 +16,9 @@ internal static class ManifestBuilder
         AllowDuplicateProperties = false
     };
 
+    /// <summary>
+    /// Builds every manifest output after all sources parse and render successfully.
+    /// </summary>
     public static void Build(string manifestArgument, string outputDirectoryArgument)
     {
         var manifestPath = Path.GetFullPath(manifestArgument);
@@ -26,7 +32,9 @@ internal static class ManifestBuilder
         var includedFiles = new HashSet<string>(PathComparer);
         foreach (var document in manifest.Documents)
         {
-            var template = new Template(document.TemplatePath);
+            var template = new Template(
+                document.TemplatePath,
+                manifest.Imports.Concat(document.Imports));
             templates.Add(document.OutputPath, template);
             includedFiles.UnionWith(template.IncludedFiles);
         }
@@ -36,7 +44,9 @@ internal static class ManifestBuilder
         var renderedDocuments = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var document in manifest.Documents)
         {
-            var context = JsonContextLoader.Load(document.DataPath);
+            var context = JsonContextLoader.Load(
+                document.DataPath,
+                document.HasParameters ? document.Parameters : null);
             renderedDocuments[document.OutputPath] = templates[document.OutputPath].Render(context);
         }
 
@@ -61,6 +71,9 @@ internal static class ManifestBuilder
         Console.WriteLine($"Built manifest with {manifest.Documents.Count} documents into {manifest.OutputDirectory}");
     }
 
+    /// <summary>
+    /// Deserializes a manifest and resolves all source, import, parameter, and output fields.
+    /// </summary>
     private static Manifest LoadManifest(string manifestPath, string outputDirectoryArgument)
     {
         ManifestDefinition? definition;
@@ -82,6 +95,11 @@ internal static class ManifestBuilder
 
         var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
         var outputDirectory = Path.GetFullPath(outputDirectoryArgument);
+        var globalImports = ReadOptionalPaths(
+            definition.Imports,
+            "imports",
+            "manifest",
+            path => ResolveSourcePath(manifestDirectory, path));
         var documents = new List<ManifestDocument>();
         for (var position = 0; position < definition.Documents.Count; position++)
         {
@@ -93,19 +111,36 @@ internal static class ManifestBuilder
             var templateArgument = ReadRequiredString(sourceDocument.Template, "template", owner);
             var dataArgument = ReadRequiredString(sourceDocument.Data, "data", owner);
             var outputArgument = ReadRequiredString(sourceDocument.Output, "output", owner);
+            var documentImports = ReadOptionalPaths(
+                sourceDocument.Imports,
+                "imports",
+                owner,
+                path => ResolveSourcePath(manifestDirectory, path));
 
             documents.Add(new ManifestDocument(
                 ResolveSourcePath(manifestDirectory, templateArgument),
                 ResolveSourcePath(manifestDirectory, dataArgument),
                 ResolveOutputPath(outputDirectory, outputArgument, position),
-                position));
+                position,
+                documentImports,
+                sourceDocument.Parameters,
+                sourceDocument.Parameters.ValueKind != JsonValueKind.Undefined));
         }
 
-        return new Manifest(outputDirectory, documents);
+        return new Manifest(outputDirectory, globalImports, documents);
     }
 
+    /// <summary>
+    /// Validates source availability, output uniqueness, and source/output path separation.
+    /// </summary>
     private static void ValidateManifest(Manifest manifest)
     {
+        foreach (var import in manifest.Imports.Concat(manifest.Documents.SelectMany(document => document.Imports)))
+        {
+            if (!File.Exists(import))
+                throw new FileNotFoundException($"Manifest definition import was not found: '{import}'.");
+        }
+
         foreach (var document in manifest.Documents)
         {
             if (!File.Exists(document.TemplatePath))
@@ -124,11 +159,16 @@ internal static class ManifestBuilder
         }
         var sourcePaths = manifest.Documents
             .SelectMany(document => new[] { document.TemplatePath, document.DataPath })
+            .Concat(manifest.Imports)
+            .Concat(manifest.Documents.SelectMany(document => document.Imports))
             .ToArray();
 
         ValidateNoOverlappingPaths(outputPaths, sourcePaths, "manifest source files");
     }
 
+    /// <summary>
+    /// Prevents outputs from overwriting include or definition dependencies discovered while parsing.
+    /// </summary>
     private static void ValidateOutputDependencies(Manifest manifest, HashSet<string> includedFiles)
     {
         var outputPaths = manifest.Documents
@@ -138,6 +178,9 @@ internal static class ManifestBuilder
         ValidateNoOverlappingPaths(outputPaths, includedFiles, "template dependencies");
     }
 
+    /// <summary>
+    /// Rejects output/output and output/dependency path overlaps, including file-directory conflicts.
+    /// </summary>
     private static void ValidateNoOverlappingPaths(
         IReadOnlyCollection<string> outputPaths,
         IEnumerable<string> dependencyPaths,
@@ -163,6 +206,9 @@ internal static class ManifestBuilder
         }
     }
 
+    /// <summary>
+    /// Determines whether two paths identify the same location or an ancestor/descendant pair.
+    /// </summary>
     private static bool PathsOverlap(string firstPath, string secondPath)
     {
         if (PathComparer.Equals(firstPath, secondPath))
@@ -171,6 +217,9 @@ internal static class ManifestBuilder
         return IsAncestorPath(firstPath, secondPath) || IsAncestorPath(secondPath, firstPath);
     }
 
+    /// <summary>
+    /// Checks whether one normalized path is an ancestor of another using platform casing rules.
+    /// </summary>
     private static bool IsAncestorPath(string possibleAncestor, string path)
     {
         var prefix = Path.EndsInDirectorySeparator(possibleAncestor)
@@ -181,6 +230,9 @@ internal static class ManifestBuilder
             : StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Renders the generated document index in manifest array order.
+    /// </summary>
     private static string RenderIndex(Manifest manifest)
     {
         var builder = new StringBuilder();
@@ -199,6 +251,9 @@ internal static class ManifestBuilder
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Adds breadcrumb and previous/next links around rendered document content.
+    /// </summary>
     private static string AddNavigation(
         Manifest manifest,
         ManifestDocument document,
@@ -232,6 +287,9 @@ internal static class ManifestBuilder
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Builds a relative, URL-escaped link between two output files.
+    /// </summary>
     private static string GetRelativeLink(string fromFile, string toFile)
     {
         var relativePath = Path.GetRelativePath(Path.GetDirectoryName(fromFile)!, toFile).Replace('\\', '/');
@@ -239,6 +297,9 @@ internal static class ManifestBuilder
             segment is "." or ".." ? segment : Uri.EscapeDataString(segment)));
     }
 
+    /// <summary>
+    /// Escapes generated labels so filenames remain safe Markdown link text.
+    /// </summary>
     private static string EscapeMarkdownText(string value)
     {
         var normalized = string.Join(" ", value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -252,9 +313,15 @@ internal static class ManifestBuilder
         return escaped.ToString();
     }
 
+    /// <summary>
+    /// Resolves a manifest source path relative to the manifest directory.
+    /// </summary>
     private static string ResolveSourcePath(string manifestDirectory, string path) =>
         Path.GetFullPath(path, manifestDirectory);
 
+    /// <summary>
+    /// Resolves and constrains a relative output path to the selected publication directory.
+    /// </summary>
     private static string ResolveOutputPath(string outputDirectory, string path, int documentPosition)
     {
         if (Path.IsPathRooted(path))
@@ -272,6 +339,9 @@ internal static class ManifestBuilder
         return fullPath;
     }
 
+    /// <summary>
+    /// Requires a field to contain a non-empty path or identifier string.
+    /// </summary>
     private static string ReadRequiredString(string? value, string propertyName, string owner)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -279,35 +349,122 @@ internal static class ManifestBuilder
         return value;
     }
 
+    /// <summary>
+    /// Reads and resolves an optional manifest import array without accepting malformed elements.
+    /// </summary>
+    private static IReadOnlyList<string> ReadOptionalPaths(
+        JsonElement values,
+        string propertyName,
+        string owner,
+        Func<string, string> resolve)
+    {
+        if (values.ValueKind == JsonValueKind.Undefined)
+            return Array.Empty<string>();
+        if (values.ValueKind != JsonValueKind.Array)
+            throw new JsonException($"{owner} property '{propertyName}' must be an array of non-empty strings.");
+
+        var paths = new List<string>(values.GetArrayLength());
+        var position = 0;
+        foreach (var valueElement in values.EnumerateArray())
+        {
+            if (valueElement.ValueKind != JsonValueKind.String)
+                throw new JsonException(
+                    $"{owner} property '{propertyName}' at position {position} must be a non-empty string.");
+
+            var value = ReadRequiredString(
+                valueElement.GetString(),
+                propertyName,
+                $"{owner} import at position {position}");
+            paths.Add(resolve(value));
+            position++;
+        }
+
+        return paths;
+    }
+
+    /// <summary>
+    /// Selects the platform-appropriate case sensitivity for filesystem comparisons.
+    /// </summary>
     private static StringComparer PathComparer =>
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    private sealed record Manifest(string OutputDirectory, List<ManifestDocument> Documents);
+    /// <summary>
+    /// Represents a validated manifest and its resolved build inputs.
+    /// </summary>
+    private sealed record Manifest(
+        string OutputDirectory,
+        IReadOnlyList<string> Imports,
+        List<ManifestDocument> Documents);
 
+    /// <summary>
+    /// Defines the strict JSON shape for a manifest root.
+    /// </summary>
     private sealed class ManifestDefinition
     {
+        /// <summary>
+        /// Gets globally imported definition-library paths.
+        /// </summary>
+        [JsonPropertyName("imports")]
+        public JsonElement Imports { get; init; }
+
+        /// <summary>
+        /// Gets the ordered document definitions.
+        /// </summary>
         [JsonPropertyName("documents")]
         public List<ManifestDocumentDefinition?>? Documents { get; init; }
     }
 
+    /// <summary>
+    /// Defines the strict JSON shape for one manifest document.
+    /// </summary>
     private sealed class ManifestDocumentDefinition
     {
+        /// <summary>
+        /// Gets the entry template path.
+        /// </summary>
         [JsonPropertyName("template")]
         public string? Template { get; init; }
 
+        /// <summary>
+        /// Gets the JSON data source path.
+        /// </summary>
         [JsonPropertyName("data")]
         public string? Data { get; init; }
 
+        /// <summary>
+        /// Gets the output path relative to the publication directory.
+        /// </summary>
         [JsonPropertyName("output")]
         public string? Output { get; init; }
+
+        /// <summary>
+        /// Gets definition libraries imported only for this document.
+        /// </summary>
+        [JsonPropertyName("imports")]
+        public JsonElement Imports { get; init; }
+
+        /// <summary>
+        /// Gets optional top-level context values that replace data-file values.
+        /// </summary>
+        [JsonPropertyName("parameters")]
+        public JsonElement Parameters { get; init; }
     }
 
+    /// <summary>
+    /// Stores resolved paths and specialization values for one manifest document.
+    /// </summary>
     private sealed record ManifestDocument(
         string TemplatePath,
         string DataPath,
         string OutputPath,
-        int ManifestPosition)
+        int ManifestPosition,
+        IReadOnlyList<string> Imports,
+        JsonElement Parameters,
+        bool HasParameters)
     {
+        /// <summary>
+        /// Gets the generated navigation label derived from the output filename.
+        /// </summary>
         public string Label => Path.GetFileNameWithoutExtension(OutputPath);
     }
 }

@@ -6,6 +6,9 @@ using System.Text.RegularExpressions;
 
 namespace RTemplates.Core.TemplateParts
 {
+    /// <summary>
+    /// Resolves and renders a relative child template with either inherited or explicitly mapped context.
+    /// </summary>
     internal class IncludeStatementPart : StatementPart
     {
         private static readonly Regex VariableMappingPattern = new Regex(
@@ -15,22 +18,30 @@ namespace RTemplates.Core.TemplateParts
         private readonly Template _template;
         private readonly IReadOnlyList<(string Source, string Target)>? _variableMappings;
 
+        /// <summary>
+        /// Loads the referenced template into the active compilation graph.
+        /// </summary>
         private IncludeStatementPart(
             string templatePath,
             string? baseDirectory,
+            TemplateCompilation compilation,
             IReadOnlyList<(string Source, string Target)>? variableMappings) : base("INCLUDE " + templatePath)
         {
             if (string.IsNullOrEmpty(baseDirectory))
                 throw new InvalidOperationException("INCLUDE statements require a file-based template with a base directory.");
 
             var includedTemplatePath = Path.GetFullPath(Path.Combine(baseDirectory, templatePath));
-            _template = new Template(includedTemplatePath);
+            _template = new Template(includedTemplatePath, compilation);
             _variableMappings = variableMappings;
         }
 
+        /// <summary>
+        /// Parses an INCLUDE path and its optional identifier-to-identifier mappings.
+        /// </summary>
         internal static IncludeStatementPart Parse(
             string arguments,
             string? baseDirectory,
+            TemplateCompilation compilation,
             int statementPosition,
             out int endPosition)
         {
@@ -53,9 +64,12 @@ namespace RTemplates.Core.TemplateParts
             }
 
             endPosition = statementPosition;
-            return new IncludeStatementPart(templatePath, baseDirectory, variableMappings);
+            return new IncludeStatementPart(templatePath, baseDirectory, compilation, variableMappings);
         }
 
+        /// <summary>
+        /// Renders the child template with either the complete caller context or a selected projection.
+        /// </summary>
         internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             if (_variableMappings == null)
@@ -73,6 +87,9 @@ namespace RTemplates.Core.TemplateParts
             return _template.Render(includedContext);
         }
 
+        /// <summary>
+        /// Reports the child template and all of its transitive dependencies.
+        /// </summary>
         internal override IEnumerable<string> IncludedFiles
         {
             get
@@ -83,6 +100,14 @@ namespace RTemplates.Core.TemplateParts
             }
         }
 
+        /// <summary>
+        /// Exposes calls inside the included template for compilation validation.
+        /// </summary>
+        internal override IEnumerable<CallStatementPart> DefinitionCalls => _template.DefinitionCalls;
+
+        /// <summary>
+        /// Parses comma-separated source variables and optional AS target aliases.
+        /// </summary>
         private static IReadOnlyList<(string Source, string Target)> ParseVariableMappings(
             string mappings,
             int statementPosition)

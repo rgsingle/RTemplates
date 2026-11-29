@@ -1,11 +1,15 @@
 using RTemplates.Core;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace RTemplates.Core.TemplateParts
 {
+    /// <summary>
+    /// Repeats a parsed body for each element of an array context variable.
+    /// </summary>
     internal class ForEachStatementPart : StatementPart
     {
         private static readonly Regex ForEachArgumentsPattern = new Regex(
@@ -17,19 +21,32 @@ namespace RTemplates.Core.TemplateParts
         private readonly string _indexVariable;
         private readonly IReadOnlyList<TemplatePartBase> _bodyTemplate;
 
-        private ForEachStatementPart(string iterationVariable, string collectionVariable, string indexVariable, string body, string? baseDirectory) : base(
+        /// <summary>
+        /// Parses the repeated body and captures its item and index variable names.
+        /// </summary>
+        private ForEachStatementPart(
+            string iterationVariable,
+            string collectionVariable,
+            string indexVariable,
+            string body,
+            string? baseDirectory,
+            TemplateCompilation compilation) : base(
             "FOREACH " + iterationVariable + " IN " + collectionVariable)
         {
             _iterationVariable = iterationVariable;
             _collectionVariable = collectionVariable;
             _indexVariable = indexVariable;
-            _bodyTemplate = Template.ParseParts(body, baseDirectory);
+            _bodyTemplate = Template.ParseParts(body, baseDirectory, compilation);
         }
 
+        /// <summary>
+        /// Parses a FOREACH declaration and locates its matching ENDFOREACH boundary.
+        /// </summary>
         internal static ForEachStatementPart Parse(
             string templateText,
             string arguments,
             string? baseDirectory,
+            TemplateCompilation compilation,
             int bodyStart,
             out int endPosition)
         {
@@ -79,7 +96,8 @@ namespace RTemplates.Core.TemplateParts
                             collectionVariable,
                             indexVariable,
                             body.ToString(),
-                            baseDirectory);
+                            baseDirectory,
+                            compilation);
                     }
 
                     body.Append(templateText, statementStart, statementLength);
@@ -97,7 +115,7 @@ namespace RTemplates.Core.TemplateParts
                     body.Append(templateText, statementStart, statementLength);
                     depth--;
                 }
-                else if (IsStatement(nestedStatement, "INCLUDE", out _))
+                else if (IsNonBlockStatement(nestedStatement))
                 {
                     body.Append(templateText, statementStart, statementLength);
                 }
@@ -115,6 +133,9 @@ namespace RTemplates.Core.TemplateParts
             throw new TemplateParseException("ENDFOREACH expected", bodyStart);
         }
 
+        /// <summary>
+        /// Renders the body once per array element without mutating the caller context.
+        /// </summary>
         internal override string Render(IReadOnlyDictionary<string, object?>? context)
         {
             if (context == null || !context.TryGetValue(_collectionVariable, out var collection))
@@ -137,6 +158,9 @@ namespace RTemplates.Core.TemplateParts
             return rendered.ToString();
         }
 
+        /// <summary>
+        /// Aggregates source dependencies referenced inside the iteration body.
+        /// </summary>
         internal override IEnumerable<string> IncludedFiles
         {
             get
@@ -148,5 +172,11 @@ namespace RTemplates.Core.TemplateParts
                 }
             }
         }
+
+        /// <summary>
+        /// Exposes definition calls nested in the iteration body.
+        /// </summary>
+        internal override IEnumerable<CallStatementPart> DefinitionCalls =>
+            _bodyTemplate.SelectMany(part => part.DefinitionCalls);
     }
 }
