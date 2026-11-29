@@ -93,7 +93,8 @@ public class BasicExpressionTests
             ["name"] = null
         };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(context));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(context));
+        Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
     }
 
     [TestMethod]

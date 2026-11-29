@@ -54,7 +54,8 @@ public class BasicValidationTests
     {
         var template = CoreTemplateFixture.Load("Validation", "MissingForeachCollection.txt");
 
-        Assert.ThrowsExactly<KeyNotFoundException>(() => template.Render(null));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(null));
+        Assert.IsInstanceOfType<KeyNotFoundException>(exception.InnerException);
     }
 
     [TestMethod]
@@ -66,7 +67,8 @@ public class BasicValidationTests
             ["items"] = "not an array"
         };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(context));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(context));
+        Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
     }
 
     [TestMethod]
@@ -78,7 +80,8 @@ public class BasicValidationTests
             ["enabled"] = true
         };
 
-        Assert.ThrowsExactly<ExpressionParseException>(() => template.Render(context));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(context));
+        Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
     }
 
     [TestMethod]
@@ -90,6 +93,7 @@ public class BasicValidationTests
             ["enabled"] = "yes"
         };
 
-        Assert.ThrowsExactly<ExpressionParseException>(() => template.Render(context));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(context));
+        Assert.IsInstanceOfType<ExpressionParseException>(exception.InnerException);
     }
 }

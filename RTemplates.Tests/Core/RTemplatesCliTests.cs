@@ -190,6 +190,59 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies render and check errors show the source and actual include site.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void RenderFailuresReportSourceAndIncludeChain(bool manifest, bool check)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var entrySource = "{% INCLUDE \"child.md\" %}";
+            string entry;
+            string child;
+            CliResult result;
+            if (manifest)
+            {
+                var manifestPath = CreateManifest(directory, new ManifestEntry(entrySource, "page.md"));
+                entry = Path.Combine(directory, "Templates", "0.md");
+                child = Path.Combine(directory, "Templates", "child.md");
+                File.WriteAllText(child, "\n{{ @ }}");
+                result = check
+                    ? RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", "published")
+                    : RunManifestBuild(directory, manifestPath);
+                if (check)
+                    StringAssert.Contains(result.StandardError, "Manifest document at position 0");
+                Assert.IsFalse(File.Exists(Path.Combine(directory, "published", "page.md")));
+            }
+            else
+            {
+                entry = Path.Combine(directory, "entry.md");
+                child = Path.Combine(directory, "child.md");
+                File.WriteAllText(entry, entrySource);
+                File.WriteAllText(child, "\n{{ @ }}");
+                result = check
+                    ? RunCliFromDirectory(directory, "check", "template", entry)
+                    : RunCliFromDirectory(directory, entry);
+                Assert.IsFalse(File.Exists(Path.Combine(directory, "entry-rendered.md")));
+            }
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Error:");
+            StringAssert.Contains(result.StandardError, $"{child}:2:5");
+            StringAssert.Contains(result.StandardError, $"INCLUDE {child} at {entry}:1:1");
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies unknown and incomplete single-template options report clear CLI errors.
     /// </summary>
     [TestMethod]
