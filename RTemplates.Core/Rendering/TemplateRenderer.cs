@@ -87,12 +87,11 @@ namespace RTemplates.Core.Rendering
         /// <summary>
         /// Evaluates, optionally formats, and encodes an explicit output expression.
         /// </summary>
-        private static string RenderEmit(EmitNode node, RenderContext context)
+        private string RenderEmit(EmitNode node, RenderContext context)
         {
-            var parser = new ExpressionParser(node.Expression, context.Values);
-            var result = ExpressionEvaluator.Evaluate(parser.Parse(null));
-            if (result == null)
-                throw new InvalidOperationException($"EMIT expression '{node.Expression}' returned null at {DescribeLocation(node)}.");
+            var result = At(node.Expression.Locate(), () =>
+                EvaluateValue(node.Expression, context.Values) ??
+                throw new InvalidOperationException($"EMIT expression '{node.Expression.Text}' returned null."));
 
             string text;
             if (node.Format == null)
@@ -104,7 +103,7 @@ namespace RTemplates.Core.Rendering
                 if (result is not (sbyte or byte or short or ushort or int or uint or long or ulong or
                     float or double or decimal or DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan))
                 {
-                    throw new InvalidOperationException($"EMIT FORMAT does not support type '{result.GetType().Name}' at {DescribeLocation(node)}.");
+                    throw new InvalidOperationException($"EMIT FORMAT does not support type '{result.GetType().Name}'.");
                 }
 
                 try
@@ -113,7 +112,7 @@ namespace RTemplates.Core.Rendering
                 }
                 catch (FormatException ex)
                 {
-                    throw new FormatException($"Invalid EMIT format '{node.Format}' at {DescribeLocation(node)}.", ex);
+                    throw new FormatException($"Invalid EMIT format '{node.Format}'.", ex);
                 }
             }
 
@@ -121,16 +120,10 @@ namespace RTemplates.Core.Rendering
             {
                 EmitEncoding.None => text,
                 EmitEncoding.Html => EncodeHtml(text),
-                EmitEncoding.Markdown => EncodeMarkdown(text, node),
+                EmitEncoding.Markdown => EncodeMarkdown(text),
                 _ => throw new InvalidOperationException("Unsupported EMIT encoding.")
             };
         }
-
-        /// <summary>
-        /// Describes an output statement's source for rendering errors.
-        /// </summary>
-        private static string DescribeLocation(EmitNode node) =>
-            $"{node.Location.SourcePath ?? "<template>"}:{node.Location.Line}:{node.Location.Column}";
 
         /// <summary>
         /// Encodes the five HTML-sensitive characters without reprocessing output.
@@ -156,14 +149,14 @@ namespace RTemplates.Core.Rendering
         /// <summary>
         /// Encodes single-line inline Markdown text, rejecting control characters.
         /// </summary>
-        private static string EncodeMarkdown(string text, EmitNode node)
+        private static string EncodeMarkdown(string text)
         {
             const string punctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
             var output = new StringBuilder();
             foreach (var character in text)
             {
                 if (char.IsControl(character) || character is '\u2028' or '\u2029')
-                    throw new InvalidOperationException($"EMIT MARKDOWN does not support control or line separator characters at {DescribeLocation(node)}.");
+                    throw new InvalidOperationException("EMIT MARKDOWN does not support control or line separator characters.");
 
                 switch (character)
                 {

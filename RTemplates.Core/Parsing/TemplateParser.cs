@@ -205,7 +205,9 @@ namespace RTemplates.Core.Parsing
                     token.Location);
             }
 
-            return new EmitNode(expression, encoding, format, token.Location);
+            var source = new SourceExpression(
+                expression, token.Source, ArgumentOffset(token, "EMIT") + arguments.Length - expression.Length);
+            return new EmitNode(source, encoding, format, token.Location);
         }
 
         /// <summary>

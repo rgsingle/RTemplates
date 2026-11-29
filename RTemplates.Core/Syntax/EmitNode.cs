@@ -20,7 +20,7 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Initializes the output operation and its expression.
         /// </summary>
-        internal EmitNode(string expression, EmitEncoding encoding, string? format, SourceLocation location)
+        internal EmitNode(SourceExpression expression, EmitEncoding encoding, string? format, SourceLocation location)
             : base(location)
         {
             Expression = expression;
@@ -28,7 +28,7 @@ namespace RTemplates.Core.Syntax
             Format = format;
         }
 
-        internal string Expression { get; }
+        internal SourceExpression Expression { get; }
         internal EmitEncoding Encoding { get; }
         internal string? Format { get; }
     }

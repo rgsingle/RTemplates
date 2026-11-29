@@ -59,7 +59,8 @@ public sealed class EmitStatementTests
     {
         using var files = new TestFiles();
         var template = files.Template("{% EMIT MARKDOWN VALUE value %}");
-        var error = Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(Context(value)));
+        var error = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(Context(value)));
+        Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
         StringAssert.Contains(error.Message, "control or line separator");
         StringAssert.Contains(error.Message, "entry.txt:1:1");
     }
@@ -135,15 +136,18 @@ public sealed class EmitStatementTests
         var template = files.Template("{% EMIT FORMAT \"N2\" VALUE value %}");
         foreach (var value in new object[] { "2024-01-02", true, DayOfWeek.Monday, new CustomFormattable() })
         {
-            var error = Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(Context(value)));
+            var error = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(Context(value)));
+            Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
             StringAssert.Contains(error.Message, "does not support type");
             StringAssert.Contains(error.Message, "entry.txt:1:1");
         }
-        Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(Context(null)));
+        var nullError = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(Context(null)));
+        Assert.IsInstanceOfType<InvalidOperationException>(nullError.InnerException);
         var invalid = files.Template("{% EMIT FORMAT \"Q\" VALUE value %}");
-        var formatError = Assert.ThrowsExactly<FormatException>(() => invalid.Render(Context(2)));
+        var formatError = Assert.ThrowsExactly<TemplateRenderException>(() => invalid.Render(Context(2)));
         StringAssert.Contains(formatError.Message, "entry.txt:1:1");
-        Assert.IsNotNull(formatError.InnerException);
+        Assert.IsInstanceOfType<FormatException>(formatError.InnerException);
+        Assert.IsInstanceOfType<FormatException>(formatError.InnerException.InnerException);
     }
 
     /// <summary>
