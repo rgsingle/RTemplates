@@ -114,8 +114,9 @@ public class BasicDefinitionStatementTests
                 "{% DEFINE \"leak\" %}{{ privateValue }}{% ENDDEFINE %}{% CALL \"leak\" %}");
             var template = new Template(path);
 
-            Assert.ThrowsExactly<RTemplates.Dynamic.ExpressionParseException>(() =>
+            var exception = Assert.ThrowsExactly<TemplateRenderException>(() =>
                 template.Render(new Dictionary<string, object?> { ["privateValue"] = "secret" }));
+            Assert.IsInstanceOfType<RTemplates.Dynamic.ExpressionParseException>(exception.InnerException);
         }
         finally
         {
