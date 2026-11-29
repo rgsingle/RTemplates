@@ -1,6 +1,6 @@
 # RTemplates
 
-RTemplates is a .NET command-line template renderer for generating Markdown and other text from file-based templates and JSON data. It preserves literal output, supports nested control flow, and composes relative partials and reusable procedures.
+RTemplates is a .NET command-line template renderer for generating HTML, Markdown, and other text from file-based templates and JSON data. It preserves literal output, supports nested control flow, and composes relative partials and reusable procedures.
 
 ## Requirements
 
@@ -14,16 +14,16 @@ RTemplates is a .NET command-line template renderer for generating Markdown and 
 Render one template with JSON data:
 
 ```powershell
-rtemplates.exe Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
 ```
 
-Build a related document set:
+Build a mixed-format documentation site with standalone offline HTML:
 
 ```powershell
-rtemplates.exe build Examples/manifest.json --output Examples/Output
+rtemplates.exe build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Use `rtemplates.exe --help` for the complete command summary. Without an output option, a single-template render writes `<name>-rendered<extension>` beside its source.
+Open `Examples/Output/index.html` locally. The HTML pages embed their CSS and JavaScript; no server is required. The kit is a source example, not part of release packaging. For a Markdown-only manifest, see [`Examples/manifest.json`](Examples/manifest.json). Use `rtemplates.exe --help` for the complete command summary. Without an output option, a single-template render writes `<name>-rendered<extension>` beside its source.
 
 ## Documentation
 
@@ -37,6 +37,7 @@ Use `rtemplates.exe --help` for the complete command summary. Without an output 
 - [Includes](Docs/includes.md)
 - [Reusable procedures](Docs/reusable-procedures.md)
 - [Manifests](Docs/manifests.md)
+- [HTML sites](Docs/html-sites.md)
 - [CLI reference](Docs/cli.md)
 - [Errors and troubleshooting](Docs/errors.md)
 
@@ -56,6 +57,7 @@ The [`Examples`](Examples) directory contains entry templates, partials, definit
 - [Introduction chapter](Examples/introduction.md)
 - [Deployment chapter](Examples/deployment.md)
 - [Reusable procedures](Examples/reusable-procedures.md)
+- [HTML site templates and kit](Examples/HtmlSite)
 
 ## Build and test
 

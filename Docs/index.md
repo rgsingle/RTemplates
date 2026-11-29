@@ -11,3 +11,4 @@
 - [manifests](manifests.md)
 - [cli](cli.md)
 - [errors](errors.md)
+- [html\-sites](html-sites.md)

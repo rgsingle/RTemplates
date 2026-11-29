@@ -17,10 +17,10 @@ Install or build RTemplates, render one template, and generate a documentation s
 Put variables in one JSON object, write a template, and select an output file:
 
 ```powershell
-rtemplates.exe Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
+rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
 ```
 
-Without `--output`, RTemplates writes `<name>-rendered<extension>` beside the source. Include paths remain relative to the template containing each include.
+The same command renders Markdown and other text: the template engine does not require a particular format. Without `--output`, RTemplates writes `<name>-rendered<extension>` beside the source. Include paths remain relative to the template containing each include.
 
 ## Build a documentation set
 
@@ -28,7 +28,7 @@ Without `--output`, RTemplates writes `<name>-rendered<extension>` beside the so
 rtemplates build Examples/manifest.json --output Examples/Output
 ```
 
-The manifest validates and renders all documents before writing output. It creates the document files plus a generated `index.md`.
+The manifest validates and renders all documents before writing output. The example creates Markdown documents plus a generated `index.md`. See [HTML sites](html-sites.md) for standalone HTML and mixed-format builds.
 
 ## Run from source
 
@@ -61,6 +61,7 @@ Use `net8.0` for SDK 8. With SDK 10 and all required runtimes installed, omit `-
 - [Shared header partial](../Examples/Templates/partials/header.md)
 - [Documentation data](../Examples/Data/documentation.json)
 - [Working manifest](../Examples/manifest.json)
+- [HTML site examples](../Examples/HtmlSite)
 - [This page's source template](../Examples/Templates/Docs/getting-started.md)
 
 ## Regenerate this documentation

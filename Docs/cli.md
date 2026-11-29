@@ -10,7 +10,7 @@ Render a single template or build a manifest-driven document set.
 rtemplates <template-file> [--data <json-file>] [--output <output-file>]
 ```
 
-The template is required. The data file is optional and must contain a top-level JSON object. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
+The template is required and may contain HTML, Markdown, or other text. The data file is optional and must contain a top-level JSON object. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
 
 ## Manifest builds
 
@@ -27,6 +27,7 @@ rtemplates build <manifest.json> --output <output-directory>
 ## Example sources
 
 - [Repository manifest command](../Examples/manifest.json)
+- [HTML site examples](../Examples/HtmlSite)
 - [Documentation source templates](../Examples/Templates/Docs)
 - [This page's source template](../Examples/Templates/Docs/cli.md)
 
