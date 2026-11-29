@@ -6,11 +6,13 @@ Render one body iteration for every element in an array.
 
 ## Syntax
 
-Use `FOREACH item IN collection [INDEX indexVariable]` and close it with `ENDFOREACH`. Collection, item, and index names are identifiers.
+Use `FOREACH item IN collectionExpression [INDEX indexVariable]` and close it with `ENDFOREACH`. Item and index names are identifiers. The collection can be a named variable or an expression, including nested array and dictionary indexing. An uppercase `INDEX` clause is recognized only at the top level, after a complete expression.
 
 ## Behavior
 
-The collection must be an array. One body is rendered per element; the optional index defaults to `index` and starts at zero. An empty array emits no body content.
+The collection expression is evaluated once when the loop is entered, in the incoming scope, and must produce an array. One body is rendered per element; the optional index defaults to `index` and starts at zero. An empty array emits no body content. Invalid expressions and indexing errors are reported; null or non-array results are rejected.
+
+For bare `true`, `false`, or `null` sources, a context variable with that name takes precedence; otherwise the literal is evaluated and rejected as a non-array.
 
 ## Scope
 
@@ -20,6 +22,13 @@ The current element and index are visible only to the iteration body. Nested loo
 
 ```text
 {% FOREACH chapter IN chapters INDEX chapterNumber %}- {{ chapterNumber + 1 }}. {{ chapter["title"] }}
+{% ENDFOREACH %}
+```
+
+For nested JSON, use an expression such as:
+
+```text
+{% FOREACH step IN procedure["details"]["steps"] INDEX stepNumber %}
 {% ENDFOREACH %}
 ```
 

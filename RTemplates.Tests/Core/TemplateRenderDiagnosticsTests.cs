@@ -17,6 +17,7 @@ public sealed class TemplateRenderDiagnosticsTests
     [DataRow("{%  IF   @ %}x{% ENDIF %}")]
     [DataRow("{% IF false %}x{%  ELSEIF   @ %}y{% ENDIF %}")]
     [DataRow("{%  FOR i IN   @ %}x{% ENDFOR %}")]
+    [DataRow("{%  FOREACH x IN   @ INDEX n %}x{% ENDFOREACH %}")]
     [DataRow("{% DEFINE \"p\" WITH a, b %}x{% ENDDEFINE %}{% CALL \"p\" WITH 1 AS a,   @ AS b %}")]
     [DataRow("{% DEFINE \"p\" WITH a, b %}x{% ENDDEFINE %}{% CALL \"p\" WITH \"x,y\" AS a, @ AS b %}")]
     [DataRow("{% DEFINE \"p\" WITH a = 1, b =   @ %}x{% ENDDEFINE %}{% CALL \"p\" %}")]
@@ -31,6 +32,38 @@ public sealed class TemplateRenderDiagnosticsTests
             Assert.IsNotNull(inner);
             AssertLocation(exception.Location, path, source, source.IndexOf('@') + 1);
             StringAssert.Contains(exception.Message, inner.Message);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Locates FOREACH evaluation failures at the collection expression and retains frames.
+    /// </summary>
+    [TestMethod]
+    public void ForEachExpressionsReportSourceAndRuntimeFrames()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            const string childSource = "prefix\r\n{%   FOREACH x IN  data[\"missing\"] INDEX n %}x{% ENDFOREACH %}";
+            var child = Write(directory, "child.txt", childSource);
+            var entry = Write(directory, "entry.txt", "{% INCLUDE \"child.txt\" %}");
+            var template = new Template(entry);
+            var values = new Dictionary<string, object?> { ["data"] = new Dictionary<string, object?>() };
+
+            var missing = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(values));
+            Assert.IsInstanceOfType<KeyNotFoundException>(missing.InnerException);
+            AssertLocation(missing.Location, child, childSource, childSource.IndexOf("data", StringComparison.Ordinal));
+            AssertFrame(missing.Frames.Single(), "INCLUDE", child, entry, 1, 1);
+
+            values["data"] = new Dictionary<string, object?> { ["missing"] = null };
+            var nullValue = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(values));
+            Assert.IsInstanceOfType<InvalidOperationException>(nullValue.InnerException);
+            AssertLocation(nullValue.Location, child, childSource, childSource.IndexOf("data", StringComparison.Ordinal));
+            AssertFrame(nullValue.Frames.Single(), "INCLUDE", child, entry, 1, 1);
         }
         finally
         {

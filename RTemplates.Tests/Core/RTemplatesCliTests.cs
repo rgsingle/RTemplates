@@ -83,6 +83,35 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Renders a FOREACH source through nested objects and arrays loaded from JSON.
+    /// </summary>
+    [TestMethod]
+    public void RenderForEachReadsChainedNestedJson()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var templatePath = Path.Combine(directory, "nested-foreach.txt");
+            var dataPath = Path.Combine(directory, "nested-foreach.json");
+            var outputPath = Path.Combine(directory, "nested-output.txt");
+            File.WriteAllText(templatePath,
+                "{% FOREACH step IN procedure[\"details\"][\"groups\"][0][\"steps\"] INDEX n %}" +
+                "{{ n }}={{ step }};{% ENDFOREACH %}");
+            File.WriteAllText(dataPath,
+                "{\"procedure\":{\"details\":{\"groups\":[{\"steps\":[\"build\",\"ship\"]}]}}}");
+
+            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.AreEqual("0=build;1=ship;", File.ReadAllText(outputPath));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies a template without an output option uses its conventional rendered filename.
     /// </summary>
     [TestMethod]
