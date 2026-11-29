@@ -315,6 +315,87 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
+    public void BuildOrdersNavigationByHierarchySiblingOrderAndManifestTieBreak()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(directory,
+                new SuiteDocument("main", "Main", "Main body", "main.md", null, 20),
+                new SuiteDocument("late", "Late child", "Late body", "children/late.md", "main", 7),
+                new SuiteDocument("tie-b", "Tie B", "Tie B body", "children/tie-b.md", "main", 5),
+                new SuiteDocument("early", "Early child", "Early body", "children/early.md", "main", 2),
+                new SuiteDocument("grandchild", "Grandchild", "Grandchild body", "children/grandchild.md", "early", -10),
+                new SuiteDocument("tie-a", "Tie A", "Tie A body", "children/tie-a.md", "main", 5),
+                new SuiteDocument("appendix", "Appendix", "Appendix body", "appendix.md", null, 1));
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var outputDirectory = Path.Combine(directory, "published");
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var index = File.ReadAllText(Path.Combine(outputDirectory, "index.md"));
+            StringAssert.Contains(index, "- [Appendix]");
+            StringAssert.Contains(index, "- [Main]");
+            StringAssert.Contains(index, "  - [Early child]");
+            StringAssert.Contains(index, "    - [Grandchild]");
+            Assert.IsLessThan(
+                index.IndexOf("- [Main]", StringComparison.Ordinal),
+                index.IndexOf("- [Appendix]", StringComparison.Ordinal));
+            Assert.IsLessThan(
+                index.IndexOf("  - [Early child]", StringComparison.Ordinal),
+                index.IndexOf("- [Main]", StringComparison.Ordinal));
+            Assert.IsLessThan(
+                index.IndexOf("    - [Grandchild]", StringComparison.Ordinal),
+                index.IndexOf("  - [Early child]", StringComparison.Ordinal));
+
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "main.md")),
+                "[Next: Early child →](children/early.md)");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "early.md")),
+                "[Next: Grandchild →](grandchild.md)");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "grandchild.md")),
+                "[Next: Tie B →](tie-b.md)");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "tie-b.md")),
+                "[Next: Tie A →](tie-a.md)");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "tie-a.md")),
+                "[Next: Late child →](late.md)");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildEscapesMarkdownTitlesAndKeepsGeneratedNavigationSingleLine()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(directory, "Docs #1\n#Injected",
+                new SuiteDocument("parent", "Parent *A*\n##fake", "Parent body", "parent.md", null, 0),
+                new SuiteDocument("chapter", "Chapter [A](bad)\n## Injected", "Chapter body", "nested/chapter.md", "parent", 1));
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var outputDirectory = Path.Combine(directory, "published");
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var index = File.ReadAllText(Path.Combine(outputDirectory, "index.md"));
+            StringAssert.Contains(index, "# Docs \\#1 \\#Injected");
+            StringAssert.Contains(index, "- [Parent \\*A\\* \\#\\#fake](parent.md)");
+            StringAssert.Contains(index, "  - [Chapter \\[A\\]\\(bad\\) \\#\\# Injected](nested/chapter.md)");
+            Assert.AreEqual(1, index.Split('\n').Count(line => line.TrimStart().StartsWith("#", StringComparison.Ordinal)));
+
+            var chapter = File.ReadAllText(Path.Combine(outputDirectory, "nested", "chapter.md"));
+            StringAssert.Contains(chapter,
+                "[Docs \\#1 \\#Injected](../index.md) / [Parent \\*A\\* \\#\\#fake](../parent.md) / Chapter \\[A\\]\\(bad\\) \\#\\# Injected");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void BuildDoesNotWriteAnyOutputWhenARenderFails()
     {
         var directory = CreateTestDirectory();
@@ -520,7 +601,10 @@ public class RTemplatesCliTests
     private static string TestFile(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "Templates", "Cli", fileName);
 
-    private static string CreateSuite(string directory, params SuiteDocument[] documents)
+    private static string CreateSuite(string directory, params SuiteDocument[] documents) =>
+        CreateSuite(directory, "Docs", documents);
+
+    private static string CreateSuite(string directory, string suiteTitle, params SuiteDocument[] documents)
     {
         var templatesDirectory = Path.Combine(directory, "Templates");
         var dataDirectory = Path.Combine(directory, "Data");
@@ -535,7 +619,7 @@ public class RTemplatesCliTests
         var manifestPath = Path.Combine(directory, "suite.json");
         var manifest = new
         {
-            title = "Docs",
+            title = suiteTitle,
             outputDirectory = "published",
             documents = documents.Select(document => new
             {

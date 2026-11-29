@@ -5,6 +5,7 @@ using RTemplates.Core;
 internal static class SuiteBuilder
 {
     private const string IndexFileName = "index.md";
+    private const string MarkdownPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
     public static void Build(string manifestArgument)
     {
@@ -23,11 +24,9 @@ internal static class SuiteBuilder
             renderedDocuments[document.Id] = new Template(document.TemplatePath).Render(context);
         }
 
-        // Parent links define the hierarchy; order controls the sequence navigation.
-        var orderedDocuments = suite.Documents
-            .OrderBy(document => document.Order)
-            .ThenBy(document => document.ManifestPosition)
-            .ToArray();
+        var childrenByParent = GroupDocumentsByParent(suite.Documents);
+        // Order is local to siblings; preorder keeps each parent before its descendants.
+        var orderedDocuments = FlattenHierarchy(childrenByParent);
         var outputContents = new Dictionary<string, string>(PathComparer);
         for (var index = 0; index < orderedDocuments.Length; index++)
         {
@@ -38,7 +37,7 @@ internal static class SuiteBuilder
         }
 
         var indexPath = Path.Combine(suite.OutputDirectory, IndexFileName);
-        outputContents.Add(indexPath, RenderIndex(suite, orderedDocuments));
+        outputContents.Add(indexPath, RenderIndex(suite, childrenByParent));
 
         foreach (var (path, content) in outputContents)
         {
@@ -167,15 +166,49 @@ internal static class SuiteBuilder
         visited.Add(document.Id);
     }
 
-    private static string RenderIndex(Suite suite, IReadOnlyList<SuiteDocument> documents)
+    private static Dictionary<string, SuiteDocument[]> GroupDocumentsByParent(IEnumerable<SuiteDocument> documents)
+    {
+        return documents
+            .GroupBy(document => document.ParentId ?? string.Empty, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderBy(document => document.Order)
+                    .ThenBy(document => document.ManifestPosition)
+                    .ToArray(),
+                StringComparer.Ordinal);
+    }
+
+    private static SuiteDocument[] FlattenHierarchy(
+        IReadOnlyDictionary<string, SuiteDocument[]> childrenByParent)
+    {
+        var orderedDocuments = new List<SuiteDocument>();
+        AppendOrderedChildren(childrenByParent, string.Empty, orderedDocuments);
+        return orderedDocuments.ToArray();
+    }
+
+    private static void AppendOrderedChildren(
+        IReadOnlyDictionary<string, SuiteDocument[]> childrenByParent,
+        string parentId,
+        ICollection<SuiteDocument> orderedDocuments)
+    {
+        if (!childrenByParent.TryGetValue(parentId, out var children))
+            return;
+
+        foreach (var child in children)
+        {
+            orderedDocuments.Add(child);
+            AppendOrderedChildren(childrenByParent, child.Id, orderedDocuments);
+        }
+    }
+
+    private static string RenderIndex(
+        Suite suite,
+        IReadOnlyDictionary<string, SuiteDocument[]> childrenByParent)
     {
         var builder = new StringBuilder();
-        builder.Append("# ").AppendLine(suite.Title);
+        builder.Append("# ").AppendLine(EscapeMarkdownText(suite.Title));
         builder.AppendLine();
 
-        var childrenByParent = documents
-            .GroupBy(document => document.ParentId ?? string.Empty, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
         if (childrenByParent.TryGetValue(string.Empty, out var roots))
         {
             foreach (var root in roots)
@@ -194,7 +227,7 @@ internal static class SuiteBuilder
     {
         builder.Append(' ', depth * 2)
             .Append("- [")
-            .Append(EscapeMarkdownLabel(document.Title))
+            .Append(EscapeMarkdownText(document.Title))
             .Append("](")
             .Append(GetRelativeLink(Path.Combine(suite.OutputDirectory, IndexFileName), document.OutputPath))
             .AppendLine(")");
@@ -223,19 +256,19 @@ internal static class SuiteBuilder
         breadcrumb.Reverse();
 
         builder.Append('[')
-            .Append(EscapeMarkdownLabel(suite.Title))
+            .Append(EscapeMarkdownText(suite.Title))
             .Append("](")
             .Append(GetRelativeLink(document.OutputPath, Path.Combine(suite.OutputDirectory, IndexFileName)))
             .Append(')');
         foreach (var ancestor in breadcrumb)
         {
             builder.Append(" / [")
-                .Append(EscapeMarkdownLabel(ancestor.Title))
+                .Append(EscapeMarkdownText(ancestor.Title))
                 .Append("](")
                 .Append(GetRelativeLink(document.OutputPath, ancestor.OutputPath))
                 .Append(')');
         }
-        builder.Append(" / ").AppendLine(EscapeMarkdownLabel(document.Title));
+        builder.Append(" / ").AppendLine(EscapeMarkdownText(document.Title));
         builder.AppendLine();
         builder.AppendLine(content);
         builder.AppendLine();
@@ -244,13 +277,13 @@ internal static class SuiteBuilder
         if (documentIndex > 0)
         {
             var previous = orderedDocuments[documentIndex - 1];
-            navigation.Add($"[← Previous: {EscapeMarkdownLabel(previous.Title)}]({GetRelativeLink(document.OutputPath, previous.OutputPath)})");
+            navigation.Add($"[← Previous: {EscapeMarkdownText(previous.Title)}]({GetRelativeLink(document.OutputPath, previous.OutputPath)})");
         }
-        navigation.Add($"[Back to {EscapeMarkdownLabel(suite.Title)}]({GetRelativeLink(document.OutputPath, Path.Combine(suite.OutputDirectory, IndexFileName))})");
+        navigation.Add($"[Back to {EscapeMarkdownText(suite.Title)}]({GetRelativeLink(document.OutputPath, Path.Combine(suite.OutputDirectory, IndexFileName))})");
         if (documentIndex + 1 < orderedDocuments.Count)
         {
             var next = orderedDocuments[documentIndex + 1];
-            navigation.Add($"[Next: {EscapeMarkdownLabel(next.Title)} →]({GetRelativeLink(document.OutputPath, next.OutputPath)})");
+            navigation.Add($"[Next: {EscapeMarkdownText(next.Title)} →]({GetRelativeLink(document.OutputPath, next.OutputPath)})");
         }
         builder.AppendLine(string.Join(" · ", navigation));
         return builder.ToString();
@@ -263,10 +296,18 @@ internal static class SuiteBuilder
             segment is "." or ".." ? segment : Uri.EscapeDataString(segment)));
     }
 
-    private static string EscapeMarkdownLabel(string value) =>
-        value.Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("[", "\\[", StringComparison.Ordinal)
-            .Replace("]", "\\]", StringComparison.Ordinal);
+    private static string EscapeMarkdownText(string value)
+    {
+        var normalized = string.Join(" ", value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var escaped = new StringBuilder(normalized.Length);
+        foreach (var character in normalized)
+        {
+            if (MarkdownPunctuation.Contains(character))
+                escaped.Append('\\');
+            escaped.Append(character);
+        }
+        return escaped.ToString();
+    }
 
     private static string ResolveSourcePath(string manifestDirectory, string path) =>
         Path.GetFullPath(path, manifestDirectory);
