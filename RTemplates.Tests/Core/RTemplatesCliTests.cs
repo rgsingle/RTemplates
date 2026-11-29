@@ -914,6 +914,215 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Checks render with data while leaving both existing and absent outputs untouched.
+    /// </summary>
+    [TestMethod]
+    public void CheckTemplateRendersWithoutPublishing()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var output = Path.Combine(directory, "existing.txt");
+            File.WriteAllText(output, "keep");
+            var result = RunCliFromDirectory(directory, "check", "template", TestFile("NestedData.md"),
+                "--data", TestFile("NestedData.json"), "--output", output);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            StringAssert.Contains(result.StandardOutput, "Checked ");
+            Assert.AreEqual("keep", File.ReadAllText(output));
+
+            result = RunCliFromDirectory(directory, "check", "template", TestFile("NestedData.md"),
+                "--data", TestFile("NestedData.json"), "--output", "absent/page.md");
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "absent")));
+
+            var source = Path.Combine(directory, "page.txt");
+            File.WriteAllText(source, "body");
+            result = RunCliFromDirectory(directory, "check", "template", "page.txt");
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "page-rendered.txt")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Checks report data, dependency and render errors without creating output directories.
+    /// </summary>
+    [TestMethod]
+    public void CheckTemplateReportsFailuresWithoutPublishing()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var template = Path.Combine(directory, "page.txt");
+            var output = Path.Combine(directory, "out", "page.txt");
+            File.WriteAllText(template, "{{ missing }}");
+            var result = RunCliFromDirectory(directory, "check", "template", template, "--output", output);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "missing");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "out")));
+
+            File.WriteAllText(template, "{% INCLUDE \"missing.md\" %}");
+            result = RunCliFromDirectory(directory, "check", "template", template, "--output", output);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "missing.md");
+
+            File.WriteAllText(template, "{% INCLUDE \"page.txt\" %}");
+            result = RunCliFromDirectory(directory, "check", "template", template, "--output", output);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError.ToLowerInvariant(), "circular");
+
+            File.WriteAllText(template, "body");
+            result = RunCliFromDirectory(directory, "check", "template", template, "--data", TestFile("Malformed.json"), "--output", output);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Error:");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "out")));
+
+            result = RunCliFromDirectory(directory, "check", "template", template, "--output", template);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "must not overwrite");
+            Assert.AreEqual("body", File.ReadAllText(template));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Checks manifest imports and parameter overlays without touching destination files.
+    /// </summary>
+    [TestMethod]
+    public void CheckManifestRendersImportsAndParametersWithoutPublishing()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("{% CALL \"show\" WITH name %}", "page.md"));
+            File.WriteAllText(Path.Combine(directory, "library.md"),
+                "{% DEFINE \"show\" WITH name %}{{ name }}{% ENDDEFINE %}");
+            File.WriteAllText(Path.Combine(directory, "Data", "0.json"), "{\"name\":null}");
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["imports"] = new JsonArray("library.md");
+            manifest["documents"]![0]!["parameters"] = new JsonObject { ["name"] = "Ada" };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var outputDirectory = Path.Combine(directory, "published");
+            Directory.CreateDirectory(outputDirectory);
+            File.WriteAllText(Path.Combine(outputDirectory, "page.md"), "keep page");
+            File.WriteAllText(Path.Combine(outputDirectory, "index.md"), "keep index");
+            var result = RunCliFromDirectory(directory, "check", "manifest", "--output", "published", "manifest.json");
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            StringAssert.Contains(result.StandardOutput, "Checked manifest");
+            Assert.AreEqual("keep page", File.ReadAllText(Path.Combine(outputDirectory, "page.md")));
+            Assert.AreEqual("keep index", File.ReadAllText(Path.Combine(outputDirectory, "index.md")));
+
+            result = RunCliFromDirectory(directory, "check", "manifest", "manifest.json", "--output", "absent");
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "absent")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Checks reject the same manifest output conflicts as builds.
+    /// </summary>
+    [TestMethod]
+    [DataRow("same.md", "same.md", "Duplicate output path")]
+    [DataRow("docs", "docs/page.md", "overlap as files and directories")]
+    [DataRow("index.md", "other.md", "Duplicate output path")]
+    [DataRow("../outside.md", "other.md", "must stay inside")]
+    public void CheckManifestRejectsOutputConflicts(string first, string second, string error)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = CreateManifest(directory, new ManifestEntry("First", first), new ManifestEntry("Second", second));
+            var result = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "published");
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, error);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Checks manifest rendering and dependency errors before any output is published.
+    /// </summary>
+    [TestMethod]
+    public void CheckManifestRejectsRenderAndDependencyFailures()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = CreateManifest(directory, new ManifestEntry("first", "first.md"),
+                new ManifestEntry("{{ missing }}", "second.md"));
+            var result = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "published");
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "missing");
+            StringAssert.Contains(result.StandardError, "document at position 1");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            var dependency = Path.Combine(directory, "Templates", "partial.md");
+            File.WriteAllText(Path.Combine(directory, "Templates", "1.md"), "{% INCLUDE \"partial.md\" %}");
+            File.WriteAllText(dependency, "keep partial");
+            var data = JsonNode.Parse(File.ReadAllText(manifest))!;
+            data["documents"]![1]!["output"] = "partial.md";
+            File.WriteAllText(manifest, data.ToJsonString());
+            result = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "Templates");
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "template dependencies");
+            Assert.AreEqual("keep partial", File.ReadAllText(dependency));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Checks validate arguments without reserving the existing template filename check.
+    /// </summary>
+    [TestMethod]
+    public void CheckCommandArgumentsAndLegacyFilename()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var result = RunCliFromDirectory(directory, "check", "manifest", "manifest.json");
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Usage: rtemplates check manifest");
+            result = RunCliFromDirectory(directory, "check", "template");
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Usage: rtemplates check template");
+            result = RunCliFromDirectory(directory, "check", "template", "page", "--data", "one", "--data", "two");
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "--data can only be specified once");
+            result = RunCliFromDirectory(directory, "check", "template", "--help");
+            Assert.AreEqual(0, result.ExitCode);
+            StringAssert.Contains(result.StandardOutput, "rtemplates check manifest");
+
+            File.WriteAllText(Path.Combine(directory, "check"), "legacy");
+            result = RunCliFromDirectory(directory, "check", "--output", "legacy.txt");
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.AreEqual("legacy", File.ReadAllText(Path.Combine(directory, "legacy.txt")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies checked-in documentation exactly matches the application-generated source set.
     /// </summary>
     [TestMethod]
