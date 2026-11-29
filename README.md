@@ -131,6 +131,18 @@ rtemplates.exe <template-file> [--data <json-file>] [--output <output-file>]
 
 Without `--output`, the CLI writes `<name>-rendered<extension>` beside the input template. For example, `docs/index.md` becomes `docs/index-rendered.md`. Include files are read relative to their including template; the CLI writes only the selected entry-point output. Errors are written to standard error and return a nonzero exit code.
 
+### Build a document suite
+
+The original single-template command remains available. To render a related set of pages and generate navigation, use the opt-in suite command:
+
+```powershell
+rtemplates.exe build Examples/suite.json
+```
+
+The manifest has suite-level `title` and `outputDirectory` properties and a `documents` array. Each document has a stable `id`, display `title`, `template` and `data` source paths, an `output` path, an optional `parentId`, and an integer `order`. Source paths are resolved relative to the manifest; output paths are relative to the suite output directory and must stay inside it. The included [`Examples/suite.json`](Examples/suite.json) demonstrates nested chapters under an overview and writes to `Examples/Output/`.
+
+The build validates the complete manifest and renders every document before writing any outputs. It reports missing sources, duplicate IDs or output paths, unknown parents, and parent cycles. A generated `index.md` contains the suite hierarchy with links relative to the index; each rendered document receives breadcrumbs and previous/next links using the manifest's order. `index.md` is reserved for the generated suite index.
+
 The JSON file must have a top-level object. Its properties are the context variables and names are case-sensitive. JSON strings, booleans, and `null` become corresponding values; numbers are read as `int`, `long`, `decimal`, or `double` as needed. Arrays become arrays usable by `FOREACH`; nested objects become dictionaries that can be read by key in an expression, such as `chapter["title"]`. Supply all data needed by one rendered page in this single file; the CLI does not merge multiple data files.
 
 ### Download a Windows release
@@ -268,7 +280,7 @@ The deployment chapter combines a nested object, a condition, a mapped partial i
 {% ENDFOREACH %}
 ```
 
-Render each entry point separately, using the executable available on `PATH` and output paths that preserve the published link layout:
+The single-template command remains useful when rendering one page. For a repeatable multi-page build, use the suite manifest shown above. The equivalent individual commands use output paths that preserve the published link layout:
 
 ```powershell
 rtemplates.exe Examples/Templates/index.md --data Examples/Data/documentation.json --output Examples/Output/index.md
@@ -276,7 +288,7 @@ rtemplates.exe Examples/Templates/chapters/introduction.md --data Examples/Data/
 rtemplates.exe Examples/Templates/chapters/deployment.md --data Examples/Data/documentation.json --output Examples/Output/chapters/deployment.md
 ```
 
-The output directories are created automatically. Includes are expanded into their parent's output; the partial itself is not written unless selected as the input file. Link and asset paths in the output are your responsibility, so preserve the expected relative layout. The CLI has no directory/batch mode; for repeatable builds, place these invocations in a build script or CI workflow and stop when one returns a nonzero exit code.
+The output directories are created automatically. Includes are expanded into their parent's output; the partial itself is not written unless selected as the input file. Link and asset paths in template content are your responsibility, so preserve the expected relative layout. The suite builder additionally generates a hierarchical index and cross-document navigation.
 
 ### Plan the content and data
 
@@ -328,7 +340,7 @@ dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 
 ## Project layout
 
-- `RTemplates` — command-line renderer for one template file with optional JSON data.
+- `RTemplates` — command-line renderer for one template file or a manifest-driven document suite.
 - `RTemplates.Core` — file loading, template parsing, and rendering.
 - `RTemplates.Dynamic` — expression parsing and evaluation support used by the core engine.
 - `RTemplates.Tests` — unit tests and file-based template fixtures.

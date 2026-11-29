@@ -1,4 +1,3 @@
-using System.Text.Json;
 using RTemplates.Core;
 
 try
@@ -17,6 +16,15 @@ static int Run(string[] arguments)
     {
         PrintUsage();
         return arguments.Length == 0 ? 2 : 0;
+    }
+
+    if (string.Equals(arguments[0], "build", StringComparison.Ordinal))
+    {
+        if (arguments.Length != 2)
+            throw new ArgumentException("Usage: rtemplates build <suite.json>");
+
+        SuiteBuilder.Build(arguments[1]);
+        return 0;
     }
 
     var templateFileArgument = arguments[0];
@@ -63,7 +71,7 @@ static int Run(string[] arguments)
     if (string.Equals(outputPath, templatePath, pathComparison))
         throw new ArgumentException("The output file must not overwrite the source template.");
 
-    var context = LoadContext(dataFileArgument);
+    var context = JsonContextLoader.Load(dataFileArgument);
     var renderedContent = new Template(templatePath).Render(context);
     var outputDirectory = Path.GetDirectoryName(outputPath)!;
     Directory.CreateDirectory(outputDirectory);
@@ -73,50 +81,13 @@ static int Run(string[] arguments)
     return 0;
 }
 
-static Dictionary<string, object?> LoadContext(string? dataFile)
-{
-    var context = new Dictionary<string, object?>(StringComparer.Ordinal);
-    if (dataFile == null)
-        return context;
-
-    var fullPath = Path.GetFullPath(dataFile);
-    using var document = JsonDocument.Parse(File.ReadAllText(fullPath));
-    if (document.RootElement.ValueKind != JsonValueKind.Object)
-        throw new JsonException($"JSON data file '{dataFile}' must contain a top-level object.");
-
-    foreach (var property in document.RootElement.EnumerateObject())
-        context[property.Name] = ConvertJsonValue(property.Value);
-
-    return context;
-}
-
-static object? ConvertJsonValue(JsonElement value)
-{
-    return value.ValueKind switch
-    {
-        JsonValueKind.Object => value.EnumerateObject().ToDictionary(
-            property => property.Name,
-            property => ConvertJsonValue(property.Value),
-            StringComparer.Ordinal),
-        JsonValueKind.Array => value.EnumerateArray().Select(ConvertJsonValue).ToArray(),
-        JsonValueKind.String => value.GetString()!,
-        JsonValueKind.Number when value.TryGetInt32(out var integer) => integer,
-        JsonValueKind.Number when value.TryGetInt64(out var longInteger) => longInteger,
-        JsonValueKind.Number when value.TryGetDecimal(out var decimalNumber) => decimalNumber,
-        JsonValueKind.Number => value.GetDouble(),
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        JsonValueKind.Null => null,
-        _ => throw new JsonException($"Unsupported JSON value '{value.ValueKind}'.")
-    };
-}
-
 static void PrintUsage()
 {
-    Console.WriteLine("RTemplates CLI - render one template file.");
+    Console.WriteLine("RTemplates CLI - render a template or build a document suite.");
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  rtemplates <template-file> [--data <json-file>] [--output <output-file>]");
+    Console.WriteLine("  rtemplates build <suite.json>");
     Console.WriteLine();
     Console.WriteLine("Options:");
     Console.WriteLine("  --data <json-file>  Load variables from a JSON object (may be specified once).");
@@ -124,4 +95,5 @@ static void PrintUsage()
     Console.WriteLine("  -h, --help  Show this help.");
     Console.WriteLine();
     Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");
+    Console.WriteLine("Use 'rtemplates build <suite.json>' to render a suite of related documents.");
 }

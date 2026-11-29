@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace RTemplates.Tests.Core;
 
@@ -253,6 +255,163 @@ public class RTemplatesCliTests
         }
     }
 
+    [TestMethod]
+    public void BuildRendersNestedSuiteWithRelativeLinksAndDocumentNavigation()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(directory,
+                new SuiteDocument("overview", "Overview", "Overview body", "overview.md", null, 0),
+                new SuiteDocument("first", "First chapter", "First body", "chapters/first.md", "overview", 1),
+                new SuiteDocument("second", "Second chapter", "Second body", "chapters/second.md", "overview", 2));
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath);
+            var outputDirectory = Path.Combine(directory, "published");
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "index.md")),
+                "  - [First chapter](chapters/first.md)");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "chapters", "first.md")),
+                "[Docs](../index.md) / [Overview](../overview.md) / First chapter");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "chapters", "first.md")),
+                "[← Previous: Overview](../overview.md)");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "chapters", "first.md")),
+                "[Next: Second chapter →](second.md)");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildDoesNotWriteAnyOutputWhenARenderFails()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(directory,
+                new SuiteDocument("first", "First", "Rendered", "first.md", null, 0),
+                new SuiteDocument("second", "Second", "{{ missing }}", "second.md", null, 1));
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "missing");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsDuplicateIdsAndOutputPaths()
+    {
+        var duplicateIdDirectory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(duplicateIdDirectory,
+                new SuiteDocument("same", "First", "First", "first.md", null, 0),
+                new SuiteDocument("same", "Second", "Second", "second.md", null, 1));
+            var result = RunCliFromDirectory(duplicateIdDirectory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Duplicate document id");
+        }
+        finally
+        {
+            Directory.Delete(duplicateIdDirectory, recursive: true);
+        }
+
+        var duplicateOutputDirectory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(duplicateOutputDirectory,
+                new SuiteDocument("first", "First", "First", "same.md", null, 0),
+                new SuiteDocument("second", "Second", "Second", "same.md", null, 1));
+            var result = RunCliFromDirectory(duplicateOutputDirectory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Duplicate output path");
+        }
+        finally
+        {
+            Directory.Delete(duplicateOutputDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsUnknownParentsAndParentCycles()
+    {
+        var unknownParentDirectory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(unknownParentDirectory,
+                new SuiteDocument("first", "First", "First", "first.md", "missing", 0));
+            var result = RunCliFromDirectory(unknownParentDirectory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "unknown parent id 'missing'");
+        }
+        finally
+        {
+            Directory.Delete(unknownParentDirectory, recursive: true);
+        }
+
+        var cycleDirectory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(cycleDirectory,
+                new SuiteDocument("first", "First", "First", "first.md", "second", 0),
+                new SuiteDocument("second", "Second", "Second", "second.md", "first", 1));
+            var result = RunCliFromDirectory(cycleDirectory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Parent cycle");
+        }
+        finally
+        {
+            Directory.Delete(cycleDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void BuildRejectsMissingTemplateOrDataFile()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateSuite(directory,
+                new SuiteDocument("first", "First", "First", "first.md", null, 0));
+            var data = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            data["documents"]![0]!["data"] = "Data/missing.json";
+            File.WriteAllText(manifestPath, data.ToJsonString());
+
+            var result = RunCliFromDirectory(directory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Data file for document 'first' was not found");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            data["documents"]![0]!["data"] = "Data/first.json";
+            data["documents"]![0]!["template"] = "Templates/missing.md";
+            File.WriteAllText(manifestPath, data.ToJsonString());
+
+            result = RunCliFromDirectory(directory, "build", manifestPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Template for document 'first' was not found");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
 
     private static CliResult RunCliFromDirectory(string workingDirectory, params string[] arguments)
@@ -310,6 +469,46 @@ public class RTemplatesCliTests
 
     private static string TestFile(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "Templates", "Cli", fileName);
+
+    private static string CreateSuite(string directory, params SuiteDocument[] documents)
+    {
+        var templatesDirectory = Path.Combine(directory, "Templates");
+        var dataDirectory = Path.Combine(directory, "Data");
+        Directory.CreateDirectory(templatesDirectory);
+        Directory.CreateDirectory(dataDirectory);
+        foreach (var document in documents)
+        {
+            File.WriteAllText(Path.Combine(templatesDirectory, $"{document.Id}.md"), document.Template);
+            File.WriteAllText(Path.Combine(dataDirectory, $"{document.Id}.json"), "{}");
+        }
+
+        var manifestPath = Path.Combine(directory, "suite.json");
+        var manifest = new
+        {
+            title = "Docs",
+            outputDirectory = "published",
+            documents = documents.Select(document => new
+            {
+                id = document.Id,
+                title = document.Title,
+                template = $"Templates/{document.Id}.md",
+                data = $"Data/{document.Id}.json",
+                output = document.Output,
+                parentId = document.ParentId,
+                order = document.Order
+            })
+        };
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
+        return manifestPath;
+    }
+
+    private sealed record SuiteDocument(
+        string Id,
+        string Title,
+        string Template,
+        string Output,
+        string? ParentId,
+        int Order);
 
     private sealed record CliResult(int ExitCode, string StandardOutput, string StandardError);
 }
