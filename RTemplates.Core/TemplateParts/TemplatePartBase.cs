@@ -11,6 +11,8 @@ namespace RTemplates.Core.TemplateParts
             _raw = raw;
         }
 
+        internal virtual IEnumerable<string> IncludedFiles => new string[0];
+
         internal abstract string Render(IReadOnlyDictionary<string, object?>? context);
     }
 }

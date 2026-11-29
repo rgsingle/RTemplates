@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace RTemplates.Core
@@ -18,11 +19,14 @@ namespace RTemplates.Core
         private readonly string _templateRaw;
         private readonly int _textLen;
         private readonly IReadOnlyList<TemplatePartBase> _templateParts;
+        private readonly IReadOnlyCollection<string> _includedFiles;
 
         private int _textPosition;
         private char? _currentChar;
 
         public string? BaseDirectory { get; }
+        internal string? SourcePath { get; }
+        public IReadOnlyCollection<string> IncludedFiles => _includedFiles;
 
         public Template(string templatePath)
         {
@@ -33,17 +37,27 @@ namespace RTemplates.Core
                 throw new FileNotFoundException($"Template file '{templatePath}' was not found.", fullPath);
 
             BaseDirectory = Path.GetDirectoryName(fullPath);
+            SourcePath = fullPath;
             _templateRaw = File.ReadAllText(fullPath);
             _textLen = _templateRaw.Length;
             _templateParts = ParseTemplate();
+            _includedFiles = _templateParts
+                .SelectMany(part => part.IncludedFiles)
+                .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+                .ToArray();
         }
 
         private Template(string templateText, string? baseDirectory)
         {
             BaseDirectory = baseDirectory;
+            SourcePath = null;
             _templateRaw = templateText;
             _textLen = templateText.Length;
             _templateParts = ParseTemplate();
+            _includedFiles = _templateParts
+                .SelectMany(part => part.IncludedFiles)
+                .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+                .ToArray();
         }
 
         public string Render(IReadOnlyDictionary<string, object?>? context)

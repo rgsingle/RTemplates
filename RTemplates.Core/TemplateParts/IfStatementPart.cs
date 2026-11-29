@@ -184,6 +184,35 @@ namespace RTemplates.Core.TemplateParts
                 : Template.RenderParts(_elseTemplate, context);
         }
 
+        internal override IEnumerable<string> IncludedFiles
+        {
+            get
+            {
+                foreach (var part in _trueTemplate)
+                {
+                    foreach (var includedFile in part.IncludedFiles)
+                        yield return includedFile;
+                }
+
+                foreach (var branch in _elseIfBranches)
+                {
+                    foreach (var part in branch.TemplateParts)
+                    {
+                        foreach (var includedFile in part.IncludedFiles)
+                            yield return includedFile;
+                    }
+                }
+
+                if (_elseTemplate == null)
+                    yield break;
+                foreach (var part in _elseTemplate)
+                {
+                    foreach (var includedFile in part.IncludedFiles)
+                        yield return includedFile;
+                }
+            }
+        }
+
         private static bool EvaluateCondition(string condition, IReadOnlyDictionary<string, object?>? context)
         {
             var parser = new ExpressionParser(condition, context);

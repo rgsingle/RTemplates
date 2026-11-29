@@ -1,0 +1,19 @@
+{
+  "documents": [
+    {
+      "template": "Templates/index.md",
+      "data": "Data/documentation.json",
+      "output": "overview.md"
+    },
+    {
+      "template": "Templates/chapters/introduction.md",
+      "data": "Data/documentation.json",
+      "output": "chapters/introduction.md"
+    },
+    {
+      "template": "Templates/chapters/deployment.md",
+      "data": "Data/documentation.json",
+      "output": "chapters/deployment.md"
+    }
+  ]
+}
