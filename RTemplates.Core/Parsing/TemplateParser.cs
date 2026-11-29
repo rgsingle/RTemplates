@@ -18,10 +18,6 @@ namespace RTemplates.Core.Parsing
             @"^([A-Za-z_][A-Za-z0-9_]*)\s+IN\s+(.+)$",
             RegexOptions.CultureInvariant);
 
-        private static readonly Regex ForEachPattern = new(
-            @"^([A-Za-z_][A-Za-z0-9_]*)\s+IN\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+INDEX\s+([A-Za-z_][A-Za-z0-9_]*))?$",
-            RegexOptions.CultureInvariant);
-
         private static readonly Regex DefinitionPattern = new(
             @"^""([A-Za-z_][A-Za-z0-9_]*)""(?:\s+WITH\s+(.+))?$",
             RegexOptions.CultureInvariant);
@@ -217,17 +213,25 @@ namespace RTemplates.Core.Parsing
         private TemplateNode ParseForEach(string arguments, TemplateToken opening)
         {
             var position = StatementEnd(opening);
-            var match = ForEachPattern.Match(arguments);
+            var match = ForPattern.Match(arguments);
             if (!match.Success)
             {
                 throw new TemplateParseException(
-                    "FOREACH statement must have the form 'FOREACH variable IN arrayVariable [INDEX indexVariable]'",
+                    "FOREACH statement must have the form 'FOREACH variable IN collectionExpression [INDEX indexVariable]'",
                     position);
             }
 
             var variable = match.Groups[1].Value;
-            var collection = match.Groups[2].Value;
-            var index = match.Groups[3].Success ? match.Groups[3].Value : "index";
+            var source = match.Groups[2].Value.Trim();
+            var separator = FindForEachIndexClause(source, position);
+            var collection = (separator < 0 ? source : source[..separator]).Trim();
+            var index = separator < 0 ? "index" : source[(separator + 5)..].Trim();
+            if (collection.Length == 0 || !IdentifierPattern.IsMatch(index))
+            {
+                throw new TemplateParseException(
+                    "FOREACH requires a collection expression and an identifier after INDEX",
+                    position);
+            }
             if (variable == index)
             {
                 throw new TemplateParseException(
@@ -237,7 +241,59 @@ namespace RTemplates.Core.Parsing
 
             var body = ParseSequence(new[] { "ENDFOREACH" }, "FOREACH");
             ConsumeEnd("ENDFOREACH", position);
-            return new ForEachNode(variable, collection, index, body, opening.Location);
+            return new ForEachNode(variable, collection, IdentifierPattern.IsMatch(collection), index, body, opening.Location);
+        }
+
+        /// <summary>
+        /// Finds a top-level INDEX clause without splitting nested or quoted expressions.
+        /// </summary>
+        private static int FindForEachIndexClause(string source, int position)
+        {
+            var brackets = new Stack<char>();
+            var quote = '\0';
+            var escaped = false;
+            var separator = -1;
+            for (var i = 0; i < source.Length; i++)
+            {
+                var character = source[i];
+                if (quote != '\0')
+                {
+                    if (escaped)
+                        escaped = false;
+                    else if (character == '\\')
+                        escaped = true;
+                    else if (character == quote)
+                        quote = '\0';
+                    continue;
+                }
+
+                if (character is '"' or '\'')
+                    quote = character;
+                else if (character is '(' or '[')
+                    brackets.Push(character);
+                else if (character is ')' or ']')
+                {
+                    if (brackets.Count == 0 || brackets.Pop() != (character == ')' ? '(' : '['))
+                        throw new TemplateParseException("FOREACH expression has unmatched brackets", position);
+                }
+                else if (separator < 0 && brackets.Count == 0 && i > 0 && char.IsWhiteSpace(source[i - 1]) &&
+                    source.AsSpan(i).StartsWith("INDEX".AsSpan(), StringComparison.Ordinal) &&
+                    (i + 5 == source.Length || char.IsWhiteSpace(source[i + 5])))
+                {
+                    var previous = i - 1;
+                    while (previous >= 0 && char.IsWhiteSpace(source[previous]))
+                        previous--;
+                    if (previous >= 0 && (char.IsLetterOrDigit(source[previous]) ||
+                        source[previous] is '_' or ')' or ']' or '"' or '\''))
+                    {
+                        separator = i;
+                    }
+                }
+            }
+
+            if (quote != '\0' || brackets.Count != 0)
+                throw new TemplateParseException("FOREACH expression has an unterminated quote or bracket", position);
+            return separator;
         }
 
         /// <summary>

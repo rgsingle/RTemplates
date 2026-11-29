@@ -136,10 +136,23 @@ namespace RTemplates.Core.Rendering
         /// </summary>
         private string RenderForEach(ForEachNode node, RenderContext context)
         {
-            if (!context.TryGetValue(node.Collection, out var collection))
-                throw new KeyNotFoundException($"FOREACH collection variable '{node.Collection}' was not provided.");
+            object? collection;
+            if (node.CollectionIsVariable)
+            {
+                if (!context.TryGetValue(node.Collection, out collection))
+                    throw new KeyNotFoundException($"FOREACH collection variable '{node.Collection}' was not provided.");
+            }
+            else
+            {
+                var parser = new ExpressionParser(node.Collection, context.Values);
+                collection = ExpressionEvaluator.Evaluate(parser.Parse(null));
+            }
+
             if (collection is not Array array)
-                throw new InvalidOperationException($"FOREACH variable '{node.Collection}' must contain an array.");
+            {
+                var description = node.CollectionIsVariable ? "variable" : "expression";
+                throw new InvalidOperationException($"FOREACH {description} '{node.Collection}' must contain an array.");
+            }
 
             var output = new StringBuilder();
             var index = 0;

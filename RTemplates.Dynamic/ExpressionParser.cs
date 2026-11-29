@@ -613,18 +613,51 @@ namespace RTemplates.Dynamic
             ValidateToken(TokenId.CloseBracket, "']' or ',' expected");
             NextToken();
 
+            if (expr.Type == typeof(object))
+            {
+                return Expression.Call(
+                    typeof(ExpressionParser),
+                    nameof(AccessObjectIndex),
+                    null,
+                    expr,
+                    Expression.NewArrayInit(typeof(object), args.Select(arg => Expression.Convert(arg, typeof(object)))),
+                    Expression.Constant(_lexer.TextPos));
+            }
+
+            return CreateElementAccess(expr, args, _lexer.TextPos);
+        }
+
+        /// <summary>
+        /// Resolves an object-valued receiver's indexer at execution time.
+        /// </summary>
+        private static object? AccessObjectIndex(object? receiver, object?[] values, int position)
+        {
+            if (receiver == null)
+                throw new InvalidOperationException("Cannot index a null value.");
+
+            var args = values.Select(value => Expression.Constant(value)).Cast<Expression>().ToArray();
+            var access = CreateElementAccess(Expression.Constant(receiver), args, position);
+            return Expression.Lambda<Func<object?>>(
+                Expression.Convert(access, typeof(object))).Compile()();
+        }
+
+        /// <summary>
+        /// Builds array and indexer access using the same rules for static and runtime types.
+        /// </summary>
+        private static Expression CreateElementAccess(Expression expr, Expression[] args, int position)
+        {
             if (expr.Type.IsArray)
             {
                 if (expr.Type.GetArrayRank() != 1 || args.Length != 1)
                 {
-                    throw ParseError("Indexing of multi-dimensional arrays is not supported");
+                    throw new ExpressionParseException("Indexing of multi-dimensional arrays is not supported", position);
                 }
 
                 var indexExpression = ExpressionPromoter.Promote(args[0], typeof(int), true, false);
 
                 if (indexExpression == null)
                 {
-                    throw ParseError("Array index must be an integer expression");
+                    throw new ExpressionParseException("Array index must be an integer expression", position);
                 }
 
                 return Expression.ArrayIndex(expr, indexExpression);
@@ -633,7 +666,8 @@ namespace RTemplates.Dynamic
             switch (MethodFinder.FindIndexer(expr.Type, args, out var mb))
             {
                 case 0:
-                    throw ParseError("No applicable indexer exists in type '{0}' with {1} parameters", TypeHelper.GetTypeName(expr.Type), args.Length);
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "No applicable indexer exists in type '{0}' with {1} parameters", TypeHelper.GetTypeName(expr.Type), args.Length), position);
 
                 case 1:
                     var indexMethod = (MethodInfo)mb!;
@@ -651,7 +685,8 @@ namespace RTemplates.Dynamic
                     return Expression.Call(expr, indexMethod, indexArgumentExpressions);
 
                 default:
-                    throw ParseError("Ambiguous invocation of indexer in type '{0}'", TypeHelper.GetTypeName(expr.Type));
+                    throw new ExpressionParseException(
+                        string.Format(CultureInfo.CurrentCulture, "Ambiguous invocation of indexer in type '{0}'", TypeHelper.GetTypeName(expr.Type)), position);
             }
         }
 

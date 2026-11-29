@@ -14,12 +14,14 @@ namespace RTemplates.Core.Syntax
         internal ForEachNode(
             string variable,
             string collection,
+            bool collectionIsVariable,
             string indexVariable,
             TemplateDocument body,
             SourceLocation location) : base(location)
         {
             Variable = variable;
             Collection = collection;
+            CollectionIsVariable = collectionIsVariable;
             IndexVariable = indexVariable;
             Body = body;
         }
@@ -30,9 +32,14 @@ namespace RTemplates.Core.Syntax
         internal string Variable { get; }
 
         /// <summary>
-        /// Gets the source collection variable name.
+        /// Gets the source collection expression.
         /// </summary>
         internal string Collection { get; }
+
+        /// <summary>
+        /// Gets whether the source is a bare variable name.
+        /// </summary>
+        internal bool CollectionIsVariable { get; }
 
         /// <summary>
         /// Gets the iteration index variable name.

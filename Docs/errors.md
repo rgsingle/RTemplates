@@ -10,7 +10,7 @@ Unterminated delimiters, unknown statements, mismatched block ends, invalid argu
 
 ## Expression and render errors
 
-Invalid expressions and unknown variables throw `ExpressionParseException`. A missing `FOREACH` collection or mapped `INCLUDE` variable throws `KeyNotFoundException`. Wrong loop types produce an invalid-operation error, and rendering a null expression result is forbidden.
+Invalid expressions and unknown variables throw `ExpressionParseException`. A missing named `FOREACH` collection or mapped `INCLUDE` variable throws `KeyNotFoundException`; expression indexing can also report missing keys and invalid indexes. Null or non-array `FOREACH` results produce an invalid-operation error, and rendering a null expression result is forbidden.
 
 ## Source graph errors
 
