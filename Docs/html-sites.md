@@ -51,7 +51,7 @@ Templates, data, HTML fragments, shell and assets are trusted inputs. RTemplates
 
 Template delimiters in source code snippets are parsed as template syntax, including inside HTML code blocks. Store literal delimiters in JSON data and interpolate them instead, as in the [example fragment](../Examples/HtmlSite/pages/intro.html); inserted data is not parsed again as a template.
 
-Output/dependency conflict checks use normalized paths and platform case rules. They do not resolve symbolic links, junctions or hard links; avoid filesystem aliases between sources and output. A write failure can leave some output files updated.
+For manifests producing HTML, output/dependency conflict checks compare normalized paths case-insensitively on every platform. This conservatively rejects case-only differences even on case-sensitive filesystems. Legacy Markdown-only manifests retain their existing platform case rules. These checks do not resolve symbolic links, junctions, hard links or every filesystem-specific alias; avoid aliases between sources and output. A write failure can leave some output files updated.
 
 ## Example sources
 

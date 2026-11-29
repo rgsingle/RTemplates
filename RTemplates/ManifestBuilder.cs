@@ -48,7 +48,7 @@ internal static class ManifestBuilder
         }
 
         var kit = manifest.Kit == null ? null : new HtmlDocumentation(manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script);
-        var outputContents = new Dictionary<string, string>(PathComparer);
+        var outputContents = new Dictionary<string, string>(manifest.CollisionComparer);
         for (var index = 0; index < manifest.Documents.Count; index++)
         {
             var document = manifest.Documents[index];
@@ -218,7 +218,7 @@ internal static class ManifestBuilder
                 throw new FileNotFoundException($"Data file for manifest document at position {document.ManifestPosition} was not found: '{document.DataPath}'.");
         }
 
-        var outputPaths = new HashSet<string>(PathComparer);
+        var outputPaths = new HashSet<string>(manifest.CollisionComparer);
         foreach (var indexPath in IndexPaths(manifest))
             outputPaths.Add(indexPath);
         foreach (var document in manifest.Documents)
@@ -237,7 +237,7 @@ internal static class ManifestBuilder
         foreach (var path in sourcePaths)
             if (!File.Exists(path))
                 throw new FileNotFoundException($"Manifest source file was not found: '{path}'.", path);
-        ValidateNoOverlappingPaths(outputPaths, sourcePaths, "manifest source files");
+        ValidateNoOverlappingPaths(outputPaths, sourcePaths, "manifest source files", manifest.CollisionComparison);
     }
 
     /// <summary>
@@ -249,7 +249,7 @@ internal static class ManifestBuilder
             .Select(document => document.OutputPath)
             .Concat(IndexPaths(manifest))
             .ToArray();
-        ValidateNoOverlappingPaths(outputPaths, includedFiles, "template dependencies");
+        ValidateNoOverlappingPaths(outputPaths, includedFiles, "template dependencies", manifest.CollisionComparison);
     }
 
     /// <summary>
@@ -304,14 +304,15 @@ internal static class ManifestBuilder
     private static void ValidateNoOverlappingPaths(
         IReadOnlyCollection<string> outputPaths,
         IEnumerable<string> dependencyPaths,
-        string conflictDescription)
+        string conflictDescription,
+        StringComparison comparison)
     {
         var outputs = outputPaths.ToArray();
         for (var index = 0; index < outputs.Length; index++)
         {
             for (var otherIndex = index + 1; otherIndex < outputs.Length; otherIndex++)
             {
-                if (PathsOverlap(outputs[index], outputs[otherIndex]))
+                if (PathsOverlap(outputs[index], outputs[otherIndex], comparison))
                     throw new ArgumentException($"Conflicting output paths '{outputs[index]}' and '{outputs[otherIndex]}' overlap as files and directories.");
             }
         }
@@ -320,7 +321,7 @@ internal static class ManifestBuilder
         {
             foreach (var outputPath in outputs)
             {
-                if (PathsOverlap(outputPath, dependencyPath))
+                if (PathsOverlap(outputPath, dependencyPath, comparison))
                     throw new ArgumentException($"Output path '{outputPath}' conflicts with {conflictDescription} at '{dependencyPath}'.");
             }
         }
@@ -329,25 +330,23 @@ internal static class ManifestBuilder
     /// <summary>
     /// Determines whether two paths identify the same location or an ancestor/descendant pair.
     /// </summary>
-    private static bool PathsOverlap(string firstPath, string secondPath)
+    private static bool PathsOverlap(string firstPath, string secondPath, StringComparison comparison)
     {
-        if (PathComparer.Equals(firstPath, secondPath))
+        if (string.Equals(firstPath, secondPath, comparison))
             return true;
 
-        return IsAncestorPath(firstPath, secondPath) || IsAncestorPath(secondPath, firstPath);
+        return IsAncestorPath(firstPath, secondPath, comparison) || IsAncestorPath(secondPath, firstPath, comparison);
     }
 
     /// <summary>
-    /// Checks whether one normalized path is an ancestor of another using platform casing rules.
+    /// Checks whether one normalized path is an ancestor of another using the collision policy.
     /// </summary>
-    private static bool IsAncestorPath(string possibleAncestor, string path)
+    private static bool IsAncestorPath(string possibleAncestor, string path, StringComparison comparison)
     {
         var prefix = Path.EndsInDirectorySeparator(possibleAncestor)
             ? possibleAncestor
             : possibleAncestor + Path.DirectorySeparatorChar;
-        return path.StartsWith(prefix, OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal);
+        return path.StartsWith(prefix, comparison);
     }
 
     /// <summary>
@@ -516,7 +515,20 @@ internal static class ManifestBuilder
         string OutputDirectory,
         IReadOnlyList<string> Imports,
         List<ManifestDocument> Documents,
-        HtmlKit? Kit);
+        HtmlKit? Kit)
+    {
+        /// <summary>
+        /// Conservatively treats HTML output paths as case-insensitive on every platform.
+        /// </summary>
+        public StringComparison CollisionComparison =>
+            OperatingSystem.IsWindows() || Documents.Any(document => document.Format != "markdown")
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+
+        /// <summary>Gets the comparer corresponding to the collision policy.</summary>
+        public StringComparer CollisionComparer =>
+            CollisionComparison == StringComparison.OrdinalIgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    }
 
     /// <summary>Stores resolved source paths for the standalone HTML shell and assets.</summary>
     private sealed record HtmlKit(string Shell, string Style, string Script);

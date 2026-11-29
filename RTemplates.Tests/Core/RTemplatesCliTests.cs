@@ -1064,7 +1064,7 @@ public class RTemplatesCliTests
             var style = Path.Combine(directory, "style.html");
             File.WriteAllText(style, "body { color: black; }");
             manifest["htmlKit"]!["style"] = style;
-            documents[0]!["output"] = "style.html";
+            documents[0]!["output"] = "STYLE.html";
             File.WriteAllText(path, manifest.ToJsonString());
             result = RunCliFromDirectory(directory, "build", path, "--output", directory);
             Assert.AreEqual(1, result.ExitCode);
@@ -1120,6 +1120,62 @@ public class RTemplatesCliTests
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "manifest source files");
             Assert.AreEqual(original, File.ReadAllText(path));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Rejects case-only collisions between HTML outputs, indexes, and output directories.
+    /// </summary>
+    [TestMethod]
+    [DataRow("guide.html", "GUIDE.html", "Duplicate output path")]
+    [DataRow("INDEX.html", "guide.html", "Duplicate output path")]
+    [DataRow("folder.html", "FOLDER.HTML/guide.html", "overlap as files and directories")]
+    public void HtmlManifestRejectsCaseOnlyOutputCollisions(string first, string second, string error)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            manifest["documents"]![0]!["output"] = first;
+            manifest["documents"]![1]!["output"] = second;
+            File.WriteAllText(path, manifest.ToJsonString());
+
+            var result = RunManifestBuild(directory, path);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, error);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Protects transitive include files from case-only output collisions.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestRejectsCaseOnlyIncludeCollision()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            var partialDirectory = Path.Combine(directory, "parts");
+            Directory.CreateDirectory(partialDirectory);
+            var partial = Path.Combine(partialDirectory, "fragment.html");
+            File.WriteAllText(partial, "<h1>Included</h1>");
+            File.WriteAllText(Path.Combine(directory, "page.html"), "{% INCLUDE \"parts/fragment.html\" %}");
+            manifest["documents"]![0]!["output"] = "PARTS/FRAGMENT.html";
+            File.WriteAllText(path, manifest.ToJsonString());
+
+            var result = RunCliFromDirectory(directory, "build", path, "--output", directory);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "template dependencies");
+            Assert.AreEqual("<h1>Included</h1>", File.ReadAllText(partial));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "index.html")));
         }
         finally { DeleteTestDirectory(directory); }
     }
