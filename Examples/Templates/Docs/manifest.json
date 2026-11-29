@@ -1,0 +1,103 @@
+{
+  "documents": [
+    {
+      "template": "getting-started.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Getting started",
+        "summary": "Install or build RTemplates, render one template, and generate a documentation set."
+      },
+      "output": "getting-started.md"
+    },
+    {
+      "template": "expressions.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Expressions",
+        "summary": "Insert values into text and evaluate the supported expression language."
+      },
+      "output": "expressions.md"
+    },
+    {
+      "template": "comments-and-whitespace.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Comments and whitespace",
+        "summary": "Control non-rendered comments while preserving all significant text and line endings."
+      },
+      "output": "comments-and-whitespace.md"
+    },
+    {
+      "template": "conditionals.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Conditionals",
+        "summary": "Render the first matching IF, ELSEIF, or ELSE branch."
+      },
+      "output": "conditionals.md"
+    },
+    {
+      "template": "for-loops.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Integer FOR loops",
+        "summary": "Repeat a body for a zero-based range determined by an integer bound."
+      },
+      "output": "for-loops.md"
+    },
+    {
+      "template": "foreach-loops.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "FOREACH loops",
+        "summary": "Render one body iteration for every element in an array."
+      },
+      "output": "foreach-loops.md"
+    },
+    {
+      "template": "includes.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Includes",
+        "summary": "Compose file-based partials with inherited or explicitly mapped render context."
+      },
+      "output": "includes.md"
+    },
+    {
+      "template": "reusable-procedures.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Reusable procedures",
+        "summary": "Declare parameterized definition bodies, import libraries, and invoke them with CALL."
+      },
+      "output": "reusable-procedures.md"
+    },
+    {
+      "template": "manifests.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Manifests",
+        "summary": "Build ordered Markdown document sets with shared data, imports, and generated navigation."
+      },
+      "output": "manifests.md"
+    },
+    {
+      "template": "cli.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Command-line reference",
+        "summary": "Render a single template or build a manifest-driven document set."
+      },
+      "output": "cli.md"
+    },
+    {
+      "template": "errors.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Errors and troubleshooting",
+        "summary": "Diagnose source, expression, context, dependency, and publication failures."
+      },
+      "output": "errors.md"
+    }
+  ]
+}

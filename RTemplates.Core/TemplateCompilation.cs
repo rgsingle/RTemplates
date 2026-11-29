@@ -1,4 +1,3 @@
-using RTemplates.Core.TemplateParts;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,50 +6,57 @@ using System.Linq;
 namespace RTemplates.Core
 {
     /// <summary>
-    /// Coordinates definitions, dependencies, and graph validation while one template tree is compiled.
+    /// Builds and validates the dependency and reusable-definition graph for one rendering entry point.
     /// </summary>
     internal sealed class TemplateCompilation
     {
         private static readonly StringComparer PathComparison =
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-        private readonly Dictionary<string, DefinitionStatementPart> _definitions = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, DefinitionNode> _definitions = new(StringComparer.Ordinal);
         private readonly HashSet<string> _activeSources = new(PathComparison);
         private readonly HashSet<string> _importedDefinitions = new(PathComparison);
         private readonly HashSet<string> _dependencies = new(PathComparison);
 
         /// <summary>
-        /// Gets the definition and include source paths needed by the compiled entry point.
+        /// Gets all include and definition-import files required by the graph.
         /// </summary>
         internal IReadOnlyCollection<string> Dependencies => _dependencies;
 
         /// <summary>
-        /// Marks a source as active so circular include and import graphs are detected while parsing.
+        /// Lexes and parses a file while participating in active-source cycle detection.
         /// </summary>
-        internal void BeginSource(string path)
+        internal TemplateDocument CompileFile(string path)
         {
-            if (!_activeSources.Add(path))
-                throw new InvalidOperationException($"A circular template reference was detected at '{path}'.");
+            var fullPath = Path.GetFullPath(path);
+            if (!File.Exists(fullPath))
+                throw new FileNotFoundException($"Template file '{path}' was not found.", fullPath);
+
+            BeginSource(fullPath);
+            try
+            {
+                var source = File.ReadAllText(fullPath);
+                var tokens = new TemplateLexer(source, fullPath).Lex();
+                return new TemplateParser(tokens, this).Parse();
+            }
+            finally
+            {
+                EndSource(fullPath);
+            }
         }
 
         /// <summary>
-        /// Removes a source from the active parse graph after its parse attempt finishes.
+        /// Compiles an included document and records it as a graph dependency.
         /// </summary>
-        internal void EndSource(string path) => _activeSources.Remove(path);
-
-        /// <summary>
-        /// Adds a named definition and rejects duplicate names within the current compilation graph.
-        /// </summary>
-        internal void RegisterDefinition(DefinitionStatementPart definition)
+        internal TemplateDocument CompileIncludeFile(string path)
         {
-            if (!_definitions.TryAdd(definition.Name, definition))
-                throw new TemplateParseException(
-                    $"Definition '{definition.Name}' is specified more than once",
-                    definition.Position);
+            var fullPath = Path.GetFullPath(path);
+            _dependencies.Add(fullPath);
+            return CompileFile(fullPath);
         }
 
         /// <summary>
-        /// Loads and deduplicates a definition-only library relative to its importing source.
+        /// Loads and deduplicates a definition-only source file into the graph.
         /// </summary>
         internal void ImportDefinitionFile(string path, int position)
         {
@@ -62,41 +68,65 @@ namespace RTemplates.Core
             if (_activeSources.Contains(fullPath))
                 throw new TemplateParseException($"Circular definition import '{fullPath}'", position);
 
-            var library = new Template(fullPath, this);
+            var library = CompileFile(fullPath);
             if (!library.IsDefinitionLibrary)
-                throw new TemplateParseException($"Definition import '{path}' may contain only definitions, imports, comments, and whitespace", position);
+            {
+                throw new TemplateParseException(
+                    $"Definition import '{path}' may contain only definitions, imports, comments, and whitespace",
+                    position);
+            }
 
             _importedDefinitions.Add(fullPath);
         }
 
         /// <summary>
-        /// Validates every call and rejects recursive definition graphs after all sources are registered.
+        /// Registers one parsed definition and rejects duplicate graph names.
         /// </summary>
-        internal void Validate(IReadOnlyList<TemplatePartBase> entryParts)
+        internal void RegisterDefinition(DefinitionNode definition)
         {
-            var calls = entryParts.SelectMany(part => part.DefinitionCalls).ToList();
+            if (!_definitions.TryAdd(definition.Name, definition))
+            {
+                throw new TemplateParseException(
+                    $"Definition '{definition.Name}' is specified more than once",
+                    definition.Location.Offset);
+            }
+        }
+
+        /// <summary>
+        /// Validates calls, argument interfaces, and cycles across every graph definition.
+        /// </summary>
+        internal void Validate(TemplateDocument entryDocument)
+        {
+            var calls = entryDocument.Calls.ToList();
             foreach (var definition in _definitions.Values)
-                calls.AddRange(definition.DefinitionCalls);
+                calls.AddRange(definition.Calls);
 
             foreach (var call in calls)
             {
                 if (!_definitions.TryGetValue(call.DefinitionName, out var definition))
-                    throw new TemplateParseException($"Definition '{call.DefinitionName}' was not found", call.Position);
+                {
+                    throw new TemplateParseException(
+                        $"Definition '{call.DefinitionName}' was not found",
+                        call.Location.Offset);
+                }
 
-                call.ValidateArguments(definition);
+                ValidateArguments(call, definition);
             }
 
             var callGraph = _definitions.ToDictionary(
                 pair => pair.Key,
-                pair => pair.Value.DefinitionCalls.Select(call => call.DefinitionName).Distinct(StringComparer.Ordinal).ToArray(),
+                pair => pair.Value.Calls
+                    .Select(call => call.DefinitionName)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray(),
                 StringComparer.Ordinal);
             DetectRecursiveDefinitions(callGraph);
         }
 
         /// <summary>
-        /// Resolves a previously compiled definition or reports the call site that requested it.
+        /// Resolves a compiled definition or reports the call-site failure.
         /// </summary>
-        internal DefinitionStatementPart GetDefinition(string name, int position)
+        internal DefinitionNode GetDefinition(string name, int position)
         {
             if (_definitions.TryGetValue(name, out var definition))
                 return definition;
@@ -105,20 +135,65 @@ namespace RTemplates.Core
         }
 
         /// <summary>
-        /// Traverses the definition call graph and fails before rendering if any cycle exists.
+        /// Marks a source active so direct or transitive source cycles fail before recursion continues.
+        /// </summary>
+        private void BeginSource(string path)
+        {
+            if (!_activeSources.Add(path))
+                throw new InvalidOperationException($"A circular template reference was detected at '{path}'.");
+        }
+
+        /// <summary>
+        /// Removes a source from active cycle tracking after parsing completes.
+        /// </summary>
+        private void EndSource(string path) => _activeSources.Remove(path);
+
+        /// <summary>
+        /// Validates all CALL mappings against a target definition's parameter interface.
+        /// </summary>
+        private static void ValidateArguments(CallNode call, DefinitionNode definition)
+        {
+            var parameters = definition.Parameters
+                .Select(parameter => parameter.Name)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var argument in call.Arguments)
+            {
+                if (!parameters.Contains(argument.Target))
+                {
+                    throw new TemplateParseException(
+                        $"CALL '{call.DefinitionName}' does not define parameter '{argument.Target}'",
+                        call.Location.Offset);
+                }
+            }
+
+            var supplied = call.Arguments
+                .Select(argument => argument.Target)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var parameter in definition.Parameters)
+            {
+                if (parameter.DefaultExpression == null && !supplied.Contains(parameter.Name))
+                {
+                    throw new TemplateParseException(
+                        $"CALL '{definition.Name}' is missing required parameter '{parameter.Name}'",
+                        call.Location.Offset);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Detects recursive definition call graphs after all definitions have been compiled.
         /// </summary>
         private static void DetectRecursiveDefinitions(IReadOnlyDictionary<string, string[]> callGraph)
         {
             var visited = new HashSet<string>(StringComparer.Ordinal);
             var visiting = new HashSet<string>(StringComparer.Ordinal);
             var path = new Stack<string>();
-
             foreach (var definition in callGraph.Keys)
                 VisitDefinition(definition, callGraph, visited, visiting, path);
         }
 
         /// <summary>
-        /// Traverses one definition and its dependencies while maintaining cycle-detection state.
+        /// Traverses one definition and reports the concrete recursive path when revisited.
         /// </summary>
         private static void VisitDefinition(
             string definition,
@@ -140,10 +215,10 @@ namespace RTemplates.Core
             }
 
             path.Push(definition);
-            foreach (var calledDefinition in callGraph[definition])
+            foreach (var called in callGraph[definition])
             {
-                if (callGraph.ContainsKey(calledDefinition))
-                    VisitDefinition(calledDefinition, callGraph, visited, visiting, path);
+                if (callGraph.ContainsKey(called))
+                    VisitDefinition(called, callGraph, visited, visiting, path);
             }
             path.Pop();
             visiting.Remove(definition);

@@ -907,9 +907,67 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies checked-in documentation exactly matches the application-generated source set.
+    /// </summary>
+    [TestMethod]
+    public void GeneratedDocumentationIsFresh()
+    {
+        var repositoryRoot = FindRepositoryRoot();
+        var generatedDirectory = CreateTestDirectory();
+        try
+        {
+            var manifest = Path.Combine(
+                repositoryRoot,
+                "Examples",
+                "Templates",
+                "Docs",
+                "manifest.json");
+            var result = RunCliFromDirectory(
+                repositoryRoot,
+                "build",
+                manifest,
+                "--output",
+                generatedDirectory);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            AssertDirectoriesMatch(
+                Path.Combine(repositoryRoot, "Docs"),
+                generatedDirectory);
+        }
+        finally
+        {
+            Directory.Delete(generatedDirectory, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// Runs the CLI with the system temporary directory as its working directory.
     /// </summary>
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
+
+    /// <summary>
+    /// Compares file sets and UTF-8 text content between checked-in and generated documentation.
+    /// </summary>
+    private static void AssertDirectoriesMatch(string expectedDirectory, string actualDirectory)
+    {
+        var expectedFiles = Directory.GetFiles(expectedDirectory, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(expectedDirectory, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        var actualFiles = Directory.GetFiles(actualDirectory, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(actualDirectory, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        CollectionAssert.AreEqual(expectedFiles, actualFiles, "Generated documentation file sets differ.");
+        foreach (var relativePath in expectedFiles)
+        {
+            Assert.AreEqual(
+                File.ReadAllText(Path.Combine(expectedDirectory, relativePath)),
+                File.ReadAllText(Path.Combine(actualDirectory, relativePath)),
+                $"Generated documentation differs for '{relativePath}'.");
+        }
+    }
 
     /// <summary>
     /// Runs a manifest build into the conventional test publication directory.
