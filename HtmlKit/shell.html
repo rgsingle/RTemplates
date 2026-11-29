@@ -1,17 +1,10 @@
+{% DEFINE "document" WITH title, style, script, top, toc, content, bottom %}
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><!-- RTEMPLATES:TITLE --></title>
-  <style><!-- RTEMPLATES:STYLE --></style>
-  <script defer><!-- RTEMPLATES:SCRIPT --></script>
-</head>
+{% INCLUDE "partials/head.html" WITH title, style, script %}
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <!-- RTEMPLATES:TOP -->
-  <!-- RTEMPLATES:TOC -->
-  <main id="main"><!-- RTEMPLATES:CONTENT --></main>
-  <!-- RTEMPLATES:BOTTOM -->
+{% INCLUDE "partials/body.html" WITH top, toc, content, bottom %}
 </body>
 </html>
+{% ENDDEFINE %}
+{% CALL "document" WITH title, style, script, top, toc, content, bottom %}

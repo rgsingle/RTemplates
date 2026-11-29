@@ -2,7 +2,9 @@
   "files": [
     { "source": "../../HtmlKit/shell.html", "output": "HtmlKit/shell.html" },
     { "source": "../../HtmlKit/site.css", "output": "HtmlKit/site.css" },
-    { "source": "../../HtmlKit/site.js", "output": "HtmlKit/site.js" }
+    { "source": "../../HtmlKit/site.js", "output": "HtmlKit/site.js" },
+    { "source": "../../HtmlKit/partials/head.html", "output": "HtmlKit/partials/head.html" },
+    { "source": "../../HtmlKit/partials/body.html", "output": "HtmlKit/partials/body.html" }
   ],
   "documents": [
     { "template": "pages/intro.html", "data": "data.json", "output": "intro.html", "format": "html" },

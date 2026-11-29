@@ -1,35 +1,32 @@
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using Markdig;
+using RTemplates.Core;
 
 /// <summary>
-/// Assembles standalone HTML pages from trusted kit assets and rendered fragments.
+/// Assembles standalone HTML pages with the template engine and trusted kit assets.
 /// </summary>
 internal sealed class HtmlDocumentation
 {
     private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
-    private static readonly string[] Markers = { "TITLE", "STYLE", "SCRIPT", "TOP", "TOC", "CONTENT", "BOTTOM" };
-    private readonly string _shell;
+    private readonly Template _shell;
     private readonly string _style;
     private readonly string _script;
 
     /// <summary>
-    /// Loads and validates the shell and embedded assets before any output is written.
+    /// Gets the shell's included template dependencies for output collision checks.
+    /// </summary>
+    public IReadOnlyCollection<string> IncludedFiles => _shell.IncludedFiles;
+
+    /// <summary>
+    /// Compiles the shell and validates embedded assets before any output is written.
     /// </summary>
     public HtmlDocumentation(string shellPath, string stylePath, string scriptPath)
     {
-        _shell = File.ReadAllText(shellPath);
+        _shell = new Template(shellPath);
         _style = File.ReadAllText(stylePath);
         _script = File.ReadAllText(scriptPath);
-        foreach (var marker in Markers)
-        {
-            var token = Token(marker);
-            var first = _shell.IndexOf(token, StringComparison.Ordinal);
-            if (first < 0 || _shell.IndexOf(token, first + token.Length, StringComparison.Ordinal) >= 0)
-                throw new ArgumentException($"HTML shell must contain exactly one {token} marker.");
-        }
         if (_style.Contains("</style", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("HTML kit CSS must not contain a closing style tag.");
         if (_script.Contains("</script", StringComparison.OrdinalIgnoreCase))
@@ -37,7 +34,7 @@ internal sealed class HtmlDocumentation
     }
 
     /// <summary>
-    /// Converts the fragment if needed, builds a static table of contents, and fills the shell.
+    /// Converts the fragment if needed, builds a table of contents, and renders the shell template.
     /// </summary>
     public string Render(
         string title,
@@ -112,18 +109,16 @@ internal sealed class HtmlDocumentation
             headingCount++;
         }
         toc.Append("</ul></nav>");
-        var replacements = new Dictionary<string, string>(StringComparer.Ordinal)
+        return _shell.Render(new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["TITLE"] = WebUtility.HtmlEncode(title),
-            ["STYLE"] = _style,
-            ["SCRIPT"] = _script,
-            ["TOP"] = top,
-            ["TOC"] = headingCount == 0 ? "" : toc.ToString(),
-            ["CONTENT"] = body.InnerHtml,
-            ["BOTTOM"] = bottom
-        };
-        return Regex.Replace(_shell, "<!-- RTEMPLATES:(TITLE|STYLE|SCRIPT|TOP|TOC|CONTENT|BOTTOM) -->",
-            match => replacements[match.Groups[1].Value]);
+            ["title"] = WebUtility.HtmlEncode(title),
+            ["style"] = _style,
+            ["script"] = _script,
+            ["top"] = top,
+            ["toc"] = headingCount == 0 ? "" : toc.ToString(),
+            ["content"] = body.InnerHtml,
+            ["bottom"] = bottom
+        });
     }
 
     /// <summary>
@@ -176,7 +171,4 @@ internal sealed class HtmlDocumentation
             segment is "." or ".." ? segment : Uri.EscapeDataString(segment)));
         return escapedPath + (suffixPosition < 0 ? "" : href[suffixPosition..]);
     }
-
-    /// <summary>Forms one shell replacement marker.</summary>
-    private static string Token(string name) => $"<!-- RTEMPLATES:{name} -->";
 }

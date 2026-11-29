@@ -1237,11 +1237,20 @@ public class RTemplatesCliTests
             StringAssert.Contains(manifestPage, "Copied-file outputs participate in the same collision");
             StringAssert.Contains(manifestPage, "href=\"html-sites.html\"");
             Assert.IsTrue(File.Exists(Path.Combine(outputDirectory, "HtmlKit", "shell.html")));
+            Assert.IsTrue(File.Exists(Path.Combine(outputDirectory, "HtmlKit", "partials", "head.html")));
+            Assert.IsTrue(File.Exists(Path.Combine(outputDirectory, "HtmlKit", "partials", "body.html")));
+            var shellTemplate = File.ReadAllText(Path.Combine(outputDirectory, "HtmlKit", "shell.html"));
+            StringAssert.Contains(shellTemplate, "{% DEFINE \"document\"");
+            StringAssert.Contains(shellTemplate, "{% INCLUDE \"partials/head.html\"");
+            StringAssert.Contains(shellTemplate, "{% CALL \"document\"");
             CollectionAssert.AreEqual(
                 File.ReadAllBytes(Path.Combine(FindRepositoryRoot(), "HtmlKit", "site.css")),
                 File.ReadAllBytes(Path.Combine(outputDirectory, "HtmlKit", "site.css")));
 
             var procedurePage = File.ReadAllText(Path.Combine(outputDirectory, "procedures", "inspection.html"));
+            StringAssert.Contains(procedurePage, "<title>inspection</title>");
+            StringAssert.Contains(procedurePage, "<main id=\"main\">");
+            Assert.IsFalse(procedurePage.Contains("RTEMPLATES:", StringComparison.Ordinal));
             StringAssert.Contains(procedurePage, "data-procedure-step");
             StringAssert.Contains(procedurePage, "data-step-confirm");
             StringAssert.Contains(procedurePage, "setAttribute(\"aria-live\", \"polite\")");
@@ -1296,12 +1305,21 @@ public class RTemplatesCliTests
             Assert.AreEqual(1, overlap.ExitCode);
             StringAssert.Contains(overlap.StandardError, "manifest source files");
             Assert.AreEqual("<h1>HTML</h1>", File.ReadAllText(Path.Combine(directory, "page.html")));
+
+            manifest["documents"]![0]!["output"] = "partials/head.html";
+            manifest["files"]!.AsArray().RemoveAt(3);
+            File.WriteAllText(path, manifest.ToJsonString());
+            var kitDirectory = Path.Combine(FindRepositoryRoot(), "HtmlKit");
+            var kitDependencyCollision = RunCliFromDirectory(
+                directory, "check", "manifest", path, "--output", kitDirectory);
+            Assert.AreEqual(1, kitDependencyCollision.ExitCode);
+            StringAssert.Contains(kitDependencyCollision.StandardError, "template dependencies");
         }
         finally { DeleteTestDirectory(directory); }
     }
 
     /// <summary>
-    /// Verifies malformed shells and unsafe closing tags in kit assets fail before publication.
+    /// Verifies invalid shell templates and unsafe closing tags in kit assets fail before publication.
     /// </summary>
     [TestMethod]
     public void HtmlManifestRejectsUnsafeKitAssets()
@@ -1321,12 +1339,12 @@ public class RTemplatesCliTests
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
             var shell = Path.Combine(directory, "shell.html");
-            File.WriteAllText(shell, "<html></html>");
+            File.WriteAllText(shell, "<html>{% CALL \"missing\" %}</html>");
             manifest["files"]![0]!["source"] = shell;
             File.WriteAllText(path, manifest.ToJsonString());
             result = RunManifestBuild(directory, path);
             Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "exactly one");
+            StringAssert.Contains(result.StandardError, "Definition 'missing' was not found");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
         }
         finally { DeleteTestDirectory(directory); }
@@ -1565,7 +1583,9 @@ public class RTemplatesCliTests
             {
                 new JsonObject { ["source"] = Path.Combine(kit, "shell.html"), ["output"] = "HtmlKit/shell.html" },
                 new JsonObject { ["source"] = Path.Combine(kit, "site.css"), ["output"] = "HtmlKit/site.css" },
-                new JsonObject { ["source"] = Path.Combine(kit, "site.js"), ["output"] = "HtmlKit/site.js" }
+                new JsonObject { ["source"] = Path.Combine(kit, "site.js"), ["output"] = "HtmlKit/site.js" },
+                new JsonObject { ["source"] = Path.Combine(kit, "partials", "head.html"), ["output"] = "HtmlKit/partials/head.html" },
+                new JsonObject { ["source"] = Path.Combine(kit, "partials", "body.html"), ["output"] = "HtmlKit/partials/body.html" }
             },
             ["documents"] = new JsonArray
             {

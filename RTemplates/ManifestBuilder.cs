@@ -69,6 +69,20 @@ internal static class ManifestBuilder
             templates.Add(document.OutputPath, template);
             includedFiles.UnionWith(template.IncludedFiles);
         }
+
+        HtmlDocumentation? kit;
+        try
+        {
+            kit = manifest.Kit == null
+                ? null
+                : new HtmlDocumentation(manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script);
+        }
+        catch (Exception exception) when (check)
+        {
+            throw new InvalidOperationException($"Manifest HTML kit could not be compiled: {exception.Message}", exception);
+        }
+        if (kit != null)
+            includedFiles.UnionWith(kit.IncludedFiles);
         ValidateOutputDependencies(manifest, includedFiles);
 
         // Defer all filesystem writes until every source has parsed and rendered successfully.
@@ -89,7 +103,6 @@ internal static class ManifestBuilder
             }
         }
 
-        var kit = manifest.Kit == null ? null : new HtmlDocumentation(manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script);
         var outputContents = new Dictionary<string, byte[]>(manifest.CollisionComparer);
         var markdownPages = manifest.Documents
             .Where(document => document.Format == "markdown-to-html")
