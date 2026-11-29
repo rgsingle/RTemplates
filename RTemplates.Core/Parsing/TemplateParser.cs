@@ -1,6 +1,7 @@
 using RTemplates.Core.Compilation;
 using RTemplates.Core.Lexing;
 using RTemplates.Core.Syntax;
+using RTemplates.Dynamic;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -137,8 +138,76 @@ namespace RTemplates.Core.Parsing
                 return ParseDefinition(definitionArguments, token);
             if (IsStatement(statement, "CALL", out var callArguments))
                 return ParseCall(callArguments, token);
+            if (IsStatement(statement, "EMIT", out var emitArguments))
+                return ParseEmit(emitArguments, token);
 
             throw new TemplateParseException($"Unknown statement '{statement}'", token.Location);
+        }
+
+        /// <summary>
+        /// Parses the fixed EMIT prefix without interpreting the remaining expression.
+        /// </summary>
+        private static TemplateNode ParseEmit(string arguments, TemplateToken token)
+        {
+            var remaining = arguments.TrimStart();
+            var encoding = EmitEncoding.None;
+            if (IsStatement(remaining, "HTML", out var afterHtml))
+            {
+                encoding = EmitEncoding.Html;
+                remaining = afterHtml;
+            }
+            else if (IsStatement(remaining, "MARKDOWN", out var afterMarkdown))
+            {
+                encoding = EmitEncoding.Markdown;
+                remaining = afterMarkdown;
+            }
+
+            string? format = null;
+            if (IsStatement(remaining, "FORMAT", out var afterFormat))
+            {
+                if (afterFormat.Length == 0 || afterFormat[0] != '"')
+                    throw new TemplateParseException("EMIT FORMAT requires a double-quoted format string", token.Location);
+
+                var escaped = false;
+                var end = -1;
+                for (var index = 1; index < afterFormat.Length; index++)
+                {
+                    if (escaped)
+                        escaped = false;
+                    else if (afterFormat[index] == '\\')
+                        escaped = true;
+                    else if (afterFormat[index] == '"')
+                    {
+                        end = index;
+                        break;
+                    }
+                }
+
+                if (end < 0 || (end + 1 < afterFormat.Length && !char.IsWhiteSpace(afterFormat[end + 1])))
+                    throw new TemplateParseException("EMIT FORMAT requires a complete double-quoted format string", token.Location);
+                try
+                {
+                    format = StringParser.ParseStringAndUnescape(afterFormat[..(end + 1)], token.Location.Offset);
+                }
+                catch (ExpressionParseException ex)
+                {
+                    throw new TemplateParseException("Invalid EMIT format string", token.Location, ex);
+                }
+                remaining = afterFormat[(end + 1)..].TrimStart();
+            }
+
+            if ((encoding == EmitEncoding.None && format == null) ||
+                !IsStatement(remaining, "VALUE", out var expression) ||
+                string.IsNullOrWhiteSpace(expression))
+            {
+                throw new TemplateParseException(
+                    "EMIT requires an output mode or FORMAT followed by VALUE and an expression",
+                    token.Location);
+            }
+
+            var source = new SourceExpression(
+                expression, token.Source, ArgumentOffset(token, "EMIT") + arguments.Length - expression.Length);
+            return new EmitNode(source, encoding, format, token.Location);
         }
 
         /// <summary>

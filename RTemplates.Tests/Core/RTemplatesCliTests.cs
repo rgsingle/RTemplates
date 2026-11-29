@@ -11,6 +11,35 @@ namespace RTemplates.Tests.Core;
 public class RTemplatesCliTests
 {
     /// <summary>
+    /// Verifies JSON numeric formatting and rejection of date strings through the CLI.
+    /// </summary>
+    [TestMethod]
+    public void EmitFormatsJsonNumbersButRejectsDateStrings()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var templatePath = Path.Combine(directory, "entry.txt");
+            var dataPath = Path.Combine(directory, "data.json");
+            var outputPath = Path.Combine(directory, "result.txt");
+            File.WriteAllText(dataPath, "{\"amount\":1234.5,\"date\":\"2024-01-02\"}");
+            File.WriteAllText(templatePath, "{% EMIT FORMAT \"N2\" VALUE amount %}");
+            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.AreEqual("1,234.50", File.ReadAllText(outputPath));
+
+            File.WriteAllText(templatePath, "{% EMIT FORMAT \"O\" VALUE date %}");
+            result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "does not support type");
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies help options print command usage and exit successfully.
     /// </summary>
     [TestMethod]

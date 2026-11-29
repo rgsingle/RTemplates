@@ -21,6 +21,9 @@ public sealed class TemplateRenderDiagnosticsTests
     [DataRow("{% DEFINE \"p\" WITH a, b %}x{% ENDDEFINE %}{% CALL \"p\" WITH 1 AS a,   @ AS b %}")]
     [DataRow("{% DEFINE \"p\" WITH a, b %}x{% ENDDEFINE %}{% CALL \"p\" WITH \"x,y\" AS a, @ AS b %}")]
     [DataRow("{% DEFINE \"p\" WITH a = 1, b =   @ %}x{% ENDDEFINE %}{% CALL \"p\" %}")]
+    [DataRow("head\r\n{%   EMIT  HTML   VALUE   @ %}")]
+    [DataRow("{% EMIT FORMAT \"VALUE\" VALUE @ %}")]
+    [DataRow("{% EMIT HTML FORMAT \"0\" VALUE 1 + @ %}")]
     public void ExpressionParseErrorsMapBackToTheExactSource(string source)
     {
         var directory = CreateDirectory();
@@ -32,6 +35,65 @@ public sealed class TemplateRenderDiagnosticsTests
             Assert.IsNotNull(inner);
             AssertLocation(exception.Location, path, source, source.IndexOf('@') + 1);
             StringAssert.Contains(exception.Message, inner.Message);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Locates EMIT evaluation errors inside the expression and preserves include and call frames.
+    /// </summary>
+    [TestMethod]
+    public void EmitFailuresPreserveExpressionLocationAndRuntimeFrames()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            const string leafSource = "prefix\r\n{% EMIT HTML VALUE   data[\"missing\"] %}";
+            var leaf = Write(directory, "leaf.txt", leafSource);
+            var library = Write(directory, "library.txt", "{% DEFINE \"p\" WITH data %}{% INCLUDE \"leaf.txt\" %}{% ENDDEFINE %}");
+            var entry = Write(directory, "entry.txt", "{% IMPORT \"library.txt\" %}\n{% CALL \"p\" WITH data %}");
+            var values = new Dictionary<string, object?> { ["data"] = new Dictionary<string, object?>() };
+
+            var missing = Assert.ThrowsExactly<TemplateRenderException>(() => new Template(entry).Render(values));
+            Assert.IsInstanceOfType<KeyNotFoundException>(missing.InnerException);
+            AssertLocation(missing.Location, leaf, leafSource, leafSource.IndexOf("data", StringComparison.Ordinal));
+            Assert.HasCount(2, missing.Frames);
+            AssertFrame(missing.Frames[0], "CALL", "p", entry, 2, 1);
+            AssertFrame(missing.Frames[1], "INCLUDE", leaf, library, 1, 27);
+
+            values["data"] = new Dictionary<string, object?> { ["missing"] = null };
+            var nullValue = Assert.ThrowsExactly<TemplateRenderException>(() => new Template(entry).Render(values));
+            Assert.IsInstanceOfType<InvalidOperationException>(nullValue.InnerException);
+            AssertLocation(nullValue.Location, leaf, leafSource, leafSource.IndexOf("data", StringComparison.Ordinal));
+            Assert.HasCount(2, nullValue.Frames);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Attributes formatting and encoding errors to their statement while retaining their causes.
+    /// </summary>
+    [TestMethod]
+    [DataRow("{% EMIT FORMAT \"Q\" VALUE value %}", 2, typeof(FormatException))]
+    [DataRow("{% EMIT FORMAT \"N2\" VALUE value %}", "date", typeof(InvalidOperationException))]
+    [DataRow("{% EMIT MARKDOWN VALUE value %}", "\n", typeof(InvalidOperationException))]
+    public void EmitOutputFailuresPointToTheirStatement(string statement, object value, Type cause)
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var source = "prefix\r\n " + statement;
+            var path = Write(directory, "entry.txt", source);
+            var exception = Assert.ThrowsExactly<TemplateRenderException>(() =>
+                new Template(path).Render(new Dictionary<string, object?> { ["value"] = value }));
+            Assert.AreEqual(cause, exception.InnerException?.GetType());
+            AssertLocation(exception.Location, path, source, source.IndexOf("{%", StringComparison.Ordinal));
         }
         finally
         {
