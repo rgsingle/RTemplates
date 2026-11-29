@@ -1,0 +1,72 @@
+name: Build and test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk6-net6:
+    name: .NET 6 SDK / net6.0
+    runs-on: windows-latest
+    env:
+      DOTNET_MULTILEVEL_LOOKUP: 0
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 6
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Build net6.0
+        run: dotnet build RTemplates.sln --configuration Release --framework net6.0
+
+      - name: Test net6.0
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net6.0 --no-build
+
+  sdk8-net8:
+    name: .NET 8 SDK / net8.0
+    runs-on: windows-latest
+    env:
+      DOTNET_MULTILEVEL_LOOKUP: 0
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build net8.0
+        run: dotnet build RTemplates.sln --configuration Release --framework net8.0
+
+      - name: Test net8.0
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --framework net8.0 --no-build
+
+  sdk10-all-frameworks:
+    name: .NET 10 SDK / all frameworks
+    runs-on: windows-latest
+    env:
+      DOTNET_MULTILEVEL_LOOKUP: 0
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 6, 8, and 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+            10.0.x
+
+      - name: Build all frameworks with .NET 10
+        run: dotnet build RTemplates.sln --configuration Release
+
+      - name: Test all frameworks with .NET 10
+        run: dotnet test RTemplates.Tests\RTemplates.Tests.csproj --configuration Release --no-build

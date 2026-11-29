@@ -5,7 +5,7 @@ The reusable procedure example generates two specialized procedures from one def
 Run the manifest build from the repository root:
 
 ```powershell
-dotnet run --project RTemplates/RTemplates.csproj -- build Examples/manifest.json --output Examples/Output
+dotnet run --project RTemplates/RTemplates.csproj --framework net10.0 -- build Examples/manifest.json --output Examples/Output
 ```
 
 The manifest imports [`Templates/procedures/common.md`](Templates/procedures/common.md) once for the build. Each procedure document uses [`Templates/run-procedure.md`](Templates/run-procedure.md), the shared [`Data/procedures.json`](Data/procedures.json) context, and a small `parameters` object for equipment-specific values.

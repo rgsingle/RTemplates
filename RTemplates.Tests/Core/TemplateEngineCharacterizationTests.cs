@@ -17,15 +17,17 @@ public sealed class TemplateEngineCharacterizationTests
         var directory = CreateDirectory();
         try
         {
-            Write(directory, "library.txt", """
-                {% DEFINE "label" WITH value, suffix = "!" %}[{{ value }}{{ suffix }}]{% ENDDEFINE %}
-                """);
+            Write(
+                directory,
+                "library.txt",
+                "{% DEFINE \"label\" WITH value, suffix = \"!\" %}[{{ value }}{{ suffix }}]{% ENDDEFINE %}");
             Write(directory, "item.txt", "({{ name }})");
-            var entry = Write(directory, "entry.txt", """
-                {% IMPORT "library.txt" %}{# hidden #}Start
-                {% IF enabled %}{% FOR offset IN 2 %}{{ offset }}={% FOREACH name IN names INDEX position %}{% INCLUDE "item.txt" %}{% CALL "label" WITH name AS value, position + offset AS suffix %}{% ENDFOREACH %};
-                {% ENDFOR %}{% ELSE %}disabled{% ENDIF %}End
-                """);
+            var entry = Write(
+                directory,
+                "entry.txt",
+                "{% IMPORT \"library.txt\" %}{# hidden #}Start\n" +
+                "{% IF enabled %}{% FOR offset IN 2 %}{{ offset }}={% FOREACH name IN names INDEX position %}{% INCLUDE \"item.txt\" %}{% CALL \"label\" WITH name AS value, position + offset AS suffix %}{% ENDFOREACH %};\n" +
+                "{% ENDFOR %}{% ELSE %}disabled{% ENDIF %}End");
             var context = new Dictionary<string, object?>
             {
                 ["enabled"] = true,

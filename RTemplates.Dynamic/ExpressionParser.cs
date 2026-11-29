@@ -9,6 +9,9 @@ using System.Reflection;
 
 namespace RTemplates.Dynamic
 {
+    /// <summary>
+    /// Parses supported expression syntax into executable expression trees.
+    /// </summary>
     public class ExpressionParser
     {
         private readonly IReadOnlyDictionary<string, object?> _variables;
@@ -468,6 +471,9 @@ namespace RTemplates.Dynamic
             throw ParseError("Unknown identifier '{0}'", currentToken.Text);
         }
 
+        /// <summary>
+        /// Parses a member reference or method invocation after an optional receiver.
+        /// </summary>
         private Expression ParseMemberAccess(Type? type, Expression? expression, string? id = null)
         {
             var errorPos = currentToken.Pos;
@@ -492,7 +498,9 @@ namespace RTemplates.Dynamic
             {
                 NextToken();
 
-                Expression[] args = currentToken.Id != TokenId.CloseParen ? ParseArguments() : [];
+                Expression[] args = currentToken.Id != TokenId.CloseParen
+                    ? ParseArguments()
+                    : Array.Empty<Expression>();
 
                 ValidateToken(TokenId.CloseParen, "')' or ',' expected");
                 NextToken();
@@ -691,10 +699,14 @@ namespace RTemplates.Dynamic
         #endregion
     }
 
+    /// <summary>
+    /// Tokenizes expression text for the parser.
+    /// </summary>
     internal sealed class ExpressionLexer
     {
         private const char NumberDecimalSeparator = '.';
-        private static readonly char[] EscapeCharacters = ['\\', 'a', 'b', 'f', 'n', 'r', 't', 'v'];
+        private static readonly char[] EscapeCharacters =
+            { '\\', 'a', 'b', 'f', 'n', 'r', 't', 'v' };
 
         private readonly string _text;
         private readonly int _textLen;
