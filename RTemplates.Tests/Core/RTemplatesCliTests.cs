@@ -28,15 +28,15 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildRequiresExactlyOneSuiteManifest()
+    public void BuildRequiresExactlyOneManifestPath()
     {
         var missingManifest = RunCli("build");
-        var extraArgument = RunCli("build", "suite.json", "unexpected");
+        var extraArgument = RunCli("build", "manifest.json", "unexpected");
 
         Assert.AreEqual(1, missingManifest.ExitCode);
-        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <suite.json>");
+        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <manifest.json>");
         Assert.AreEqual(1, extraArgument.ExitCode);
-        StringAssert.Contains(extraArgument.StandardError, "Usage: rtemplates build <suite.json>");
+        StringAssert.Contains(extraArgument.StandardError, "Usage: rtemplates build <manifest.json>");
     }
 
     [TestMethod]
@@ -285,28 +285,30 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildRendersNestedSuiteWithRelativeLinksAndDocumentNavigation()
+    public void BuildRendersNestedOutputPathsAndDocumentNavigation()
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(directory,
-                new SuiteDocument("overview", "Overview", "Overview body", "overview.md", null, 0),
-                new SuiteDocument("first", "First chapter", "First body", "chapters/first.md", "overview", 1),
-                new SuiteDocument("second", "Second chapter", "Second body", "chapters/second.md", "overview", 2));
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("Overview body", "overview.md"),
+                new ManifestEntry("First body", "chapters/first.md"),
+                new ManifestEntry("Second body", "chapters/second.md"));
 
             var result = RunCliFromDirectory(directory, "build", manifestPath);
             var outputDirectory = Path.Combine(directory, "published");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
-            StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "index.md")),
-                "  - [First chapter](chapters/first.md)");
+            var index = File.ReadAllText(Path.Combine(outputDirectory, "index.md"));
+            StringAssert.Contains(index, "- [overview](overview.md)");
+            StringAssert.Contains(index, "- [first](chapters/first.md)");
+            StringAssert.Contains(index, "- [second](chapters/second.md)");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "chapters", "first.md")),
-                "[Docs](../index.md) / [Overview](../overview.md) / First chapter");
+                "[index.md](../index.md) / first");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "chapters", "first.md")),
-                "[← Previous: Overview](../overview.md)");
+                "[← Previous: overview](../overview.md)");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "chapters", "first.md")),
-                "[Next: Second chapter →](second.md)");
+                "[Next: second →](second.md)");
         }
         finally
         {
@@ -315,49 +317,44 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildOrdersNavigationByHierarchySiblingOrderAndManifestTieBreak()
+    public void BuildUsesManifestArrayOrderForNavigationAndDerivesLabelsFromOutputPaths()
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(directory,
-                new SuiteDocument("main", "Main", "Main body", "main.md", null, 20),
-                new SuiteDocument("late", "Late child", "Late body", "children/late.md", "main", 7),
-                new SuiteDocument("tie-b", "Tie B", "Tie B body", "children/tie-b.md", "main", 5),
-                new SuiteDocument("early", "Early child", "Early body", "children/early.md", "main", 2),
-                new SuiteDocument("grandchild", "Grandchild", "Grandchild body", "children/grandchild.md", "early", -10),
-                new SuiteDocument("tie-a", "Tie A", "Tie A body", "children/tie-a.md", "main", 5),
-                new SuiteDocument("appendix", "Appendix", "Appendix body", "appendix.md", null, 1));
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("Main body", "main.md"),
+                new ManifestEntry("Early body", "children/early.md"),
+                new ManifestEntry("Grandchild body", "children/grandchild.md"),
+                new ManifestEntry("Tie B body", "children/tie-b.md"),
+                new ManifestEntry("Tie A body", "children/tie-a.md"),
+                new ManifestEntry("Late body", "children/late.md"),
+                new ManifestEntry("Appendix body", "appendix.md"));
 
             var result = RunCliFromDirectory(directory, "build", manifestPath);
             var outputDirectory = Path.Combine(directory, "published");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var index = File.ReadAllText(Path.Combine(outputDirectory, "index.md"));
-            StringAssert.Contains(index, "- [Appendix]");
-            StringAssert.Contains(index, "- [Main]");
-            StringAssert.Contains(index, "  - [Early child]");
-            StringAssert.Contains(index, "    - [Grandchild]");
+            StringAssert.Contains(index, "- [main](main.md)");
+            StringAssert.Contains(index, "- [early](children/early.md)");
             Assert.IsLessThan(
-                index.IndexOf("- [Main]", StringComparison.Ordinal),
-                index.IndexOf("- [Appendix]", StringComparison.Ordinal));
+                index.IndexOf("- [early]", StringComparison.Ordinal),
+                index.IndexOf("- [main]", StringComparison.Ordinal));
             Assert.IsLessThan(
-                index.IndexOf("  - [Early child]", StringComparison.Ordinal),
-                index.IndexOf("- [Main]", StringComparison.Ordinal));
-            Assert.IsLessThan(
-                index.IndexOf("    - [Grandchild]", StringComparison.Ordinal),
-                index.IndexOf("  - [Early child]", StringComparison.Ordinal));
+                index.IndexOf("- [grandchild]", StringComparison.Ordinal),
+                index.IndexOf("- [early]", StringComparison.Ordinal));
 
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "main.md")),
-                "[Next: Early child →](children/early.md)");
+                "[Next: early →](children/early.md)");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "early.md")),
-                "[Next: Grandchild →](grandchild.md)");
+                "[Next: grandchild →](grandchild.md)");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "grandchild.md")),
-                "[Next: Tie B →](tie-b.md)");
+                "[Next: tie\\-b →](tie-b.md)");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "tie-b.md")),
-                "[Next: Tie A →](tie-a.md)");
+                "[Next: tie\\-a →](tie-a.md)");
             StringAssert.Contains(File.ReadAllText(Path.Combine(outputDirectory, "children", "tie-a.md")),
-                "[Next: Late child →](late.md)");
+                "[Next: late →](late.md)");
         }
         finally
         {
@@ -366,28 +363,28 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildEscapesMarkdownTitlesAndKeepsGeneratedNavigationSingleLine()
+    public void BuildEscapesMarkdownOutputNamesInGeneratedNavigation()
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(directory, "Docs #1\n#Injected",
-                new SuiteDocument("parent", "Parent *A*\n##fake", "Parent body", "parent.md", null, 0),
-                new SuiteDocument("chapter", "Chapter [A](bad)\n## Injected", "Chapter body", "nested/chapter.md", "parent", 1));
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("Parent body", "Parent [A].md"),
+                new ManifestEntry("Chapter body", "nested/Chapter [A](bad).md"));
 
             var result = RunCliFromDirectory(directory, "build", manifestPath);
             var outputDirectory = Path.Combine(directory, "published");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var index = File.ReadAllText(Path.Combine(outputDirectory, "index.md"));
-            StringAssert.Contains(index, "# Docs \\#1 \\#Injected");
-            StringAssert.Contains(index, "- [Parent \\*A\\* \\#\\#fake](parent.md)");
-            StringAssert.Contains(index, "  - [Chapter \\[A\\]\\(bad\\) \\#\\# Injected](nested/chapter.md)");
+            StringAssert.Contains(index, "# Documents");
+            StringAssert.Contains(index, "- [Parent \\[A\\]](Parent%20%5BA%5D.md)");
+            StringAssert.Contains(index, "- [Chapter \\[A\\]\\(bad\\)](nested/Chapter%20%5BA%5D%28bad%29.md)");
             Assert.AreEqual(1, index.Split('\n').Count(line => line.TrimStart().StartsWith("#", StringComparison.Ordinal)));
 
-            var chapter = File.ReadAllText(Path.Combine(outputDirectory, "nested", "chapter.md"));
-            StringAssert.Contains(chapter,
-                "[Docs \\#1 \\#Injected](../index.md) / [Parent \\*A\\* \\#\\#fake](../parent.md) / Chapter \\[A\\]\\(bad\\) \\#\\# Injected");
+            var chapter = File.ReadAllText(Path.Combine(outputDirectory, "nested", "Chapter [A](bad).md"));
+            StringAssert.Contains(chapter, "[index.md](../index.md) / Chapter \\[A\\]\\(bad\\)");
+            StringAssert.Contains(chapter, "[← Previous: Parent \\[A\\]](../Parent%20%5BA%5D.md)");
         }
         finally
         {
@@ -401,9 +398,9 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(directory,
-                new SuiteDocument("first", "First", "Rendered", "first.md", null, 0),
-                new SuiteDocument("second", "Second", "{{ missing }}", "second.md", null, 1));
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("Rendered", "first.md"),
+                new ManifestEntry("{{ missing }}", "second.md"));
 
             var result = RunCliFromDirectory(directory, "build", manifestPath);
 
@@ -418,30 +415,14 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildRejectsDuplicateIdsAndOutputPaths()
+    public void BuildRejectsDuplicateOutputPaths()
     {
-        var duplicateIdDirectory = CreateTestDirectory();
-        try
-        {
-            var manifestPath = CreateSuite(duplicateIdDirectory,
-                new SuiteDocument("same", "First", "First", "first.md", null, 0),
-                new SuiteDocument("same", "Second", "Second", "second.md", null, 1));
-            var result = RunCliFromDirectory(duplicateIdDirectory, "build", manifestPath);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "Duplicate document id");
-        }
-        finally
-        {
-            Directory.Delete(duplicateIdDirectory, recursive: true);
-        }
-
         var duplicateOutputDirectory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(duplicateOutputDirectory,
-                new SuiteDocument("first", "First", "First", "same.md", null, 0),
-                new SuiteDocument("second", "Second", "Second", "same.md", null, 1));
+            var manifestPath = CreateManifest(duplicateOutputDirectory,
+                new ManifestEntry("First", "same.md"),
+                new ManifestEntry("Second", "same.md"));
             var result = RunCliFromDirectory(duplicateOutputDirectory, "build", manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
@@ -454,48 +435,13 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildRejectsUnknownParentsAndParentCycles()
-    {
-        var unknownParentDirectory = CreateTestDirectory();
-        try
-        {
-            var manifestPath = CreateSuite(unknownParentDirectory,
-                new SuiteDocument("first", "First", "First", "first.md", "missing", 0));
-            var result = RunCliFromDirectory(unknownParentDirectory, "build", manifestPath);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "unknown parent id 'missing'");
-        }
-        finally
-        {
-            Directory.Delete(unknownParentDirectory, recursive: true);
-        }
-
-        var cycleDirectory = CreateTestDirectory();
-        try
-        {
-            var manifestPath = CreateSuite(cycleDirectory,
-                new SuiteDocument("first", "First", "First", "first.md", "second", 0),
-                new SuiteDocument("second", "Second", "Second", "second.md", "first", 1));
-            var result = RunCliFromDirectory(cycleDirectory, "build", manifestPath);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "Parent cycle");
-        }
-        finally
-        {
-            Directory.Delete(cycleDirectory, recursive: true);
-        }
-    }
-
-    [TestMethod]
     public void BuildRejectsMissingTemplateOrDataFile()
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(directory,
-                new SuiteDocument("first", "First", "First", "first.md", null, 0));
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("First", "first.md"));
             var data = JsonNode.Parse(File.ReadAllText(manifestPath))!;
             data["documents"]![0]!["data"] = "Data/missing.json";
             File.WriteAllText(manifestPath, data.ToJsonString());
@@ -503,17 +449,17 @@ public class RTemplatesCliTests
             var result = RunCliFromDirectory(directory, "build", manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "Data file for document 'first' was not found");
+            StringAssert.Contains(result.StandardError, "Data file for manifest document at position 0 was not found");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            data["documents"]![0]!["data"] = "Data/first.json";
+            data["documents"]![0]!["data"] = "Data/0.json";
             data["documents"]![0]!["template"] = "Templates/missing.md";
             File.WriteAllText(manifestPath, data.ToJsonString());
 
             result = RunCliFromDirectory(directory, "build", manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "Template for document 'first' was not found");
+            StringAssert.Contains(result.StandardError, "Template for manifest document at position 0 was not found");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
         }
         finally
@@ -523,17 +469,17 @@ public class RTemplatesCliTests
     }
 
     [TestMethod]
-    public void BuildRejectsOutputPathsOutsideTheSuiteOutputDirectory()
+    public void BuildRejectsOutputPathsOutsideTheManifestOutputDirectory()
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateSuite(directory,
-                new SuiteDocument("first", "First", "First", "../outside.md", null, 0));
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("First", "../outside.md"));
             var result = RunCliFromDirectory(directory, "build", manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "must stay inside the suite output directory");
+            StringAssert.Contains(result.StandardError, "must stay inside the output directory");
             Assert.IsFalse(File.Exists(Path.Combine(directory, "outside.md")));
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
         }
@@ -601,48 +547,37 @@ public class RTemplatesCliTests
     private static string TestFile(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "Templates", "Cli", fileName);
 
-    private static string CreateSuite(string directory, params SuiteDocument[] documents) =>
-        CreateSuite(directory, "Docs", documents);
-
-    private static string CreateSuite(string directory, string suiteTitle, params SuiteDocument[] documents)
+    private static string CreateManifest(string directory, params ManifestEntry[] documents)
     {
         var templatesDirectory = Path.Combine(directory, "Templates");
         var dataDirectory = Path.Combine(directory, "Data");
         Directory.CreateDirectory(templatesDirectory);
         Directory.CreateDirectory(dataDirectory);
-        foreach (var document in documents)
+        var manifestDocuments = documents.Select((document, index) =>
         {
-            File.WriteAllText(Path.Combine(templatesDirectory, $"{document.Id}.md"), document.Template);
-            File.WriteAllText(Path.Combine(dataDirectory, $"{document.Id}.json"), "{}");
-        }
+            var templatePath = $"Templates/{index}.md";
+            var dataPath = $"Data/{index}.json";
+            File.WriteAllText(Path.Combine(directory, templatePath), document.Template);
+            File.WriteAllText(Path.Combine(directory, dataPath), "{}");
+            return new
+            {
+                template = templatePath,
+                data = dataPath,
+                output = document.Output
+            };
+        }).ToArray();
 
-        var manifestPath = Path.Combine(directory, "suite.json");
+        var manifestPath = Path.Combine(directory, "manifest.json");
         var manifest = new
         {
-            title = suiteTitle,
             outputDirectory = "published",
-            documents = documents.Select(document => new
-            {
-                id = document.Id,
-                title = document.Title,
-                template = $"Templates/{document.Id}.md",
-                data = $"Data/{document.Id}.json",
-                output = document.Output,
-                parentId = document.ParentId,
-                order = document.Order
-            })
+            documents = manifestDocuments
         };
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
         return manifestPath;
     }
 
-    private sealed record SuiteDocument(
-        string Id,
-        string Title,
-        string Template,
-        string Output,
-        string? ParentId,
-        int Order);
+    private sealed record ManifestEntry(string Template, string Output);
 
     private sealed record CliResult(int ExitCode, string StandardOutput, string StandardError);
 }

@@ -28,9 +28,9 @@ static int Run(string[] arguments)
 static int RunBuild(string[] arguments)
 {
     if (arguments.Length != 2 || arguments[1].StartsWith("-", StringComparison.Ordinal))
-        throw new ArgumentException("Usage: rtemplates build <suite.json>");
+        throw new ArgumentException("Usage: rtemplates build <manifest.json>");
 
-    SuiteBuilder.Build(arguments[1]);
+    ManifestBuilder.Build(arguments[1]);
     return 0;
 }
 
@@ -105,11 +105,11 @@ static string ReadOptionValue(string[] arguments, ref int index, string option, 
 
 static void PrintUsage()
 {
-    Console.WriteLine("RTemplates CLI - render a template or build a document suite.");
+    Console.WriteLine("RTemplates CLI - render a template or build from a manifest.");
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  rtemplates <template-file> [--data <json-file>] [--output <output-file>]");
-    Console.WriteLine("  rtemplates build <suite.json>");
+    Console.WriteLine("  rtemplates build <manifest.json>");
     Console.WriteLine();
     Console.WriteLine("Options:");
     Console.WriteLine("  --data <json-file>  Load variables from a JSON object (may be specified once).");
@@ -117,7 +117,7 @@ static void PrintUsage()
     Console.WriteLine("  -h, --help  Show this help.");
     Console.WriteLine();
     Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");
-    Console.WriteLine("Use 'rtemplates build <suite.json>' to render a suite of related documents.");
+    Console.WriteLine("Use 'rtemplates build <manifest.json>' to render related documents.");
 }
 
 internal sealed record SingleTemplateArguments(string TemplateFile, string? DataFile, string? OutputFile);
