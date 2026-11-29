@@ -13,7 +13,7 @@ namespace RTemplates.Core.Syntax
         /// </summary>
         internal ForEachNode(
             string variable,
-            string collection,
+            SourceExpression collection,
             bool collectionIsVariable,
             string indexVariable,
             TemplateDocument body,
@@ -34,7 +34,7 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Gets the source collection expression.
         /// </summary>
-        internal string Collection { get; }
+        internal SourceExpression Collection { get; }
 
         /// <summary>
         /// Gets whether the source is a bare variable name.

@@ -13,7 +13,7 @@ namespace RTemplates.Core.Syntax
         /// </summary>
         internal ForNode(
             string variable,
-            string upperBound,
+            SourceExpression upperBound,
             TemplateDocument body,
             SourceLocation location) : base(location)
         {
@@ -30,7 +30,7 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Gets the integer upper-bound expression.
         /// </summary>
-        internal string UpperBound { get; }
+        internal SourceExpression UpperBound { get; }
 
         /// <summary>
         /// Gets the repeated body.

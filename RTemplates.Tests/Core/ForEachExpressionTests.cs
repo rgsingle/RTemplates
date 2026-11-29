@@ -104,7 +104,7 @@ public class ForEachExpressionTests
         WithTemplate(source, path => Assert.AreEqual("0xy0z", new Template(path).Render(values)));
 
         WithTemplate("{% FOREACH v IN \"a\" + INDEX %}x{% ENDFOREACH %}", path =>
-            Assert.ThrowsExactly<InvalidOperationException>(() =>
+            AssertRenderFailure<InvalidOperationException>(() =>
                 new Template(path).Render(new Dictionary<string, object?> { ["INDEX"] = "b" })));
     }
 
@@ -140,15 +140,15 @@ public class ForEachExpressionTests
         };
         var values = new Dictionary<string, object?> { ["root"] = root };
         WithTemplate("{% FOREACH v IN missing %}x{% ENDFOREACH %}", path =>
-            Assert.ThrowsExactly<KeyNotFoundException>(() => new Template(path).Render(values)));
+            AssertRenderFailure<KeyNotFoundException>(() => new Template(path).Render(values)));
         WithTemplate("{% FOREACH v IN missing[0] %}x{% ENDFOREACH %}", path =>
-            Assert.ThrowsExactly<ExpressionParseException>(() => new Template(path).Render(values)));
+            AssertRenderFailure<ExpressionParseException>(() => new Template(path).Render(values)));
         WithTemplate("{% FOREACH v IN root[\"null\"] %}x{% ENDFOREACH %}", path =>
-            Assert.ThrowsExactly<InvalidOperationException>(() => new Template(path).Render(values)));
+            AssertRenderFailure<InvalidOperationException>(() => new Template(path).Render(values)));
         WithTemplate("{% FOREACH v IN root[\"scalar\"] %}x{% ENDFOREACH %}", path =>
-            Assert.ThrowsExactly<InvalidOperationException>(() => new Template(path).Render(values)));
+            AssertRenderFailure<InvalidOperationException>(() => new Template(path).Render(values)));
         WithTemplate("{% FOREACH v IN root[\"entries\"][0][\"missing\"] %}x{% ENDFOREACH %}", path =>
-            Assert.ThrowsExactly<KeyNotFoundException>(() => new Template(path).Render(values)));
+            AssertRenderFailure<KeyNotFoundException>(() => new Template(path).Render(values)));
         WithTemplate("a{% FOREACH v IN root[\"empty\"] %}x{% ENDFOREACH %}b", path =>
             Assert.AreEqual("ab", new Template(path).Render(values)));
     }
@@ -165,10 +165,20 @@ public class ForEachExpressionTests
         WithTemplate($"{{% FOREACH item IN {name} %}}{{{{ item }}}}{{% ENDFOREACH %}}", path =>
         {
             var template = new Template(path);
-            var error = Assert.ThrowsExactly<InvalidOperationException>(() => template.Render(null));
+            var error = AssertRenderFailure<InvalidOperationException>(() => template.Render(null));
             StringAssert.Contains(error.Message, "expression");
             Assert.AreEqual("value", template.Render(new Dictionary<string, object?> { [name] = new[] { "value" } }));
         });
+    }
+
+    /// <summary>
+    /// Checks the original error inside the source-aware render exception.
+    /// </summary>
+    private static T AssertRenderFailure<T>(Action render) where T : Exception
+    {
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(render);
+        Assert.IsInstanceOfType<T>(exception.InnerException);
+        return (T)exception.InnerException!;
     }
 
     /// <summary>

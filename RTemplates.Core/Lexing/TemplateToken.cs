@@ -6,5 +6,6 @@ namespace RTemplates.Core.Lexing
     internal sealed record TemplateToken(
         TemplateTokenKind Kind,
         string Text,
-        SourceLocation Location);
+        SourceLocation Location,
+        SourceMap Source);
 }

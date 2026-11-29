@@ -11,6 +11,19 @@ internal static class Program
         catch (Exception exception)
         {
             Console.Error.WriteLine($"Error: {exception.Message}");
+            for (var cause = exception; cause != null; cause = cause.InnerException)
+            {
+                if (cause is not TemplateRenderException renderException)
+                    continue;
+
+                foreach (var frame in renderException.Frames)
+                {
+                    var location = frame.Location;
+                    Console.Error.WriteLine(
+                        $"  {frame.Kind} {frame.Target} at {location.SourcePath ?? "<template>"}:{location.Line}:{location.Column}");
+                }
+                break;
+            }
             return 1;
         }
     }
@@ -27,19 +40,38 @@ internal static class Program
         if (string.Equals(arguments[0], "build", StringComparison.Ordinal))
             return RunBuild(arguments);
 
+        if (arguments.Length > 1 && string.Equals(arguments[0], "check", StringComparison.Ordinal))
+        {
+            if (string.Equals(arguments[1], "template", StringComparison.Ordinal))
+            {
+                if (arguments.Length < 3)
+                    throw new ArgumentException("Usage: rtemplates check template <template-file> [--data <json-file>] [--output <output-file>]");
+                return RunSingleTemplate(arguments.Skip(2).ToArray(), check: true);
+            }
+
+            if (string.Equals(arguments[1], "manifest", StringComparison.Ordinal))
+                return RunBuild(arguments.Skip(1).ToArray(), check: true);
+        }
+
         return RunSingleTemplate(arguments);
     }
 
-    private static int RunBuild(string[] arguments)
+    /// <summary>
+    /// Parses manifest arguments and builds or checks the selected destination.
+    /// </summary>
+    private static int RunBuild(string[] arguments, bool check = false)
     {
+        var usage = check
+            ? "Usage: rtemplates check manifest <manifest.json> --output <output-directory>"
+            : "Usage: rtemplates build <manifest.json> --output <output-directory>";
         if (arguments.Length != 4)
-            throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
+            throw new ArgumentException(usage);
 
         var outputOptionIndex = Array.IndexOf(arguments, "--output", 1);
         if (outputOptionIndex < 0 ||
             outputOptionIndex > 2 ||
             outputOptionIndex >= arguments.Length - 1)
-            throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
+            throw new ArgumentException(usage);
 
         var manifestIndex = outputOptionIndex == 1 ? 3 : 1;
         var outputDirectoryIndex = outputOptionIndex + 1;
@@ -47,13 +79,19 @@ internal static class Program
             arguments[manifestIndex].StartsWith("-", StringComparison.Ordinal) ||
             string.IsNullOrWhiteSpace(arguments[outputDirectoryIndex]) ||
             arguments[outputDirectoryIndex].StartsWith("-", StringComparison.Ordinal))
-            throw new ArgumentException("Usage: rtemplates build <manifest.json> --output <output-directory>");
+            throw new ArgumentException(usage);
 
-        ManifestBuilder.Build(arguments[manifestIndex], arguments[outputDirectoryIndex]);
+        if (check)
+            ManifestBuilder.Check(arguments[manifestIndex], arguments[outputDirectoryIndex]);
+        else
+            ManifestBuilder.Build(arguments[manifestIndex], arguments[outputDirectoryIndex]);
         return 0;
     }
 
-    private static int RunSingleTemplate(string[] arguments)
+    /// <summary>
+    /// Renders a single template, optionally omitting output publication.
+    /// </summary>
+    private static int RunSingleTemplate(string[] arguments, bool check = false)
     {
         var parsedArguments = ParseSingleTemplateArguments(arguments);
         var templateFileArgument = parsedArguments.TemplateFile;
@@ -74,6 +112,12 @@ internal static class Program
 
         var context = JsonContextLoader.Load(parsedArguments.DataFile);
         var renderedContent = new Template(templatePath).Render(context);
+        if (check)
+        {
+            Console.WriteLine($"Checked {templatePath}");
+            return 0;
+        }
+
         var outputDirectory = Path.GetDirectoryName(outputPath)!;
         Directory.CreateDirectory(outputDirectory);
         File.WriteAllText(outputPath, renderedContent);
@@ -129,12 +173,15 @@ internal static class Program
         Console.WriteLine("Usage:");
         Console.WriteLine("  rtemplates <template-file> [--data <json-file>] [--output <output-file>]");
         Console.WriteLine("  rtemplates build <manifest.json> --output <output-directory>");
+        Console.WriteLine("  rtemplates check template <template-file> [--data <json-file>] [--output <output-file>]");
+        Console.WriteLine("  rtemplates check manifest <manifest.json> --output <output-directory>");
         Console.WriteLine();
         Console.WriteLine("Options:");
         Console.WriteLine("  --data <json-file>  Load variables from a JSON object (may be specified once).");
         Console.WriteLine("  --output <output-file>  (single-template) Write rendered content to this file.");
         Console.WriteLine("  build --output <output-directory>  (manifest) Write documents and index to this directory.");
         Console.WriteLine("  Manifest output-directory paths are resolved from the current working directory.");
+        Console.WriteLine("  check renders without writing output files or creating output directories.");
         Console.WriteLine("  -h, --help  Show this help.");
         Console.WriteLine();
         Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");

@@ -10,7 +10,7 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Initializes an expression node with its original expression text.
         /// </summary>
-        internal ExpressionNode(string expression, SourceLocation location) : base(location)
+        internal ExpressionNode(SourceExpression expression, SourceLocation location) : base(location)
         {
             Expression = expression;
         }
@@ -18,6 +18,6 @@ namespace RTemplates.Core.Syntax
         /// <summary>
         /// Gets the expression text passed to the expression evaluator.
         /// </summary>
-        internal string Expression { get; }
+        internal SourceExpression Expression { get; }
     }
 }

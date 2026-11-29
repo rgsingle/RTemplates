@@ -83,7 +83,9 @@ namespace RTemplates.Core.Parsing
 
                 if (token.Kind == TemplateTokenKind.Expression)
                 {
-                    nodes.Add(new ExpressionNode(token.Text, token.Location));
+                    nodes.Add(new ExpressionNode(
+                        new SourceExpression(token.Text, token.Source, token.Location.Offset + 2),
+                        token.Location));
                     _index++;
                     continue;
                 }
@@ -159,7 +161,7 @@ namespace RTemplates.Core.Parsing
                         throw new TemplateParseException("ELSEIF statement requires a condition", token.Location);
                     _index++;
                     branches.Add(new ConditionalBranch(
-                        elseIfCondition,
+                        new SourceExpression(elseIfCondition, token.Source, ArgumentOffset(token, "ELSEIF")),
                         ParseSequence(new[] { "ELSEIF", "ELSE", "ENDIF" }, "IF")));
                     continue;
                 }
@@ -178,7 +180,7 @@ namespace RTemplates.Core.Parsing
 
             ConsumeEnd("ENDIF", position);
             return new IfNode(
-                new ConditionalBranch(condition, firstBody),
+                new ConditionalBranch(new SourceExpression(condition, opening.Source, ArgumentOffset(opening, "IF")), firstBody),
                 branches,
                 elseBody,
                 opening.Location);
@@ -202,7 +204,7 @@ namespace RTemplates.Core.Parsing
             ConsumeEnd("ENDFOR", position);
             return new ForNode(
                 match.Groups[1].Value,
-                match.Groups[2].Value.Trim(),
+                ExpressionFromGroup(match.Groups[2], opening, ArgumentOffset(opening, "FOR")),
                 body,
                 opening.Location);
         }
@@ -241,7 +243,11 @@ namespace RTemplates.Core.Parsing
 
             var body = ParseSequence(new[] { "ENDFOREACH" }, "FOREACH");
             ConsumeEnd("ENDFOREACH", position);
-            return new ForEachNode(variable, collection, IdentifierPattern.IsMatch(collection), index, body, opening.Location);
+            var rawCollection = match.Groups[2].Value;
+            var leading = rawCollection.Length - rawCollection.TrimStart().Length;
+            var collectionSource = new SourceExpression(collection, opening.Source,
+                ArgumentOffset(opening, "FOREACH") + match.Groups[2].Index + leading);
+            return new ForEachNode(variable, collectionSource, IdentifierPattern.IsMatch(collection), index, body, opening.Location);
         }
 
         /// <summary>
@@ -321,7 +327,11 @@ namespace RTemplates.Core.Parsing
                         position);
                 }
 
-                mappings = ParseVariableMappings(remaining[5..], position);
+                var remainingStart = pathEnd + 1;
+                while (remainingStart < arguments.Length && char.IsWhiteSpace(arguments[remainingStart]))
+                    remainingStart++;
+                mappings = ParseVariableMappings(
+                    remaining[5..], position, opening, ArgumentOffset(opening, "INCLUDE") + remainingStart + 5);
             }
 
             var baseDirectory = GetBaseDirectory(opening);
@@ -368,7 +378,7 @@ namespace RTemplates.Core.Parsing
 
             var parameters = ParseParameters(
                 match.Groups[2].Success ? match.Groups[2].Value : string.Empty,
-                position);
+                position, opening, ArgumentOffset(opening, "DEFINE") + match.Groups[2].Index);
             var body = ParseSequence(new[] { "ENDDEFINE" }, "DEFINE");
             ConsumeEnd("ENDDEFINE", position);
             var node = new DefinitionNode(
@@ -396,7 +406,7 @@ namespace RTemplates.Core.Parsing
 
             var parsedArguments = ParseCallArguments(
                 match.Groups[2].Success ? match.Groups[2].Value : string.Empty,
-                position);
+                position, opening, ArgumentOffset(opening, "CALL") + match.Groups[2].Index);
             return new CallNode(match.Groups[1].Value, parsedArguments, opening.Location);
         }
 
@@ -418,13 +428,15 @@ namespace RTemplates.Core.Parsing
         /// <summary>
         /// Parses a comma-separated INCLUDE WITH variable projection.
         /// </summary>
-        private static IReadOnlyList<VariableMapping> ParseVariableMappings(string mappings, int position)
+        private static IReadOnlyList<VariableMapping> ParseVariableMappings(
+            string mappings, int position, TemplateToken token, int offset)
         {
             if (string.IsNullOrWhiteSpace(mappings))
                 throw new TemplateParseException("INCLUDE WITH requires at least one variable", position);
 
             var parsed = new List<VariableMapping>();
             var targets = new HashSet<string>(StringComparer.Ordinal);
+            var mappingOffset = 0;
             foreach (var mapping in mappings.Split(','))
             {
                 var match = VariableMappingPattern.Match(mapping.Trim());
@@ -439,7 +451,9 @@ namespace RTemplates.Core.Parsing
                 var target = match.Groups[2].Success ? match.Groups[2].Value : source;
                 if (!targets.Add(target))
                     throw new TemplateParseException($"INCLUDE target variable '{target}' is specified more than once", position);
-                parsed.Add(new VariableMapping(source, target));
+                var leading = mapping.Length - mapping.TrimStart().Length;
+                parsed.Add(new VariableMapping(source, target, token.Source.Locate(offset + mappingOffset + leading)));
+                mappingOffset += mapping.Length + 1;
             }
 
             return parsed;
@@ -448,7 +462,8 @@ namespace RTemplates.Core.Parsing
         /// <summary>
         /// Parses ordered required and optional formal definition parameters.
         /// </summary>
-        private static IReadOnlyList<DefinitionParameter> ParseParameters(string arguments, int position)
+        private static IReadOnlyList<DefinitionParameter> ParseParameters(
+            string arguments, int position, TemplateToken token, int offset)
         {
             if (string.IsNullOrWhiteSpace(arguments))
                 return Array.Empty<DefinitionParameter>();
@@ -456,8 +471,9 @@ namespace RTemplates.Core.Parsing
             var parameters = new List<DefinitionParameter>();
             var names = new HashSet<string>(StringComparer.Ordinal);
             var optionalSeen = false;
-            foreach (var argument in SplitArguments(arguments, position, "DEFINE"))
+            foreach (var part in SplitArguments(arguments, position, "DEFINE"))
             {
+                var argument = part.Text;
                 var equalsIndex = FindTopLevelDefaultSeparator(argument);
                 var name = (equalsIndex < 0 ? argument : argument[..equalsIndex]).Trim();
                 var defaultExpression = equalsIndex < 0 ? null : argument[(equalsIndex + 1)..].Trim();
@@ -485,7 +501,15 @@ namespace RTemplates.Core.Parsing
                     optionalSeen = true;
                 }
 
-                parameters.Add(new DefinitionParameter(name, defaultExpression));
+                SourceExpression? defaultSource = null;
+                if (defaultExpression != null)
+                {
+                    var rawDefault = argument[(equalsIndex + 1)..];
+                    var leading = rawDefault.Length - rawDefault.TrimStart().Length;
+                    defaultSource = new SourceExpression(defaultExpression, token.Source,
+                        offset + part.Offset + equalsIndex + 1 + leading);
+                }
+                parameters.Add(new DefinitionParameter(name, defaultSource));
             }
 
             return parameters;
@@ -494,15 +518,17 @@ namespace RTemplates.Core.Parsing
         /// <summary>
         /// Parses CALL WITH expression mappings with optional explicit target aliases.
         /// </summary>
-        private static IReadOnlyList<CallArgument> ParseCallArguments(string arguments, int position)
+        private static IReadOnlyList<CallArgument> ParseCallArguments(
+            string arguments, int position, TemplateToken token, int offset)
         {
             if (string.IsNullOrWhiteSpace(arguments))
                 return Array.Empty<CallArgument>();
 
             var parsed = new List<CallArgument>();
             var targets = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var mapping in SplitArguments(arguments, position, "CALL"))
+            foreach (var part in SplitArguments(arguments, position, "CALL"))
             {
+                var mapping = part.Text;
                 var asIndex = FindTopLevelAlias(mapping);
                 var source = (asIndex < 0 ? mapping : mapping[..asIndex]).Trim();
                 var target = asIndex < 0 ? source : mapping[(asIndex + 4)..].Trim();
@@ -518,7 +544,7 @@ namespace RTemplates.Core.Parsing
                     throw new TemplateParseException($"CALL target '{target}' is not a valid parameter name", position);
                 if (!targets.Add(target))
                     throw new TemplateParseException($"CALL target parameter '{target}' is specified more than once", position);
-                parsed.Add(new CallArgument(source, target));
+                parsed.Add(new CallArgument(new SourceExpression(source, token.Source, offset + part.Offset), target));
             }
 
             return parsed;
@@ -527,9 +553,9 @@ namespace RTemplates.Core.Parsing
         /// <summary>
         /// Splits a statement argument list on top-level commas.
         /// </summary>
-        private static IReadOnlyList<string> SplitArguments(string arguments, int position, string statementName)
+        private static IReadOnlyList<ArgumentPart> SplitArguments(string arguments, int position, string statementName)
         {
-            var values = new List<string>();
+            var values = new List<ArgumentPart>();
             var start = 0;
             var depth = 0;
             var quote = '\0';
@@ -585,12 +611,42 @@ namespace RTemplates.Core.Parsing
             int end,
             int position,
             string statementName,
-            ICollection<string> values)
+            ICollection<ArgumentPart> values)
         {
             var value = text[start..end].Trim();
             if (value.Length == 0)
                 throw new TemplateParseException($"{statementName} argument list contains an empty argument", position);
-            values.Add(value);
+            var leading = text[start..end].Length - text[start..end].TrimStart().Length;
+            values.Add(new ArgumentPart(value, start + leading));
+        }
+
+        /// <summary>
+        /// Stores a trimmed argument and its offset in the unsplit argument list.
+        /// </summary>
+        private sealed record ArgumentPart(string Text, int Offset);
+
+        /// <summary>
+        /// Locates a statement's trimmed argument in its original token.
+        /// </summary>
+        private static int ArgumentOffset(TemplateToken token, string keyword)
+        {
+            var index = 0;
+            while (index < token.Text.Length && char.IsWhiteSpace(token.Text[index]))
+                index++;
+            index += keyword.Length;
+            while (index < token.Text.Length && char.IsWhiteSpace(token.Text[index]))
+                index++;
+            return token.Location.Offset + 2 + index;
+        }
+
+        /// <summary>
+        /// Retains the location of a trimmed regular-expression capture.
+        /// </summary>
+        private static SourceExpression ExpressionFromGroup(Group group, TemplateToken token, int argumentOffset)
+        {
+            var value = group.Value;
+            var leading = value.Length - value.TrimStart().Length;
+            return new SourceExpression(value.Trim(), token.Source, argumentOffset + group.Index + leading);
         }
 
         /// <summary>
