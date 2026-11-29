@@ -1025,6 +1025,340 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies the format-neutral command renders the HTML example and its relative partial.
+    /// </summary>
+    [TestMethod]
+    public void SingleTemplateRendersHtmlExample()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var root = FindRepositoryRoot();
+            var source = Path.Combine(root, "Examples", "HtmlSite");
+            var output = Path.Combine(directory, "page.html");
+            var result = RunCliFromDirectory(directory, Path.Combine(source, "single.html"),
+                "--data", Path.Combine(source, "data.json"), "--output", output);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var html = File.ReadAllText(output);
+            StringAssert.Contains(html, "<h1>Offline documentation</h1>");
+            StringAssert.Contains(html, "rendered from an HTML template");
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies standalone mixed-format output, heading IDs, escaping, and relative navigation.
+    /// </summary>
+    [TestMethod]
+    public void ManifestBuildsStandaloneMixedFormatSite()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = CreateHtmlManifest(directory);
+            File.WriteAllText(Path.Combine(directory, "page.html"),
+                "<h1 id=\"kept\">A &amp; B</h1><h2>Repeat</h2><h2>Repeat</h2><h2 id=\"kept\">Duplicate</h2>");
+            File.WriteAllText(Path.Combine(directory, "page.md"),
+                "# Markdown title\n\n<script>alert('unsafe')</script>\n\n**bold**");
+            var result = RunManifestBuild(directory, manifest);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var output = Path.Combine(directory, "published");
+            var html = File.ReadAllText(Path.Combine(output, "sub", "A & B.html"));
+            StringAssert.Contains(html, "<style>");
+            StringAssert.Contains(html, "<script defer>");
+            StringAssert.Contains(html, "href=\"../index.html\"");
+            StringAssert.Contains(html, "href=\"../guide.html\"");
+            StringAssert.Contains(html, "A &amp; B");
+            StringAssert.Contains(html, "href=\"#kept\"");
+            StringAssert.Contains(html, "id=\"repeat\"");
+            StringAssert.Contains(html, "id=\"repeat-2\"");
+            StringAssert.Contains(html, "id=\"duplicate\"");
+            var markdownHtml = File.ReadAllText(Path.Combine(output, "guide.html"));
+            StringAssert.Contains(markdownHtml, "<strong>bold</strong>");
+            Assert.IsFalse(markdownHtml.Contains("<script>alert", StringComparison.Ordinal));
+            StringAssert.Contains(markdownHtml, "href=\"sub/A%20%26%20B.html\"");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(output, "index.html")), "notes.md");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(output, "index.md")), "sub/A%20%26%20B.html");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(output, "notes.md")), "index.md");
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies invalid HTML configurations and collisions fail before writing any outputs.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestRejectsInvalidConfigurationAndDependencyCollision()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            manifest["documents"]![0]!["format"] = "invalid";
+            File.WriteAllText(path, manifest.ToJsonString());
+            var invalid = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, invalid.ExitCode);
+            StringAssert.Contains(invalid.StandardError, "format");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            manifest["documents"]![0]!["format"] = "html";
+            manifest["documents"]![0]!["output"] = "index.html";
+            File.WriteAllText(path, manifest.ToJsonString());
+            var collision = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, collision.ExitCode);
+            StringAssert.Contains(collision.StandardError, "Duplicate output path");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            manifest["documents"]![0]!["output"] = "page.html";
+            File.WriteAllText(path, manifest.ToJsonString());
+            var overlap = RunCliFromDirectory(directory, "build", path, "--output", directory);
+            Assert.AreEqual(1, overlap.ExitCode);
+            StringAssert.Contains(overlap.StandardError, "manifest source files");
+            Assert.AreEqual("<h1>HTML</h1>", File.ReadAllText(Path.Combine(directory, "page.html")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies malformed shells and unsafe closing tags in kit assets fail before publication.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestRejectsUnsafeKitAssets()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            var script = Path.Combine(directory, "script.js");
+            File.WriteAllText(script, "const text = '</script>';");
+            manifest["htmlKit"]!["script"] = script;
+            File.WriteAllText(path, manifest.ToJsonString());
+            var result = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "closing script tag");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            var shell = Path.Combine(directory, "shell.html");
+            File.WriteAllText(shell, "<html></html>");
+            manifest["htmlKit"]!["shell"] = shell;
+            File.WriteAllText(path, manifest.ToJsonString());
+            result = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "exactly one");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies an HTML-only build omits the Markdown index and protects kit dependencies.
+    /// </summary>
+    [TestMethod]
+    public void HtmlOnlyBuildProtectsKitAssetsAndUsesHtmlIndex()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            var documents = manifest["documents"]!.AsArray();
+            documents.RemoveAt(2);
+            documents.RemoveAt(1);
+            File.WriteAllText(path, manifest.ToJsonString());
+            var result = RunManifestBuild(directory, path);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.IsTrue(File.Exists(Path.Combine(directory, "published", "index.html")));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "published", "index.md")));
+
+            var style = Path.Combine(directory, "style.html");
+            File.WriteAllText(style, "body { color: black; }");
+            manifest["htmlKit"]!["style"] = style;
+            documents[0]!["output"] = "STYLE.html";
+            File.WriteAllText(path, manifest.ToJsonString());
+            result = RunCliFromDirectory(directory, "build", path, "--output", directory);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "manifest source files");
+            Assert.AreEqual("body { color: black; }", File.ReadAllText(style));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies malformed explicit formats are rejected instead of selecting the legacy default.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestRejectsNullFormatAndWrongExtension()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            manifest["documents"]![0]!["format"] = null;
+            File.WriteAllText(path, manifest.ToJsonString());
+            var result = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "format");
+            manifest["documents"]![0]!["format"] = "html";
+            manifest["documents"]![0]!["output"] = "wrong.md";
+            File.WriteAllText(path, manifest.ToJsonString());
+            result = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "extension");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies the manifest itself cannot be overwritten by a generated HTML document.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestCannotOverwriteItsManifestFile()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var oldPath = CreateHtmlManifest(directory);
+            var path = Path.Combine(directory, "manifest.html");
+            var manifest = JsonNode.Parse(File.ReadAllText(oldPath))!;
+            manifest["documents"]![0]!["output"] = "manifest.html";
+            var original = manifest.ToJsonString();
+            File.WriteAllText(path, original);
+            var result = RunCliFromDirectory(directory, "build", path, "--output", directory);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "manifest source files");
+            Assert.AreEqual(original, File.ReadAllText(path));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Rejects case-only collisions between HTML outputs, indexes, and output directories.
+    /// </summary>
+    [TestMethod]
+    [DataRow("guide.html", "GUIDE.html", "Duplicate output path")]
+    [DataRow("INDEX.html", "guide.html", "Duplicate output path")]
+    [DataRow("folder.html", "FOLDER.HTML/guide.html", "overlap as files and directories")]
+    public void HtmlManifestRejectsCaseOnlyOutputCollisions(string first, string second, string error)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            manifest["documents"]![0]!["output"] = first;
+            manifest["documents"]![1]!["output"] = second;
+            File.WriteAllText(path, manifest.ToJsonString());
+
+            var result = RunManifestBuild(directory, path);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, error);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Protects transitive include files from case-only output collisions.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestRejectsCaseOnlyIncludeCollision()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            var partialDirectory = Path.Combine(directory, "parts");
+            Directory.CreateDirectory(partialDirectory);
+            var partial = Path.Combine(partialDirectory, "fragment.html");
+            File.WriteAllText(partial, "<h1>Included</h1>");
+            File.WriteAllText(Path.Combine(directory, "page.html"), "{% INCLUDE \"parts/fragment.html\" %}");
+            manifest["documents"]![0]!["output"] = "PARTS/FRAGMENT.html";
+            File.WriteAllText(path, manifest.ToJsonString());
+
+            var result = RunCliFromDirectory(directory, "build", path, "--output", directory);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "template dependencies");
+            Assert.AreEqual("<h1>Included</h1>", File.ReadAllText(partial));
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "index.html")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies manifest checking handles HTML encoding and preserves render diagnostics without publishing.
+    /// </summary>
+    [TestMethod]
+    public void CheckHtmlManifestRendersSafelyAndReportsIncludeFailures()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = CreateHtmlManifest(directory);
+            var template = Path.Combine(directory, "page.html");
+            var partial = Path.Combine(directory, "partial.html");
+            var output = Path.Combine(directory, "published");
+            File.WriteAllText(Path.Combine(directory, "data.json"), "{\"value\":\"<tag>&\"}");
+            File.WriteAllText(template, "{% INCLUDE \"partial.html\" %}");
+            File.WriteAllText(partial, "<h1>{% EMIT HTML VALUE value %}</h1>");
+
+            var check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", output);
+            Assert.AreEqual(0, check.ExitCode, check.StandardError);
+            Assert.IsFalse(Directory.Exists(output));
+
+            var build = RunManifestBuild(directory, manifest);
+            Assert.AreEqual(0, build.ExitCode, build.StandardError);
+            var page = Path.Combine(output, "sub", "A & B.html");
+            var original = File.ReadAllText(page);
+            StringAssert.Contains(original, "&lt;tag&gt;&amp;");
+
+            File.WriteAllText(partial, "<h1>{% EMIT HTML VALUE missing %}</h1>");
+            check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", output);
+            Assert.AreEqual(1, check.ExitCode);
+            StringAssert.Contains(check.StandardError, "partial.html");
+            StringAssert.Contains(check.StandardError, "INCLUDE");
+            StringAssert.Contains(check.StandardError, "position 0");
+            Assert.AreEqual(original, File.ReadAllText(page));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Creates a mixed-format manifest using the repository kit and isolated source files.
+    /// </summary>
+    private static string CreateHtmlManifest(string directory)
+    {
+        var kit = Path.Combine(FindRepositoryRoot(), "Examples", "HtmlSite", "kit");
+        File.WriteAllText(Path.Combine(directory, "page.html"), "<h1>HTML</h1>");
+        File.WriteAllText(Path.Combine(directory, "page.md"), "# Markdown");
+        File.WriteAllText(Path.Combine(directory, "data.json"), "{}");
+        var manifest = new JsonObject
+        {
+            ["htmlKit"] = new JsonObject
+            {
+                ["shell"] = Path.Combine(kit, "shell.html"),
+                ["style"] = Path.Combine(kit, "site.css"),
+                ["script"] = Path.Combine(kit, "site.js")
+            },
+            ["documents"] = new JsonArray
+            {
+                new JsonObject { ["template"] = "page.html", ["data"] = "data.json", ["output"] = "sub/A & B.html", ["format"] = "html" },
+                new JsonObject { ["template"] = "page.md", ["data"] = "data.json", ["output"] = "guide.html", ["format"] = "markdown-to-html" },
+                new JsonObject { ["template"] = "page.md", ["data"] = "data.json", ["output"] = "notes.md", ["format"] = "markdown" }
+            }
+        };
+        var path = Path.Combine(directory, "manifest.json");
+        File.WriteAllText(path, manifest.ToJsonString());
+        return path;
+    }
+
+    /// <summary>
     /// Checks render with data while leaving both existing and absent outputs untouched.
     /// </summary>
     [TestMethod]

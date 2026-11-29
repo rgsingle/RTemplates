@@ -77,7 +77,7 @@
       "data": "data.json",
       "parameters": {
         "title": "Manifests",
-        "summary": "Build ordered Markdown document sets with shared data, imports, and generated navigation."
+        "summary": "Build ordered document sets with shared data, imports, and format-aware navigation."
       },
       "output": "manifests.md"
     },
@@ -98,6 +98,15 @@
         "summary": "Diagnose source, expression, context, dependency, and publication failures."
       },
       "output": "errors.md"
+    },
+    {
+      "template": "html-sites.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML sites",
+        "summary": "Render HTML templates and build standalone offline documentation sites."
+      },
+      "output": "html-sites.md"
     }
   ]
 }

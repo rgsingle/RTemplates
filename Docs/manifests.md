@@ -2,7 +2,7 @@
 
 # Manifests
 
-Build ordered Markdown document sets with shared data, imports, and generated navigation.
+Build ordered document sets with shared data, imports, and format-aware navigation.
 
 ## Manifest shape
 
@@ -12,7 +12,9 @@ A manifest contains an ordered `documents` array and optional `imports`. Each do
 
 Source paths are relative to the manifest. Output paths are constrained to the selected output directory. Parameters shallowly replace top-level data properties; nested values and arrays are replaced rather than merged.
 
-The builder parses, validates, and renders every document before writing. It rejects duplicate outputs, path overlaps, overwrite attempts, unknown fields, and duplicate JSON properties. It writes a generated `index.md` and previous/next navigation around each page in manifest order.
+The builder parses, validates, and renders every document before writing. It rejects duplicate outputs, path overlaps, source overwrite attempts, unknown fields, and duplicate JSON properties. It generates an index for each output format and previous/next navigation in manifest order. Existing output files may be overwritten unless they are source dependencies.
+
+An optional document `format` is `markdown`, `html`, or `markdown-to-html`. If omitted, the legacy Markdown behavior is retained for any output extension. Explicit `markdown` requires `.md`; the HTML formats require `.html`. HTML formats also require an `htmlKit` object containing `shell`, `style`, and `script` paths relative to the manifest. See [HTML sites](html-sites.md) for an example and its trust boundary.
 
 Use `rtemplates check manifest <manifest.json> --output <output-directory>` to perform the same validation and rendering without publishing. Specify the intended destination so conflicts are checked against the actual output paths. Check does not guarantee that later filesystem writes will succeed.
 

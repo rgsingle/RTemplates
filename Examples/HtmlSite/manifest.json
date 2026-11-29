@@ -1,0 +1,12 @@
+{
+  "htmlKit": {
+    "shell": "kit/shell.html",
+    "style": "kit/site.css",
+    "script": "kit/site.js"
+  },
+  "documents": [
+    { "template": "pages/intro.html", "data": "data.json", "output": "intro.html", "format": "html" },
+    { "template": "pages/guide.md", "data": "data.json", "output": "guides/guide.html", "format": "markdown-to-html" },
+    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md", "format": "markdown" }
+  ]
+}
