@@ -1,0 +1,26 @@
+{% INCLUDE "partials/page-header.md" %}
+## Syntax
+
+`INCLUDE` requires a double-quoted path and optionally accepts `WITH source [AS target]` mappings separated by commas. The path is relative to the template containing the statement.
+
+## Behavior
+
+Without `WITH`, the included template sees the complete current context. With `WITH`, it sees only the listed variables. A missing mapped source is an error. Includes can be nested and used inside conditions and loops.
+
+## Scope
+
+Mapped values are placed in a child dictionary under the source name or its alias. Other variables are not inherited in that mode, and included rendering never mutates its caller.
+
+## Minimal example
+
+```text
+{{ statementOpen }} INCLUDE "partials/profile.md" WITH user AS person, heading {{ statementEnd }}
+```
+
+## Example sources
+
+- [Index-page include](../Examples/Templates/index.md)
+- [Shared header partial](../Examples/Templates/partials/header.md)
+- [Conditional warning include](../Examples/Templates/chapters/deployment.md)
+- [Warning partial](../Examples/Templates/partials/warning.md)
+- [This page's source template](../Examples/Templates/Docs/includes.md)

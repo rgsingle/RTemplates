@@ -1,0 +1,9 @@
+{
+  "projectName": "RTemplates",
+  "statementOpen": "{%",
+  "statementEnd": "%}",
+  "expressionOpen": "{{",
+  "expressionEnd": "}}",
+  "commentOpen": "{#",
+  "commentEnd": "#}"
+}
