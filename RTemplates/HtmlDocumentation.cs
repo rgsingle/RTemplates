@@ -39,7 +39,14 @@ internal sealed class HtmlDocumentation
     /// <summary>
     /// Converts the fragment if needed, builds a static table of contents, and fills the shell.
     /// </summary>
-    public string Render(string title, string content, bool markdown, string top, string bottom)
+    public string Render(
+        string title,
+        string content,
+        bool markdown,
+        string top,
+        string bottom,
+        string outputPath,
+        IReadOnlyDictionary<string, string> markdownPages)
     {
         if (markdown)
             content = Markdown.ToHtml(content, MarkdownPipeline);
@@ -48,6 +55,16 @@ internal sealed class HtmlDocumentation
         var document = parser.ParseDocument("<!doctype html><html><body></body></html>");
         var body = document.Body!;
         body.InnerHtml = content;
+        if (markdown)
+        {
+            foreach (var link in body.QuerySelectorAll("a[href]"))
+            {
+                var href = link.GetAttribute("href")!;
+                var rewritten = RewriteMarkdownLink(href, outputPath, markdownPages);
+                if (rewritten != null)
+                    link.SetAttribute("href", rewritten);
+            }
+        }
         var headings = body.QuerySelectorAll("h1, h2, h3, h4, h5, h6");
         var headingSet = headings.ToHashSet();
         var reserved = new HashSet<string>(StringComparer.Ordinal) { "main" };
@@ -129,6 +146,35 @@ internal sealed class HtmlDocumentation
                 pendingDash = true;
         }
         return result.Length == 0 ? "section" : result.ToString();
+    }
+
+    /// <summary>
+    /// Rewrites local Markdown links only when the manifest publishes a matching HTML page.
+    /// </summary>
+    private static string? RewriteMarkdownLink(
+        string href, string outputPath, IReadOnlyDictionary<string, string> markdownPages)
+    {
+        if (href.StartsWith("/", StringComparison.Ordinal) ||
+            href.StartsWith("\\", StringComparison.Ordinal) ||
+            Uri.TryCreate(href, UriKind.Absolute, out _))
+            return null;
+
+        var suffixPosition = href.IndexOfAny(new[] { '?', '#' });
+        var pathPart = suffixPosition < 0 ? href : href[..suffixPosition];
+        if (pathPart.Length == 0 ||
+            !string.Equals(Path.GetExtension(pathPart), ".md", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var target = Path.GetFullPath(
+            Uri.UnescapeDataString(pathPart),
+            Path.GetDirectoryName(outputPath)!);
+        if (!markdownPages.TryGetValue(target, out var htmlPath))
+            return null;
+
+        var relativePath = Path.GetRelativePath(Path.GetDirectoryName(outputPath)!, htmlPath).Replace('\\', '/');
+        var escapedPath = string.Join("/", relativePath.Split('/').Select(segment =>
+            segment is "." or ".." ? segment : Uri.EscapeDataString(segment)));
+        return escapedPath + (suffixPosition < 0 ? "" : href[suffixPosition..]);
     }
 
     /// <summary>Forms one shell replacement marker.</summary>

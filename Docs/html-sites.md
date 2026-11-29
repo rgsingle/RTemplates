@@ -20,15 +20,15 @@ The [complete page](../Examples/HtmlSite/single.html) includes a [partial](../Ex
 rtemplates build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) mixes HTML fragments, Markdown converted to HTML, and Markdown output:
+Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) mixes HTML fragments, Markdown converted to HTML, and Markdown output, and includes every project documentation page:
 
 ```json
 {
-  "htmlKit": {
-    "shell": "kit/shell.html",
-    "style": "kit/site.css",
-    "script": "kit/site.js"
-  },
+  "files": [
+    { "source": "../../HtmlKit/shell.html", "output": "HtmlKit/shell.html" },
+    { "source": "../../HtmlKit/site.css", "output": "HtmlKit/site.css" },
+    { "source": "../../HtmlKit/site.js", "output": "HtmlKit/site.js" }
+  ],
   "documents": [
     { "template": "pages/intro.html", "data": "data.json", "output": "intro.html", "format": "html" },
     { "template": "pages/guide.md", "data": "data.json", "output": "guide.html", "format": "markdown-to-html" },
@@ -37,13 +37,38 @@ Open `Examples/Output/index.html` directly in a browser. The [example manifest](
 }
 ```
 
-Paths in the manifest, including kit paths, are relative to the manifest; output paths are relative to the output directory. The `html` template renders a body fragment, not a complete document. The `markdown-to-html` template is rendered first and then converted, with raw HTML disabled. An omitted format retains legacy Markdown navigation, even for an output with another extension. A specified `markdown` format requires `.md`; the HTML formats require `.html`.
+The top-level [HTML Kit](../HtmlKit/README.md) is a reusable subproject. Its `files` entries both copy the three assets byte-for-byte into the output and supply the shell, CSS, and JavaScript embedded in each generated HTML page. HTML manifests use the reserved destinations `HtmlKit/shell.html`, `HtmlKit/site.css`, and `HtmlKit/site.js`; `files` accepts any other existing source file as well. Manifests previously using an `htmlKit` object must move those sources into `files` entries at the reserved destinations.
 
-The kit wraps HTML fragments in its [shell](../Examples/HtmlSite/kit/shell.html) and embeds the [CSS](../Examples/HtmlSite/kit/site.css) and [JavaScript](../Examples/HtmlSite/kit/site.js) directly in every HTML file, including the HTML index. The shell must contain each of the `TITLE`, `STYLE`, `SCRIPT`, `TOP`, `TOC`, `CONTENT`, and `BOTTOM` markers exactly once in the `<!-- RTEMPLATES:NAME -->` form. CSS containing a closing `style` tag and JavaScript containing a closing `script` tag are rejected. Assets are read as plain text, not template sources.
+Source paths in the manifest are relative to the manifest; output paths are relative to the output directory. The `html` template renders a body fragment, not a complete document. The `markdown-to-html` template is rendered first and then converted, with raw HTML disabled. An omitted format retains legacy Markdown navigation, even for an output with another extension. A specified `markdown` format requires `.md`; the HTML formats require `.html`.
+
+The kit wraps HTML fragments in its [shell](../HtmlKit/shell.html) and embeds the [CSS](../HtmlKit/site.css) and [JavaScript](../HtmlKit/site.js) directly in every HTML file, including the HTML index. The shell must contain each of the `TITLE`, `STYLE`, `SCRIPT`, `TOP`, `TOC`, `CONTENT`, and `BOTTOM` markers exactly once in the `<!-- RTEMPLATES:NAME -->` form. CSS containing a closing `style` tag and JavaScript containing a closing `script` tag are rejected. Assets are read as plain text, not template sources.
 
 The HTML table of contents lists nonempty headings in source order as a flat list. Valid unique heading IDs are retained except `main`, which is reserved for the shell; missing, invalid or duplicate IDs receive deterministic unique IDs. Empty headings are omitted from the table. Give explicitly linked headings unique IDs: links to duplicate IDs cannot unambiguously identify a target. Both indexes and previous/next links include all documents in manifest order; browsers may display linked Markdown as plain text. Links are relative to each output file.
 
 The shell and styles include semantic navigation, keyboard focus, a skip link, and print styling. Content and navigation work without JavaScript. The kit makes no network requests; authors are responsible for any links, images, fonts, scripts, or styles they add.
+
+## Sequential procedures
+
+Use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
+
+```html
+<section class="procedure" data-procedure aria-labelledby="procedure-title">
+  <h2 id="procedure-title">Inspection</h2>
+  <ol>
+    <li data-procedure-step>
+      <h3 tabindex="-1">Step 1: Check the setup</h3>
+      <p>Verify the setup against the approved work instructions.</p>
+      <label><input type="checkbox" data-step-confirm> I confirmed the expected result.</label>
+    </li>
+    <li data-procedure-step>
+      <h3 tabindex="-1">Step 2: Record the result</h3>
+      <label>Observed reading <input type="text" inputmode="decimal"></label>
+    </li>
+  </ol>
+</section>
+```
+
+The kit adds a progress announcement and a **Next step** button, disables it until the current step's confirmation is checked, and moves focus to each new step. The final control becomes **Finish procedure**. Without JavaScript, the complete ordered procedure remains visible. Print styling reveals every step and hides the interactive controls. Input values stay in the current page; the kit does not submit or persist procedure records. See the [complete engineering inspection example](../Examples/HtmlSite/pages/procedure.html).
 
 ## Trust and template delimiters
 
@@ -55,7 +80,8 @@ For manifests producing HTML, output/dependency conflict checks compare normaliz
 
 ## Example sources
 
-- [HTML site and kit](../Examples/HtmlSite)
+- [Complete HTML site and documentation example](../Examples/HtmlSite)
+- [Standalone HTML Kit](../HtmlKit/README.md)
 - [Manifest reference](manifests.md)
 - [This page's source template](../Examples/Templates/Docs/html-sites.md)
 

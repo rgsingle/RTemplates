@@ -698,6 +698,134 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies manifest files are copied byte-for-byte and checked without publishing.
+    /// </summary>
+    [TestMethod]
+    public void ManifestFilesCopyArbitraryBytesAndCheckWithoutPublishing()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
+            var sourcePath = Path.Combine(directory, "asset.bin");
+            var originalBytes = new byte[] { 0, 1, 0x7f, 0x80, 0xff };
+            File.WriteAllBytes(sourcePath, originalBytes);
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["files"] = new JsonArray
+            {
+                new JsonObject { ["source"] = "asset.bin", ["output"] = "assets/asset.bin" }
+            };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var outputDirectory = Path.Combine(directory, "published");
+            var check = RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", outputDirectory);
+            Assert.AreEqual(0, check.ExitCode, check.StandardError);
+            Assert.IsFalse(Directory.Exists(outputDirectory));
+
+            var build = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(0, build.ExitCode, build.StandardError);
+            CollectionAssert.AreEqual(originalBytes, File.ReadAllBytes(Path.Combine(outputDirectory, "assets", "asset.bin")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies copied file outputs obey output-root, collision, and source-protection rules.
+    /// </summary>
+    [TestMethod]
+    public void ManifestFilesRejectUnsafeAndConflictingPaths()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
+            File.WriteAllText(Path.Combine(directory, "asset.txt"), "asset");
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+
+            manifest["files"] = new JsonArray
+            {
+                new JsonObject { ["source"] = "asset.txt", ["output"] = "../outside.txt" }
+            };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "must stay inside the output directory");
+            Assert.IsFalse(File.Exists(Path.Combine(directory, "outside.txt")));
+
+            manifest["files"] = new JsonArray
+            {
+                new JsonObject { ["source"] = "asset.txt", ["output"] = "page.md" }
+            };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Duplicate output path");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            manifest["files"] = new JsonArray
+            {
+                new JsonObject { ["source"] = "asset.txt", ["output"] = "Templates/0.md" }
+            };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            result = RunCliFromDirectory(directory, "build", manifestPath, "--output", directory);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "manifest source files");
+            Assert.AreEqual("Document", File.ReadAllText(Path.Combine(directory, "Templates", "0.md")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies malformed copied-file entries and missing sources fail before publication.
+    /// </summary>
+    [TestMethod]
+    public void ManifestFilesRejectMalformedDefinitionsAndMissingSources()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            var outputDirectory = Path.Combine(directory, "published");
+
+            manifest["files"] = JsonValue.Create("not an array");
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "property 'files' must be an array");
+
+            manifest["files"] = new JsonArray
+            {
+                new JsonObject { ["source"] = "asset.txt", ["output"] = "asset.txt", ["unknown"] = true }
+            };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Unrecognized manifest file at position 0 property 'unknown'");
+
+            manifest["files"] = new JsonArray
+            {
+                new JsonObject { ["source"] = "missing.txt", ["output"] = "asset.txt" }
+            };
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Source file for manifest file at position 0 was not found");
+            Assert.IsFalse(Directory.Exists(outputDirectory));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies manifest output cannot overwrite a nested include dependency.
     /// </summary>
     [TestMethod]
@@ -1085,6 +1213,58 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies the example site contains a standalone HTML page for every project documentation topic.
+    /// </summary>
+    [TestMethod]
+    public void ExampleHtmlSiteBuildsFullProjectDocumentation()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = Path.Combine(FindRepositoryRoot(), "Examples", "HtmlSite", "manifest.json");
+            var outputDirectory = Path.Combine(directory, "published");
+            var result = RunCliFromDirectory(directory, "build", manifest, "--output", outputDirectory);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            foreach (var page in new[]
+            {
+                "getting-started", "expressions", "comments-and-whitespace", "conditionals", "for-loops",
+                "foreach-loops", "includes", "reusable-procedures", "manifests", "cli", "errors", "html-sites"
+            })
+                Assert.IsTrue(File.Exists(Path.Combine(outputDirectory, "docs", page + ".html")), page);
+
+            var manifestPage = File.ReadAllText(Path.Combine(outputDirectory, "docs", "manifests.html"));
+            StringAssert.Contains(manifestPage, "Copied-file outputs participate in the same collision");
+            StringAssert.Contains(manifestPage, "href=\"html-sites.html\"");
+            Assert.IsTrue(File.Exists(Path.Combine(outputDirectory, "HtmlKit", "shell.html")));
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(FindRepositoryRoot(), "HtmlKit", "site.css")),
+                File.ReadAllBytes(Path.Combine(outputDirectory, "HtmlKit", "site.css")));
+
+            var procedurePage = File.ReadAllText(Path.Combine(outputDirectory, "procedures", "inspection.html"));
+            StringAssert.Contains(procedurePage, "data-procedure-step");
+            StringAssert.Contains(procedurePage, "data-step-confirm");
+            StringAssert.Contains(procedurePage, "setAttribute(\"aria-live\", \"polite\")");
+            StringAssert.Contains(procedurePage, "DOMContentLoaded");
+            StringAssert.Contains(procedurePage, "button.disabled = confirmation !== null && !confirmation.checked;");
+            StringAssert.Contains(procedurePage, ".focus()");
+            StringAssert.Contains(procedurePage, "Next step");
+            StringAssert.Contains(procedurePage, "Finish procedure");
+            StringAssert.Contains(procedurePage, "display: list-item !important");
+            foreach (var step in new[]
+            {
+                "Step 1: Identify the instrument",
+                "Step 2: Inspect the setup",
+                "Step 3: Record a reference reading",
+                "Step 4: Record the disposition"
+            })
+                StringAssert.Contains(procedurePage, step);
+            Assert.IsFalse(procedurePage.Contains("class=\"procedure-step\" hidden", StringComparison.Ordinal));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
     /// Verifies invalid HTML configurations and collisions fail before writing any outputs.
     /// </summary>
     [TestMethod]
@@ -1133,7 +1313,7 @@ public class RTemplatesCliTests
             var manifest = JsonNode.Parse(File.ReadAllText(path))!;
             var script = Path.Combine(directory, "script.js");
             File.WriteAllText(script, "const text = '</script>';");
-            manifest["htmlKit"]!["script"] = script;
+            manifest["files"]![2]!["source"] = script;
             File.WriteAllText(path, manifest.ToJsonString());
             var result = RunManifestBuild(directory, path);
             Assert.AreEqual(1, result.ExitCode);
@@ -1142,7 +1322,7 @@ public class RTemplatesCliTests
 
             var shell = Path.Combine(directory, "shell.html");
             File.WriteAllText(shell, "<html></html>");
-            manifest["htmlKit"]!["shell"] = shell;
+            manifest["files"]![0]!["source"] = shell;
             File.WriteAllText(path, manifest.ToJsonString());
             result = RunManifestBuild(directory, path);
             Assert.AreEqual(1, result.ExitCode);
@@ -1174,13 +1354,54 @@ public class RTemplatesCliTests
 
             var style = Path.Combine(directory, "style.html");
             File.WriteAllText(style, "body { color: black; }");
-            manifest["htmlKit"]!["style"] = style;
+            manifest["files"]![1]!["source"] = style;
             documents[0]!["output"] = "STYLE.html";
             File.WriteAllText(path, manifest.ToJsonString());
             result = RunCliFromDirectory(directory, "build", path, "--output", directory);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "manifest source files");
             Assert.AreEqual("body { color: black; }", File.ReadAllText(style));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies HTML output requires the reserved kit files and no longer accepts htmlKit configuration.
+    /// </summary>
+    [TestMethod]
+    public void HtmlManifestRequiresKitFilesAndRejectsHtmlKitConfiguration()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var path = CreateHtmlManifest(directory);
+            var manifest = JsonNode.Parse(File.ReadAllText(path)!);
+            manifest!["files"]!.AsArray().RemoveAt(0);
+            File.WriteAllText(path, manifest.ToJsonString());
+
+            var result = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "HtmlKit/shell.html");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            manifest["files"]!.AsArray().Insert(0, new JsonObject
+            {
+                ["source"] = Path.Combine(FindRepositoryRoot(), "HtmlKit", "shell.html"),
+                ["output"] = "HtmlKit/shell.html"
+            });
+            manifest["htmlKit"] = new JsonObject
+            {
+                ["shell"] = "HtmlKit/shell.html",
+                ["style"] = "HtmlKit/site.css",
+                ["script"] = "HtmlKit/site.js"
+            };
+            File.WriteAllText(path, manifest.ToJsonString());
+
+            result = RunManifestBuild(directory, path);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "htmlKit");
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
         }
         finally { DeleteTestDirectory(directory); }
     }
@@ -1334,17 +1555,17 @@ public class RTemplatesCliTests
     /// </summary>
     private static string CreateHtmlManifest(string directory)
     {
-        var kit = Path.Combine(FindRepositoryRoot(), "Examples", "HtmlSite", "kit");
+        var kit = Path.Combine(FindRepositoryRoot(), "HtmlKit");
         File.WriteAllText(Path.Combine(directory, "page.html"), "<h1>HTML</h1>");
         File.WriteAllText(Path.Combine(directory, "page.md"), "# Markdown");
         File.WriteAllText(Path.Combine(directory, "data.json"), "{}");
         var manifest = new JsonObject
         {
-            ["htmlKit"] = new JsonObject
+            ["files"] = new JsonArray
             {
-                ["shell"] = Path.Combine(kit, "shell.html"),
-                ["style"] = Path.Combine(kit, "site.css"),
-                ["script"] = Path.Combine(kit, "site.js")
+                new JsonObject { ["source"] = Path.Combine(kit, "shell.html"), ["output"] = "HtmlKit/shell.html" },
+                new JsonObject { ["source"] = Path.Combine(kit, "site.css"), ["output"] = "HtmlKit/site.css" },
+                new JsonObject { ["source"] = Path.Combine(kit, "site.js"), ["output"] = "HtmlKit/site.js" }
             },
             ["documents"] = new JsonArray
             {

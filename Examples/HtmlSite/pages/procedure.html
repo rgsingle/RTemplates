@@ -1,0 +1,57 @@
+<h1>Inspection procedure walkthrough</h1>
+<p>This sample shows a single-page procedure with an ordered checklist, expected results, record fields, and a confirmation gate before advancing.</p>
+<p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings.</p>
+
+<section class="procedure" data-procedure aria-labelledby="inspection-title">
+  <h2 id="inspection-title">Bench instrument inspection</h2>
+  <p>Complete each step in order. Confirm each result to enable the next step.</p>
+  <ol class="procedure-steps">
+    <li class="procedure-step" data-procedure-step>
+      <h3 tabindex="-1">Step 1: Identify the instrument</h3>
+      <p>Check that the instrument and work order match before testing.</p>
+      <ul>
+        <li>Compare the asset label with the work order.</li>
+        <li>Confirm the instrument is within its inspection interval.</li>
+      </ul>
+      <label>Asset or work-order reference
+        <input type="text" name="asset-reference" autocomplete="off">
+      </label>
+      <label class="procedure-confirmation">
+        <input type="checkbox" data-step-confirm>
+        I confirmed the instrument identity and inspection interval.
+      </label>
+    </li>
+    <li class="procedure-step" data-procedure-step>
+      <h3 tabindex="-1">Step 2: Inspect the setup</h3>
+      <p>Visually inspect the instrument, leads, and approved test setup for damage or loose connections.</p>
+      <p><strong>Expected result:</strong> The equipment is intact and the setup matches the approved work instructions.</p>
+      <label class="procedure-confirmation">
+        <input type="checkbox" data-step-confirm>
+        I inspected the setup and it meets the expected result.
+      </label>
+    </li>
+    <li class="procedure-step" data-procedure-step>
+      <h3 tabindex="-1">Step 3: Record a reference reading</h3>
+      <p>Using the approved reference source and settings, take the reading specified by the work order.</p>
+      <label>Observed reading and units
+        <input type="text" name="observed-reading" inputmode="decimal" autocomplete="off">
+      </label>
+      <p><strong>Expected result:</strong> The reading is stable and within the approved acceptance range.</p>
+      <label class="procedure-confirmation">
+        <input type="checkbox" data-step-confirm>
+        I recorded the reading and checked it against the acceptance range.
+      </label>
+    </li>
+    <li class="procedure-step" data-procedure-step>
+      <h3 tabindex="-1">Step 4: Record the disposition</h3>
+      <p>Document the result in the authorized work record and follow the approved process for any out-of-range result.</p>
+      <label>Disposition or work-record reference
+        <input type="text" name="disposition" autocomplete="off">
+      </label>
+      <label class="procedure-confirmation">
+        <input type="checkbox" data-step-confirm>
+        I recorded the disposition and completed the work-order checks.
+      </label>
+    </li>
+  </ol>
+</section>
