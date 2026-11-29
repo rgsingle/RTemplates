@@ -29,6 +29,8 @@ Missing files produce `FileNotFoundException`. Circular include/import graphs an
 
 The CLI prints failures to standard error and exits nonzero. Check entry paths against the working directory and include/import paths against their containing source. Manifest builds reject overlapping sources and destinations before publication.
 
+The `check` commands report the first validation or render failure without publishing output. Manifest check errors during compilation or rendering identify the document and preserve the underlying message. A successful check only covers the supplied data and cannot guarantee a later write will succeed.
+
 ## Example sources
 
 - [Reusable procedure validation examples](../Examples/Templates/procedures/common.md)

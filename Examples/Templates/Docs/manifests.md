@@ -9,6 +9,8 @@ Source paths are relative to the manifest. Output paths are constrained to the s
 
 The builder parses, validates, and renders every document before writing. It rejects duplicate outputs, path overlaps, overwrite attempts, unknown fields, and duplicate JSON properties. It writes a generated `index.md` and previous/next navigation around each page in manifest order.
 
+Use `rtemplates check manifest <manifest.json> --output <output-directory>` to perform the same validation and rendering without publishing. Specify the intended destination so conflicts are checked against the actual output paths. Check does not guarantee that later filesystem writes will succeed.
+
 ## Scope and layout
 
 Use one entry template and one data file per final page. Keep shared fragments in partials and path-specific includes relative to each template. Publication is not an atomic filesystem transaction: a write failure can leave some files updated.
