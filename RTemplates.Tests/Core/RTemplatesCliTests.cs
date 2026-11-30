@@ -112,6 +112,141 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies YAML mappings, sequences, and typed scalar values render through standalone data loading.
+    /// </summary>
+    [TestMethod]
+    public void RenderLoadsNestedYamlAndConvertsScalarTypes()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var templatePath = Path.Combine(directory, "yaml.txt");
+            var dataPath = Path.Combine(directory, "data.yml");
+            var outputPath = Path.Combine(directory, "yaml-output.txt");
+            File.WriteAllText(templatePath,
+                "{{ person[\"name\"] }}|{{ steps[0] }}|{{ records[0][\"name\"] }}|" +
+                "{% IF active %}enabled{% ELSE %}disabled{% ENDIF %}|" +
+                "{% EMIT FORMAT \"N2\" VALUE amount %}");
+            File.WriteAllText(dataPath,
+                "person:\n  name: \"Ada Lovelace\"\nsteps:\n  - build\n  - ship\n" +
+                "records:\n  - name: compile\n    complete: true\nactive: true\namount: 12.5\n");
+
+            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.AreEqual("Ada Lovelace|build|compile|enabled|12.50", File.ReadAllText(outputPath));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies a JSON manifest can reference YAML data during both check and build.
+    /// </summary>
+    [TestMethod]
+    public void ManifestBuildAndCheckLoadYamlData()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifestPath = CreateManifest(directory,
+                new ManifestEntry("{{ person[\"name\"] }}|{{ steps[1] }}", "page.md"));
+            File.WriteAllText(Path.Combine(directory, "Data", "content.yaml"),
+                "person:\n  name: Grace\nsteps:\n  - draft\n  - publish\n");
+            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            manifest["documents"]![0]!["data"] = "Data/content.yaml";
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var check = RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", "published");
+            Assert.AreEqual(0, check.ExitCode, check.StandardError);
+            Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+
+            var build = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(0, build.ExitCode, build.StandardError);
+            Assert.AreEqual("Grace|publish", File.ReadAllText(Path.Combine(directory, "published", "page.md")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies malformed YAML reports its source location.
+    /// </summary>
+    [TestMethod]
+    public void RenderRejectsMalformedYamlWithSourceLocation()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var templatePath = TestFile("Simple.txt");
+            var dataPath = Path.Combine(directory, "malformed.yaml");
+            File.WriteAllText(dataPath, "name: Ada\n  extra: wrong\n");
+
+            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "malformed.yaml");
+            StringAssert.Contains(result.StandardError, "line 2");
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies unsupported YAML flow collections fail instead of being treated as strings.
+    /// </summary>
+    [TestMethod]
+    public void RenderRejectsUnsupportedYamlFlowCollections()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var templatePath = TestFile("Simple.txt");
+            var dataPath = Path.Combine(directory, "flow.yaml");
+            File.WriteAllText(dataPath, "items: [one, two]\n");
+
+            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "Flow collections are not supported");
+            StringAssert.Contains(result.StandardError, "line 1");
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies data files with extensions other than JSON and YAML are rejected.
+    /// </summary>
+    [TestMethod]
+    public void RenderRejectsUnsupportedDataFileExtensions()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var dataPath = Path.Combine(directory, "data.txt");
+            File.WriteAllText(dataPath, "{}");
+
+            var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", dataPath);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "unsupported extension");
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Renders a FOREACH source through nested objects and arrays loaded from JSON.
     /// </summary>
     [TestMethod]
@@ -336,7 +471,7 @@ public class RTemplatesCliTests
             var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", "--output", "page.md");
 
             Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "--data requires a JSON file path");
+            StringAssert.Contains(result.StandardError, "--data requires a JSON or YAML file path");
         }
         finally
         {

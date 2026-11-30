@@ -1,12 +1,12 @@
 using System.Text.Json;
 
 /// <summary>
-/// Loads JSON objects into expression contexts and applies supported manifest specialization values.
+/// Loads supported data files into expression contexts and applies manifest parameter overlays.
 /// </summary>
-internal static class JsonContextLoader
+internal static class DataContextLoader
 {
     /// <summary>
-    /// Loads a top-level JSON object and optionally replaces top-level values with manifest parameters.
+    /// Loads a top-level JSON or YAML mapping and optionally overlays manifest parameters.
     /// </summary>
     public static Dictionary<string, object?> Load(string? dataFile, JsonElement? parameters = null)
     {
@@ -15,12 +15,21 @@ internal static class JsonContextLoader
             return context;
 
         var fullPath = Path.GetFullPath(dataFile);
-        using var document = JsonDocument.Parse(File.ReadAllText(fullPath));
-        if (document.RootElement.ValueKind != JsonValueKind.Object)
-            throw new JsonException($"JSON data file '{dataFile}' must contain a top-level object.");
-
-        foreach (var property in document.RootElement.EnumerateObject())
-            context[property.Name] = ConvertJsonValue(property.Value);
+        var extension = Path.GetExtension(fullPath);
+        if (string.Equals(extension, ".yaml", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(extension, ".yml", StringComparison.OrdinalIgnoreCase))
+        {
+            context = YamlContextDeserializer.Load(fullPath);
+        }
+        else if (string.Equals(extension, ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            context = LoadJson(fullPath, dataFile);
+        }
+        else
+        {
+            throw new NotSupportedException(
+                $"Data file '{dataFile}' has an unsupported extension. Use '.json', '.yaml', or '.yml'.");
+        }
 
         if (parameters.HasValue)
             ApplyParameters(context, parameters.Value);
@@ -29,9 +38,24 @@ internal static class JsonContextLoader
     }
 
     /// <summary>
+    /// Loads JSON values into the CLR shapes understood by the template expression engine.
+    /// </summary>
+    private static Dictionary<string, object?> LoadJson(string fullPath, string dataFile)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(fullPath));
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            throw new JsonException($"JSON data file '{dataFile}' must contain a top-level object.");
+
+        var context = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var property in document.RootElement.EnumerateObject())
+            context[property.Name] = ConvertJsonValue(property.Value);
+        return context;
+    }
+
+    /// <summary>
     /// Applies a manifest parameters object as a shallow, deterministic context overlay.
     /// </summary>
-    internal static void ApplyParameters(
+    private static void ApplyParameters(
         IDictionary<string, object?> context,
         JsonElement parameters)
     {
@@ -45,7 +69,7 @@ internal static class JsonContextLoader
     /// <summary>
     /// Converts JSON values into the CLR shapes understood by the template expression engine.
     /// </summary>
-    internal static object? ConvertJsonValue(JsonElement value)
+    private static object? ConvertJsonValue(JsonElement value)
     {
         return value.ValueKind switch
         {
