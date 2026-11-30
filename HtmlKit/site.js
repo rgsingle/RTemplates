@@ -128,7 +128,7 @@ function downloadProcedureCsv(steps, status) {
 }
 
 /** Updates the status and confirmation state for the currently visible step. */
-function updateProcedureControls(steps, position, button, status) {
+function updateProcedureControls(steps, position, button, previous, status, completed) {
   const step = steps[position];
   const confirmation = step.querySelector("[data-step-confirm]");
   const result = readProcedureResult(step);
@@ -136,17 +136,21 @@ function updateProcedureControls(steps, position, button, status) {
 
   if (message)
     message.textContent = `Result: ${result === "not-applicable" ? "not applicable" : result}`;
-  button.disabled = (confirmation !== null && !confirmation.checked) || result === "incomplete";
-  button.textContent = position === steps.length - 1 ? "Finish procedure" : "Next step";
-  status.textContent = `Step ${position + 1} of ${steps.length}: ${step.querySelector("h3").textContent}`;
+  if (previous)
+    previous.disabled = position === 0;
+  const finished = completed && position === steps.length - 1;
+  button.disabled = finished || (confirmation !== null && !confirmation.checked) || result === "incomplete";
+  button.textContent = finished ? "Procedure complete" : position === steps.length - 1 ? "Finish procedure" : "Next step";
+  status.textContent = finished ? `Procedure complete. All ${steps.length} steps finished.` :
+    `Step ${position + 1} of ${steps.length}: ${step.querySelector("h3").textContent}`;
 }
 
 /** Shows one procedure step and optionally moves keyboard focus to its heading. */
-function showProcedureStep(steps, position, button, status, moveFocus) {
+function showProcedureStep(steps, position, button, previous, status, completed, moveFocus) {
   steps.forEach((step, index) => {
     step.hidden = index !== position;
   });
-  updateProcedureControls(steps, position, button, status);
+  updateProcedureControls(steps, position, button, previous, status, completed);
   if (moveFocus)
     steps[position].querySelector("h3").focus();
 }
@@ -154,7 +158,7 @@ function showProcedureStep(steps, position, button, status, moveFocus) {
 /** Adds sequential controls while leaving every step visible until enhancement succeeds. */
 function initializeProcedure(procedure) {
   const steps = Array.from(procedure.querySelectorAll("[data-procedure-step]"));
-  if (steps.length < 2)
+  if (steps.length === 0)
     return;
 
   const error = steps.map(validateProcedureStep).find(message => message !== null);
@@ -180,6 +184,18 @@ function initializeProcedure(procedure) {
   button.type = "button";
   button.className = "procedure-next";
   let completed = false;
+  let previous = null;
+  if (steps.length > 1) {
+    previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "procedure-previous";
+    previous.textContent = "Previous step";
+    previous.addEventListener("click", () => {
+      const position = steps.findIndex(step => !step.hidden);
+      if (position > 0)
+        showProcedureStep(steps, position - 1, button, previous, status, completed, true);
+    });
+  }
   button.addEventListener("click", () => {
     const position = steps.findIndex(step => !step.hidden);
     if (position < 0 || button.disabled)
@@ -187,13 +203,11 @@ function initializeProcedure(procedure) {
 
     if (position === steps.length - 1) {
       completed = true;
-      status.textContent = `Procedure complete. All ${steps.length} steps finished.`;
-      button.textContent = "Procedure complete";
-      button.disabled = true;
+      updateProcedureControls(steps, position, button, previous, status, completed);
       return;
     }
 
-    showProcedureStep(steps, position + 1, button, status, true);
+    showProcedureStep(steps, position + 1, button, previous, status, completed, true);
   });
 
   const exportButton = document.createElement("button");
@@ -218,7 +232,7 @@ function initializeProcedure(procedure) {
       confirmation.addEventListener("change", () => {
         completed = false;
         if (!step.hidden)
-          updateProcedureControls(steps, index, button, status);
+          updateProcedureControls(steps, index, button, previous, status, completed);
       });
     step.querySelectorAll("input[name], select[name], textarea[name], [data-result-choice], [data-result-reading], [data-result-not-applicable]")
       .forEach(control => {
@@ -232,20 +246,23 @@ function initializeProcedure(procedure) {
             confirmation.checked = false;
           completed = false;
           if (!step.hidden)
-            updateProcedureControls(steps, index, button, status);
+            updateProcedureControls(steps, index, button, previous, status, completed);
         };
         control.addEventListener("input", changed);
         control.addEventListener("change", changed);
       });
   });
 
-  controls.append(status, button, exportButton, exportStatus);
+  controls.append(status);
+  if (previous)
+    controls.append(previous);
+  controls.append(button, exportButton, exportStatus);
   procedure.append(controls);
   procedure.classList.add("procedure-enhanced");
-  showProcedureStep(steps, 0, button, status, false);
+  showProcedureStep(steps, 0, button, previous, status, completed, false);
 }
 
-/** Initializes procedures after the shell's inline script can see the page body. */
+/** Initializes procedures after the page body is available. */
 function initializeProcedures() {
   document.querySelectorAll("[data-procedure]").forEach(initializeProcedure);
 }

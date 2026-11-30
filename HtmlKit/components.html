@@ -1,3 +1,19 @@
+{# Reusable head metadata shared by complete pages. #}
+{% DEFINE "html_metadata" WITH title %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% EMIT HTML VALUE title %}</title>
+{% ENDDEFINE %}
+{# Local stylesheet and script links, relative to the generated page. #}
+{% DEFINE "html_site_assets" WITH stylesheet, script %}
+  <link rel="stylesheet" href="{% EMIT HTML VALUE stylesheet %}">
+  <script defer src="{% EMIT HTML VALUE script %}"></script>
+{% ENDDEFINE %}
+{# Keyboard shortcut to the page's main content. #}
+{% DEFINE "html_skip_link" %}
+  <a class="skip-link" href="#main">Skip to content</a>
+{% ENDDEFINE %}
+{# Render one data-driven procedure step. #}
 {% DEFINE "html_procedure_step" WITH step, position, kind, details %}
     <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ENDIF %}>
       <h3 tabindex="-1">Step {{ position + 1 }}: {% EMIT HTML VALUE step["title"] %}</h3>
@@ -36,6 +52,7 @@
       </label>
     </li>
 {% ENDDEFINE %}
+{# Render a complete data-driven procedure. #}
 {% DEFINE "html_procedure" WITH procedure %}
 <section class="procedure" data-procedure aria-labelledby="{% EMIT HTML VALUE procedure["id"] %}">
   <h2 id="{% EMIT HTML VALUE procedure["id"] %}">{% EMIT HTML VALUE procedure["title"] %}</h2>

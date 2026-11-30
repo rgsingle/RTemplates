@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const os = require("node:os");
+const { spawnSync } = require("node:child_process");
+const { pathToFileURL } = require("node:url");
 
 /** Provides the DOM operations used by the procedure controls. */
 class Element {
@@ -100,7 +103,12 @@ function initialize(context, steps) {
   procedure.querySelectorAll = () => steps;
   context.initializeProcedure(procedure);
   const controls = procedure.children.find(child => child.className === "procedure-controls");
-  return { procedure, controls, status: controls && controls.children[0], next: controls && controls.children[1], exportButton: controls && controls.children[2] };
+  const find = name => controls && controls.children.find(child => child.className === name);
+  return {
+    procedure, controls, status: find("procedure-progress"), previous: find("procedure-previous"),
+    next: find("procedure-next"), exportButton: find("procedure-export"),
+    exportStatus: controls && controls.children[controls.children.length - 1]
+  };
 }
 
 test("numeric results use inclusive bounds and require a finite decimal unless not applicable", () => {
@@ -198,10 +206,10 @@ test("download failures are visible and do not claim success", () => {
   const { context, errors } = loadKit();
   const first = new Step(null, []);
   const second = new Step(null, []);
-  const { controls, exportButton } = initialize(context, [first, second]);
+  const { exportButton, exportStatus } = initialize(context, [first, second]);
   context.URL.createObjectURL = () => { throw new Error("unavailable"); };
   exportButton.click();
-  assert.match(controls.children[3].textContent, /Could not download/);
+  assert.match(exportStatus.textContent, /Could not download/);
   assert.equal(errors.length, 1);
 });
 
@@ -222,4 +230,149 @@ test("legacy steps still advance and edits after finish clear confirmation", () 
   assert.equal(confirmation.checked, false);
   assert.equal(next.disabled, true);
   assert.match(status.textContent, /Step 2 of 2/);
+});
+
+test("reviewing completed steps preserves completion until an edit and keeps later results", () => {
+  const { context } = loadKit();
+  const manual = manualStep();
+  const numeric = numericStep();
+  const field = input("data-field", { type: "text", name: "reference", value: "original" });
+  const confirmation = input("data-step-confirm", { type: "checkbox" });
+  const last = new Step(null, [field, confirmation], "Record");
+  const { previous, next, status } = initialize(context, [manual.step, numeric.step, last]);
+  assert.equal(previous.disabled, true);
+  previous.click();
+  assert.equal(manual.step.hidden, false);
+  manual.choices[0].checked = true;
+  manual.choices[0].dispatch("change");
+  manual.confirmation.checked = true;
+  manual.confirmation.dispatch("change");
+  next.click();
+  numeric.reading.value = "5";
+  numeric.reading.dispatch("input");
+  numeric.confirmation.checked = true;
+  numeric.confirmation.dispatch("change");
+  next.click();
+  confirmation.checked = true;
+  confirmation.dispatch("change");
+  next.click();
+  assert.match(status.textContent, /Procedure complete/);
+
+  previous.click();
+  assert.equal(numeric.step.heading.focused, true);
+  assert.equal(numeric.confirmation.checked, true);
+  next.click();
+  assert.equal(next.disabled, true);
+  assert.match(status.textContent, /Procedure complete/);
+  previous.click();
+  previous.click();
+  assert.equal(previous.disabled, true);
+  assert.equal(manual.step.heading.focused, true);
+  manual.choices[0].checked = false;
+  manual.choices[1].checked = true;
+  manual.choices[1].dispatch("change");
+  assert.equal(manual.confirmation.checked, false);
+  assert.equal(next.disabled, true);
+  assert.equal(numeric.reading.value, "5");
+  assert.equal(numeric.confirmation.checked, true);
+  assert.equal(confirmation.checked, true);
+  manual.confirmation.checked = true;
+  manual.confirmation.dispatch("change");
+  next.click();
+  next.click();
+  assert.equal(next.textContent, "Finish procedure");
+  next.click();
+  assert.match(status.textContent, /Procedure complete/);
+});
+
+test("editing an earlier ordinary field after completion clears only its confirmation", () => {
+  const { context } = loadKit();
+  const field = input("data-field", { type: "text", name: "reference", value: "before" });
+  const firstConfirmation = input("data-step-confirm", { type: "checkbox", checked: true });
+  const lastConfirmation = input("data-step-confirm", { type: "checkbox", checked: true });
+  const first = new Step(null, [field, firstConfirmation]);
+  const last = new Step(null, [lastConfirmation]);
+  const { previous, next, status } = initialize(context, [first, last]);
+  next.click();
+  next.click();
+  previous.click();
+  field.value = "after";
+  field.dispatch("input");
+  assert.equal(firstConfirmation.checked, false);
+  assert.equal(lastConfirmation.checked, true);
+  assert.equal(next.disabled, true);
+  assert.match(status.textContent, /Step 1 of 2/);
+});
+
+test("single-step procedures validate, gate completion and export independently", () => {
+  const { context, errors } = loadKit();
+  const numeric = numericStep();
+  const { previous, next, exportButton, status } = initialize(context, [numeric.step]);
+  assert.equal(previous, undefined);
+  assert.equal(next.disabled, true);
+  assert.match(status.textContent, /Step 1 of 1/);
+  numeric.reading.value = "5";
+  numeric.reading.dispatch("input");
+  numeric.confirmation.checked = true;
+  numeric.confirmation.dispatch("change");
+  next.click();
+  assert.match(status.textContent, /Procedure complete/);
+  let downloads = 0;
+  context.URL.createObjectURL = () => { downloads++; return "blob:test"; };
+  exportButton.click();
+  assert.equal(downloads, 1);
+  numeric.reading.value = "4.8";
+  numeric.reading.dispatch("input");
+  assert.equal(numeric.confirmation.checked, false);
+  assert.equal(next.disabled, true);
+  assert.match(status.textContent, /Step 1 of 1/);
+
+  const invalid = numericStep();
+  invalid.step.setAttribute("data-result-min", "invalid");
+  const result = initialize(context, [invalid.step]);
+  assert.equal(result.controls, undefined);
+  assert.equal(invalid.step.hidden, false);
+  assert.match(result.procedure.children[0].textContent, /controls unavailable/);
+  assert.equal(errors.length, 1);
+  assert.equal(initialize(context, []).controls, undefined);
+});
+
+const edge = process.platform === "win32" && [
+  process.env["ProgramFiles(x86)"], process.env.ProgramFiles
+].filter(Boolean).map(directory => path.join(directory, "Microsoft", "Edge", "Application", "msedge.exe"))
+  .find(candidate => fs.existsSync(candidate));
+const pdfTextAvailable = !spawnSync("pdftotext", ["-v"]).error;
+
+test("print output reveals authored and generated steps without controls", { skip: !edge || !pdfTextAvailable }, () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-print-"));
+  try {
+    const source = path.join(directory, "fixture.html");
+    const output = path.join(directory, "fixture.pdf");
+    const css = pathToFileURL(path.join(__dirname, "..", "site.css")).href;
+    const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
+    fs.writeFileSync(source, `<!doctype html><html><head><link rel="stylesheet" href="${css}">
+<script defer src="${script}"></script></head><body>
+<section data-procedure><ol><li data-procedure-step><h3>Authored first</h3></li>
+<li data-procedure-step><h3>Authored second</h3></li></ol></section>
+<section data-procedure><ol><li class="procedure-step" data-procedure-step><h3>Generated first</h3></li>
+<li class="procedure-step" data-procedure-step><h3>Generated second</h3></li></ol></section>
+<script>window.addEventListener("load", () => {
+  document.body.append(document.createTextNode(
+    document.querySelectorAll(".procedure-controls").length === 2 &&
+    document.querySelectorAll("[data-procedure-step][hidden]").length === 2
+      ? "Enhancement initialized" : "Enhancement failed"));
+});</script></body></html>`);
+    const print = spawnSync(edge, [
+      "--headless", "--disable-gpu", "--disable-background-networking", "--no-pdf-header-footer",
+      `--user-data-dir=${path.join(directory, "profile")}`, `--print-to-pdf=${output}`, pathToFileURL(source).href
+    ], { encoding: "utf8", timeout: 30000 });
+    assert.equal(print.status, 0, print.stderr || String(print.error));
+    const text = spawnSync("pdftotext", [output, "-"], { encoding: "utf8", timeout: 30000 });
+    assert.equal(text.status, 0, text.stderr || String(text.error));
+    for (const expected of ["Enhancement initialized", "Authored first", "Authored second", "Generated first", "Generated second"])
+      assert.ok(text.stdout.includes(expected), `Missing printed text: ${expected}`);
+    assert.doesNotMatch(text.stdout, /Previous step|Next step|Download CSV record/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });

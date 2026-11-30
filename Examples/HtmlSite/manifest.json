@@ -4,11 +4,11 @@
     { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "index.html", "data": "data.json", "output": "index.html" },
+    { "template": "index.html", "data": "data.json", "imports": ["../../HtmlKit/components.html"], "output": "index.html" },
     {
       "template": "procedure.html",
       "data": "data.json",
-      "imports": ["../../HtmlKit/procedure.html"],
+      "imports": ["../../HtmlKit/components.html"],
       "parameters": {
         "procedure": {
           "id": "inspection-title",

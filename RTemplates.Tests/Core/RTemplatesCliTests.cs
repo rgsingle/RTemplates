@@ -545,17 +545,29 @@ public class RTemplatesCliTests
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var index = File.ReadAllText(Path.Combine(output, "index.html"));
             StringAssert.Contains(index, "<h1>Offline documentation</h1>");
+            StringAssert.Contains(index, "<title>Offline documentation</title>");
             StringAssert.Contains(index, "href=\"procedures/inspection.html\"");
             StringAssert.Contains(index, "href=\"assets/site.css\"");
+            Assert.IsTrue(index.IndexOf("<title>", StringComparison.Ordinal) >= 0 &&
+                index.IndexOf("<title>", StringComparison.Ordinal) < index.IndexOf("<nav ", StringComparison.Ordinal) &&
+                index.IndexOf("<nav ", StringComparison.Ordinal) < index.IndexOf("<main ", StringComparison.Ordinal));
             var procedure = File.ReadAllText(Path.Combine(output, "procedures", "inspection.html"));
+            StringAssert.Contains(procedure, "<title>Inspection procedure</title>");
             StringAssert.Contains(procedure, "href=\"../index.html\"");
             StringAssert.Contains(procedure, "src=\"../assets/site.js\"");
+            StringAssert.Contains(procedure, "href=\"../assets/site.css\"");
+            Assert.IsTrue(procedure.IndexOf("<nav ", StringComparison.Ordinal) >= 0 &&
+                procedure.IndexOf("<nav ", StringComparison.Ordinal) < procedure.IndexOf("<main ", StringComparison.Ordinal) &&
+                procedure.IndexOf("<h1>", StringComparison.Ordinal) > procedure.IndexOf("<main ", StringComparison.Ordinal) &&
+                procedure.IndexOf("<h1>", StringComparison.Ordinal) < procedure.IndexOf("data-procedure ", StringComparison.Ordinal));
             StringAssert.Contains(procedure, "data-procedure-step");
             StringAssert.Contains(procedure, "data-step-confirm");
             StringAssert.Contains(procedure, "data-step-result=\"manual\"");
             StringAssert.Contains(procedure, "data-step-result=\"numeric\"");
             StringAssert.Contains(procedure, "data-result-min=\"4.9\"");
             Assert.IsFalse(procedure.Contains("{% INCLUDE", StringComparison.Ordinal));
+            Assert.IsFalse(index.Contains("{%", StringComparison.Ordinal));
+            Assert.IsFalse(procedure.Contains("{%", StringComparison.Ordinal));
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(root, "HtmlKit", "site.js")),
                 File.ReadAllBytes(Path.Combine(output, "assets", "site.js")));
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(root, "HtmlKit", "site.css")),
@@ -599,7 +611,7 @@ public class RTemplatesCliTests
                 {
                     ["template"] = template,
                     ["data"] = Path.Combine(root, "Examples", "HtmlSite", "data.json"),
-                    ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "procedure.html")),
+                    ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "components.html")),
                     ["parameters"] = new JsonObject { ["first"] = first, ["second"] = second },
                     ["output"] = "procedures.html"
                 })
@@ -619,6 +631,41 @@ public class RTemplatesCliTests
             StringAssert.Contains(html, "name=\"second-reading\" data-result-reading");
             StringAssert.Contains(html, "name=\"ref&quot; autofocus=&quot;bad\"");
             Assert.IsFalse(html.Contains("{% CALL", StringComparison.Ordinal));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies independent kit components can be ordered by the calling page and encode their values.
+    /// </summary>
+    [TestMethod]
+    public void HtmlKitComponentsRespectCallerOrderAndEscapeValues()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var root = FindRepositoryRoot();
+            var template = Path.Combine(directory, "components.html");
+            var library = Path.Combine(root, "HtmlKit", "components.html").Replace("\\", "/");
+            File.WriteAllText(template,
+                "{% IMPORT \"" + library + "\" %}" +
+                "{% CALL \"html_skip_link\" %}|{% CALL \"html_metadata\" WITH \"A < B\" AS title %}|" +
+                "{% CALL \"html_site_assets\" WITH \"a&b.css\" AS stylesheet, \"s\\\"x.js\" AS script %}|" +
+                "{% CALL \"html_metadata\" WITH \"Again\" AS title %}{% CALL \"html_skip_link\" %}");
+
+            var output = Path.Combine(directory, "result.html");
+            var result = RunCliFromDirectory(directory, template, "--output", output);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var html = File.ReadAllText(output);
+            var firstSkip = html.IndexOf("skip-link", StringComparison.Ordinal);
+            var firstTitle = html.IndexOf("<title>A &lt; B</title>", StringComparison.Ordinal);
+            var assets = html.IndexOf("href=\"a&amp;b.css\"", StringComparison.Ordinal);
+            var secondTitle = html.IndexOf("<title>Again</title>", StringComparison.Ordinal);
+            var secondSkip = html.LastIndexOf("skip-link", StringComparison.Ordinal);
+            Assert.IsTrue(firstSkip >= 0 && firstSkip < firstTitle && firstTitle < assets &&
+                assets < secondTitle && secondTitle < secondSkip);
+            StringAssert.Contains(html, "src=\"s&quot;x.js\"");
+            Assert.IsFalse(html.Contains("{%", StringComparison.Ordinal));
         }
         finally { DeleteTestDirectory(directory); }
     }
@@ -1213,6 +1260,11 @@ public class RTemplatesCliTests
             var html = File.ReadAllText(output);
             StringAssert.Contains(html, "<h1>Offline documentation</h1>");
             StringAssert.Contains(html, "rendered from an HTML template");
+            StringAssert.Contains(html, "<title>Offline documentation</title>");
+            StringAssert.Contains(html, "<style>body { max-width: 48rem;");
+            Assert.IsFalse(html.Contains("<script", StringComparison.Ordinal));
+            Assert.IsFalse(html.Contains("<link", StringComparison.Ordinal));
+            Assert.IsFalse(html.Contains("{%", StringComparison.Ordinal));
         }
         finally { DeleteTestDirectory(directory); }
     }
