@@ -25,9 +25,10 @@ class Element {
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null; }
   hasAttribute(name) { return Object.hasOwn(this.attributes, name); }
+  removeAttribute(name) { delete this.attributes[name]; }
   append(...children) { this.children.push(...children); }
   addEventListener(name, callback) { (this.listeners[name] ||= []).push(callback); }
-  dispatch(name) { for (const listener of this.listeners[name] || []) listener(); }
+  dispatch(name) { return (this.listeners[name] || []).map(listener => listener()); }
   click() { if (!this.disabled) this.dispatch("click"); }
   focus() { this.focused = true; }
 }
@@ -70,12 +71,13 @@ function loadKit() {
     readyState: "loading",
     documentElement: new Element(),
     addEventListener() {},
+    querySelectorAll() { return []; },
     createElement() { return new Element(); }
   };
   const errors = [];
-  const context = vm.createContext({ document, Blob, URL: { createObjectURL() { return "blob:test"; }, revokeObjectURL() {} }, setTimeout(callback) { callback(); }, console: { error(...args) { errors.push(args); } } });
+  const context = vm.createContext({ document, Blob, TextDecoder, URL: { createObjectURL() { return "blob:test"; }, revokeObjectURL() {} }, setTimeout(callback) { callback(); }, console: { error(...args) { errors.push(args); } } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "site.js"), "utf8"), context);
-  return { context, errors };
+  return { context, document, errors };
 }
 
 /** Builds a numeric result step with a confirmation checkbox. */
@@ -95,6 +97,16 @@ function manualStep() {
     input("data-result-choice", { type: "radio", name: "inspection", value }));
   const confirmation = input("data-step-confirm", { type: "checkbox" });
   return { step: new Step("manual", [...choices, confirmation], "Inspection"), choices, confirmation };
+}
+
+/** Builds an author-configured UTF-8 text-file verification step. */
+function fileRegexStep() {
+  const file = input("data-result-file", { type: "file", name: "report", files: [] });
+  const confirmation = input("data-step-confirm", { type: "checkbox" });
+  const step = new Step("file-regex", [file, confirmation], "Verify report");
+  step.setAttribute("data-result-pattern", "^STATUS:\\s*PASS$");
+  step.setAttribute("data-result-flags", "im");
+  return { step, file, confirmation };
 }
 
 /** Initializes a procedure and returns its generated controls. */
@@ -335,6 +347,108 @@ test("single-step procedures validate, gate completion and export independently"
   assert.match(result.procedure.children[0].textContent, /controls unavailable/);
   assert.equal(errors.length, 1);
   assert.equal(initialize(context, []).controls, undefined);
+});
+
+test("author regex validation rejects malformed and high-risk expressions", () => {
+  const { context } = loadKit();
+  assert.equal(context.validateProcedureRegex("^STATUS:\\s*PASS$", "im"), null);
+  assert.equal(context.validateProcedureRegex("(?:OK)+", ""), null);
+  assert.match(context.validateProcedureRegex("*", ""), /not a valid regular expression/);
+  assert.match(context.validateProcedureRegex("(a+)+", ""), /cannot repeat groups/);
+  assert.match(context.validateProcedureRegex("(a|aa)+", ""), /cannot repeat groups/);
+  assert.match(context.validateProcedureRegex("(a)\\1", ""), /backreferences/);
+  assert.match(context.validateProcedureRegex("pass", "g"), /flags may use/);
+});
+
+test("text-file verification gates on a local UTF-8 regex match and exports only the result", async () => {
+  const { context } = loadKit();
+  const { step, file, confirmation } = fileRegexStep();
+  const { next } = initialize(context, [step]);
+  assert.equal(next.disabled, true);
+
+  file.files = [{
+    name: "private-report.txt",
+    async arrayBuffer() {
+      return new TextEncoder().encode("header\nSTATUS: PASS\nfooter").buffer;
+    }
+  }];
+  await Promise.all(file.dispatch("change"));
+  assert.equal(context.readProcedureResult(step), "pass");
+  assert.equal(next.disabled, true);
+  confirmation.checked = true;
+  confirmation.dispatch("change");
+  assert.equal(next.disabled, false);
+
+  file.files = [{
+    name: "private-report.txt",
+    async arrayBuffer() {
+      return new TextEncoder().encode("STATUS: FAIL").buffer;
+    }
+  }];
+  await Promise.all(file.dispatch("change"));
+  assert.equal(confirmation.checked, false);
+  assert.equal(context.readProcedureResult(step), "fail");
+  assert.equal(next.disabled, true);
+  const csv = context.procedureCsv([step]);
+  assert.match(csv, /"result","result","fail"/);
+  assert.doesNotMatch(csv, /private-report|STATUS: FAIL/);
+});
+
+test("missing and invalid UTF-8 files stay incomplete and report an explicit message", async () => {
+  const { context, errors } = loadKit();
+  const { step, file } = fileRegexStep();
+  const { next } = initialize(context, [step]);
+
+  file.files = [{ async arrayBuffer() { return new Uint8Array([0xc3, 0x28]).buffer; } }];
+  await Promise.all(file.dispatch("change"));
+  assert.equal(context.readProcedureResult(step), "incomplete");
+  assert.equal(next.disabled, true);
+  assert.match(step.children[0].textContent, /valid UTF-8 text/);
+  assert.equal(errors.length, 1);
+
+  file.files = [];
+  await Promise.all(file.dispatch("change"));
+  assert.equal(context.readProcedureResult(step), "incomplete");
+  assert.match(step.children[0].textContent, /Choose a UTF-8 text file/);
+});
+
+test("invalid text-file regex configuration leaves all steps visible", () => {
+  const { context } = loadKit();
+  const { step } = fileRegexStep();
+  step.setAttribute("data-result-pattern", "(a+)+");
+  const { procedure, controls } = initialize(context, [step]);
+  assert.equal(controls, undefined);
+  assert.equal(step.hidden, false);
+  assert.match(procedure.children[0].textContent, /cannot repeat groups/);
+});
+
+test("code-copy enhancement reports success and failure without hiding the sample", async () => {
+  const { context, document, errors } = loadKit();
+  const button = new Element("button");
+  button.hidden = true;
+  const code = new Element();
+  code.textContent = "<status> & ready";
+  const status = new Element();
+  button.parentElement = {
+    querySelector(selector) {
+      return selector === "[data-code-copy-source]" ? code : selector === "[data-copy-status]" ? status : null;
+    }
+  };
+  document.querySelectorAll = () => [button];
+  context.initializeCodeCopy();
+  assert.equal(button.hidden, true);
+  let copied = "";
+  context.navigator = { clipboard: { async writeText(value) { copied = value; } } };
+  context.initializeCodeCopy();
+  assert.equal(button.hidden, false);
+  await Promise.all(button.dispatch("click"));
+  assert.equal(copied, "<status> & ready");
+  assert.equal(status.textContent, "Code copied to clipboard.");
+
+  context.navigator.clipboard.writeText = async () => { throw new Error("denied"); };
+  await Promise.all(button.dispatch("click"));
+  assert.match(status.textContent, /Copy failed/);
+  assert.equal(errors.length, 1);
 });
 
 const edge = process.platform === "win32" && [

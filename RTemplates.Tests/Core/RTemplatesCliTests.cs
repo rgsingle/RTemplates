@@ -681,7 +681,14 @@ public class RTemplatesCliTests
             var index = File.ReadAllText(Path.Combine(output, "index.html"));
             StringAssert.Contains(index, "<h1>Offline documentation</h1>");
             StringAssert.Contains(index, "<title>Offline documentation</title>");
+            StringAssert.Contains(index, "Document ID:</strong> ENG-TRN-001");
             StringAssert.Contains(index, "href=\"procedures/inspection.html\"");
+            StringAssert.Contains(index, "aria-label=\"Document index\"");
+            StringAssert.Contains(index, "<caption>Requirements example</caption>");
+            StringAssert.Contains(index, "<th scope=\"row\">REQ-001</th>");
+            StringAssert.Contains(index, "<caption>Revision history</caption>");
+            StringAssert.Contains(index, "Write-Output &quot;&lt;ready&gt; &amp; checked&quot;");
+            StringAssert.Contains(index, "data-copy-code");
             StringAssert.Contains(index, "href=\"assets/site.css\"");
             Assert.IsTrue(index.IndexOf("<title>", StringComparison.Ordinal) >= 0 &&
                 index.IndexOf("<title>", StringComparison.Ordinal) < index.IndexOf("<nav ", StringComparison.Ordinal) &&
@@ -693,12 +700,16 @@ public class RTemplatesCliTests
             StringAssert.Contains(procedure, "href=\"../assets/site.css\"");
             Assert.IsTrue(procedure.IndexOf("<nav ", StringComparison.Ordinal) >= 0 &&
                 procedure.IndexOf("<nav ", StringComparison.Ordinal) < procedure.IndexOf("<main ", StringComparison.Ordinal) &&
-                procedure.IndexOf("<h1>", StringComparison.Ordinal) > procedure.IndexOf("<main ", StringComparison.Ordinal) &&
-                procedure.IndexOf("<h1>", StringComparison.Ordinal) < procedure.IndexOf("data-procedure ", StringComparison.Ordinal));
+                procedure.IndexOf("<h1", StringComparison.Ordinal) > procedure.IndexOf("<main ", StringComparison.Ordinal) &&
+                procedure.IndexOf("<h1", StringComparison.Ordinal) < procedure.IndexOf("data-procedure ", StringComparison.Ordinal));
             StringAssert.Contains(procedure, "data-procedure-step");
             StringAssert.Contains(procedure, "data-step-confirm");
             StringAssert.Contains(procedure, "data-step-result=\"manual\"");
             StringAssert.Contains(procedure, "data-step-result=\"numeric\"");
+            StringAssert.Contains(procedure, "data-step-result=\"file-regex\"");
+            StringAssert.Contains(procedure, "data-result-pattern=\"^STATUS:\\s*PASS$\"");
+            StringAssert.Contains(procedure, "name=\"report-file\" data-result-file");
+            StringAssert.Contains(procedure, "aria-current=\"page\">Inspection procedure</span>");
             StringAssert.Contains(procedure, "data-result-min=\"4.9\"");
             Assert.IsFalse(procedure.Contains("{% INCLUDE", StringComparison.Ordinal));
             Assert.IsFalse(index.Contains("{%", StringComparison.Ordinal));
@@ -730,6 +741,7 @@ public class RTemplatesCliTests
             second["title"] = "Second <inspection>";
             var steps = second["steps"]!.AsArray();
             steps.RemoveAt(0);
+            steps.RemoveAt(1);
             steps[0]!["title"] = "Custom <setup>";
             steps[0]!["resultName"] = "second-result";
             steps[1]!["readingName"] = "second-reading";
@@ -757,7 +769,7 @@ public class RTemplatesCliTests
             var result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var html = File.ReadAllText(Path.Combine(directory, "published", "procedures.html"));
-            Assert.AreEqual(7, html.Split("data-procedure-step", StringSplitOptions.None).Length - 1);
+            Assert.AreEqual(8, html.Split("data-procedure-step", StringSplitOptions.None).Length - 1);
             StringAssert.Contains(html, "Step 2: Inspect the setup");
             StringAssert.Contains(html, "name=\"setup-result\" value=\"fail\" data-result-choice");
             StringAssert.Contains(html, "id=\"second-title\">Second &lt;inspection&gt;</h2>");

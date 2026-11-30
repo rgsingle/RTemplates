@@ -6,9 +6,20 @@
 </head>
 <body>
 {% CALL "html_skip_link" %}
+{% CALL "html_document_id" WITH documentId AS document_id %}
   <nav aria-label="Documents"><a href="procedures/inspection.html">Inspection procedure</a> | <a href="notes.md">Notes</a></nav>
   <main id="main">
+{% CALL "html_site_index" WITH documentPages AS pages %}
 {% INCLUDE "pages/intro.html" %}
+    <section aria-labelledby="engineering-reference">
+      <h2 id="engineering-reference">Engineering reference examples</h2>
+{% CALL "html_note" WITH "Offline behavior" AS title, "All example assets are local; no server or network request is required." AS content %}
+{% CALL "html_warning" WITH "Trusted templates" AS title, "Template authors remain responsible for safe URLs and trusted source content." AS content %}
+{% CALL "html_caution" WITH "Training data" AS title, "Example acceptance values are illustrative and are not approved work criteria." AS content %}
+{% CALL "html_data_table" WITH "Requirements example" AS caption, referenceHeaders AS headers, referenceRows AS rows %}
+{% CALL "html_revision_history" WITH revisionHistory AS revisions %}
+{% CALL "html_code_block" WITH "powershell" AS language, codeExample AS code, "Copy command" AS copy_label %}
+    </section>
   </main>
 </body>
 </html>

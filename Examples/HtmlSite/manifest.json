@@ -38,6 +38,19 @@
               "confirmation": "I recorded the inspection result."
             },
             {
+              "kind": "file-regex",
+              "title": "Verify the text report",
+              "description": "Select the UTF-8 test report and confirm that it contains the expected completion line.",
+              "details": [
+                "The example criterion is illustrative; use an approved report format and criterion for real work."
+              ],
+              "fileLabel": "Select report text file",
+              "fileName": "report-file",
+              "pattern": "^STATUS:\\s*PASS$",
+              "flags": "im",
+              "confirmation": "I verified the selected report against the expected line."
+            },
+            {
               "kind": "numeric",
               "title": "Record a reference reading",
               "description": "For this training example, take a simulated reading using a 5 V reference. The illustrative acceptance range is 4.9 to 5.1 V inclusive; use the approved work order for real equipment.",

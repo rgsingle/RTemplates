@@ -7,6 +7,66 @@ function parseProcedureNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+/** Rejects malformed or commonly catastrophic author-supplied regex patterns. */
+function validateProcedureRegex(pattern, flags) {
+  if (/[^imsu]/.test(flags) || new Set(flags).size !== flags.length)
+    return "Text-match flags may use i, m, s, and u once each.";
+
+  const groups = [];
+  let inCharacterClass = false;
+  let escaped = false;
+  for (let index = 0; index < pattern.length; index++) {
+    const character = pattern[index];
+    if (escaped) {
+      if (/[1-9]/.test(character) || character === "k")
+        return "Text-match patterns cannot use backreferences.";
+      escaped = false;
+      continue;
+    }
+    if (character === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (character === "[" && !inCharacterClass) {
+      inCharacterClass = true;
+      continue;
+    }
+    if (character === "]" && inCharacterClass) {
+      inCharacterClass = false;
+      continue;
+    }
+    if (inCharacterClass)
+      continue;
+    if (character === "(") {
+      if (pattern[index + 1] === "?") {
+        if (pattern[index + 2] !== ":")
+          return "Text-match patterns cannot use lookarounds or special groups.";
+        index += 2;
+      }
+      if (groups.length > 0)
+        groups[groups.length - 1].complex = true;
+      groups.push({ complex: false });
+    } else if (character === "|" || /[*+?{]/.test(character)) {
+      groups.forEach(group => { group.complex = true; });
+    } else if (character === ")") {
+      const group = groups.pop();
+      if (!group)
+        return "Text-match pattern has an unmatched closing parenthesis.";
+      if (/[*+?{]/.test(pattern[index + 1] || "") && group.complex)
+        return "Text-match patterns cannot repeat groups containing alternation or repetition.";
+    }
+  }
+  if (escaped || inCharacterClass || groups.length > 0)
+    return "Text-match pattern has an incomplete escape, character class, or group.";
+
+  try {
+    new RegExp(pattern, flags);
+  } catch {
+    return "Text-match pattern or flags are not a valid regular expression.";
+  }
+  return null;
+}
+
 /** Validates the optional author-supplied result controls before hiding steps. */
 function validateProcedureStep(step) {
   if (!step.querySelector("h3"))
@@ -37,6 +97,14 @@ function validateProcedureStep(step) {
       return "Numeric results require a reading, a not-applicable checkbox, and valid inclusive bounds.";
     return null;
   }
+  if (type === "file-regex") {
+    const file = step.querySelector("[data-result-file]");
+    const pattern = step.getAttribute("data-result-pattern");
+    const flags = step.getAttribute("data-result-flags");
+    if (!file || file.type !== "file" || pattern === null || flags === null)
+      return "Text-file results require a file input, regular-expression pattern, and flags.";
+    return validateProcedureRegex(pattern, flags);
+  }
   return `Unknown procedure result type: ${type}.`;
 }
 
@@ -48,6 +116,10 @@ function readProcedureResult(step) {
   if (type === "manual") {
     const selected = step.querySelector("[data-result-choice]:checked");
     return selected ? selected.value : "incomplete";
+  }
+  if (type === "file-regex") {
+    const result = step.getAttribute("data-file-result");
+    return result === "pass" || result === "fail" ? result : "incomplete";
   }
   if (step.querySelector("[data-result-not-applicable]").checked)
     return "not-applicable";
@@ -134,8 +206,18 @@ function updateProcedureControls(steps, position, button, previous, status, comp
   const result = readProcedureResult(step);
   const message = step.querySelector("[data-result-message]");
 
-  if (message)
-    message.textContent = `Result: ${result === "not-applicable" ? "not applicable" : result}`;
+  if (message) {
+    if (step.getAttribute("data-step-result") === "file-regex") {
+      const fileResult = step.getAttribute("data-file-result");
+      message.textContent = fileResult === "pass" ? "Required text was found." :
+        fileResult === "fail" ? "Required text was not found." :
+        fileResult === "file-error" ? "Could not read the selected file as valid UTF-8 text." :
+        fileResult === "checking" ? "Checking the selected UTF-8 text file." :
+        "Choose a UTF-8 text file to verify.";
+    } else {
+      message.textContent = `Result: ${result === "not-applicable" ? "not applicable" : result}`;
+    }
+  }
   if (previous)
     previous.disabled = position === 0;
   const finished = completed && position === steps.length - 1;
@@ -228,6 +310,43 @@ function initializeProcedure(procedure) {
       step.append(message);
     }
     const confirmation = step.querySelector("[data-step-confirm]");
+    const fileInput = step.querySelector("[data-result-file]");
+    if (fileInput) {
+      let selectionVersion = 0;
+      fileInput.addEventListener("change", async () => {
+        const version = ++selectionVersion;
+        const file = fileInput.files && fileInput.files[0];
+        step.setAttribute("data-file-result", file ? "checking" : "missing");
+        if (confirmation)
+          confirmation.checked = false;
+        completed = false;
+        if (!file) {
+          if (!step.hidden)
+            updateProcedureControls(steps, index, button, previous, status, completed);
+          return;
+        }
+
+        if (!step.hidden)
+          updateProcedureControls(steps, index, button, previous, status, completed);
+        try {
+          const bytes = await file.arrayBuffer();
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+          const pattern = step.getAttribute("data-result-pattern");
+          const flags = step.getAttribute("data-result-flags");
+          const matched = new RegExp(pattern, flags).test(text);
+          if (version !== selectionVersion)
+            return;
+          step.setAttribute("data-file-result", matched ? "pass" : "fail");
+        } catch (error) {
+          if (version !== selectionVersion)
+            return;
+          step.setAttribute("data-file-result", "file-error");
+          console.error("Could not verify the selected text file.", error);
+        }
+        if (!step.hidden)
+          updateProcedureControls(steps, index, button, previous, status, completed);
+      });
+    }
     if (confirmation !== null)
       confirmation.addEventListener("change", () => {
         completed = false;
@@ -267,9 +386,41 @@ function initializeProcedures() {
   document.querySelectorAll("[data-procedure]").forEach(initializeProcedure);
 }
 
+/** Exposes copy controls only when local clipboard enhancement is available. */
+function initializeCodeCopy() {
+  if (typeof navigator === "undefined" || !navigator.clipboard ||
+      typeof navigator.clipboard.writeText !== "function")
+    return;
+
+  document.querySelectorAll("[data-copy-code]").forEach(button => {
+    const block = button.parentElement;
+    const code = block && block.querySelector("[data-code-copy-source]");
+    const status = block && block.querySelector("[data-copy-status]");
+    if (!code || !status)
+      return;
+
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        status.textContent = "Code copied to clipboard.";
+      } catch (error) {
+        status.textContent = "Copy failed. Select and copy the code manually.";
+        console.error("Could not copy the code block.", error);
+      }
+    });
+  });
+}
+
+/** Starts independent progressive enhancements after the document is ready. */
+function initializePageEnhancements() {
+  initializeProcedures();
+  initializeCodeCopy();
+}
+
 // The page is fully usable without JavaScript; only hide steps after controls initialize.
 document.documentElement.classList.add("js");
 if (document.readyState === "loading")
-  document.addEventListener("DOMContentLoaded", initializeProcedures);
+  document.addEventListener("DOMContentLoaded", initializePageEnhancements);
 else
-  initializeProcedures();
+  initializePageEnhancements();
