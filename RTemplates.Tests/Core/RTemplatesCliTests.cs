@@ -577,8 +577,8 @@ public class RTemplatesCliTests
         {
             var root = FindRepositoryRoot();
             var sample = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "Examples", "HtmlSite", "manifest.json")))!;
-            var first = sample["documents"]![1]!["parameters"]!["procedure"]!.DeepClone();
-            var second = first.DeepClone();
+            var first = JsonNode.Parse(sample["documents"]![1]!["parameters"]!["procedure"]!.ToJsonString())!;
+            var second = JsonNode.Parse(first.ToJsonString())!;
             second["id"] = "second-title";
             second["title"] = "Second <inspection>";
             var steps = second["steps"]!.AsArray();
@@ -611,6 +611,8 @@ public class RTemplatesCliTests
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var html = File.ReadAllText(Path.Combine(directory, "published", "procedures.html"));
             Assert.AreEqual(7, html.Split("data-procedure-step", StringSplitOptions.None).Length - 1);
+            StringAssert.Contains(html, "Step 2: Inspect the setup");
+            StringAssert.Contains(html, "name=\"setup-result\" value=\"fail\" data-result-choice");
             StringAssert.Contains(html, "id=\"second-title\">Second &lt;inspection&gt;</h2>");
             StringAssert.Contains(html, "Step 1: Custom &lt;setup&gt;");
             StringAssert.Contains(html, "name=\"second-result\" value=\"fail\" data-result-choice");
