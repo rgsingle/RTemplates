@@ -39,20 +39,13 @@ The example includes semantic navigation, keyboard focus, a skip link, and print
 
 ## Sequential procedures
 
-The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects; see the [procedure component reference](html-kit-procedures.md) for its definition and helper. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object in its data file, as in the [example procedure data](../Examples/HtmlSite/procedure.yaml). JSON manifest parameters can also provide the object. The page template calls the definition:
+The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object in its data file, as in the [example procedure data](../Examples/HtmlSite/procedure.yaml). JSON manifest parameters can also provide the object. The page template calls the definition:
 
 ```text
 {{ statementOpen }} CALL "html_procedure" WITH procedure {{ statementEnd }}
 ```
 
-The object requires `id` (a page-unique heading ID), `title`, `instructions`, and a `steps` array. Every step requires `kind`, `title`, `description`, `details` (an array of strings, possibly empty), and `confirmation`. Choose a `kind` and add its fields:
-
-- `text`: `fieldLabel` and `fieldName` for a text record field.
-- `manual`: `expected`, `resultLabel`, and a page-unique `resultName` for the pass/fail/not-applicable radio group.
-- `numeric`: `min` and `max` as finite decimal strings, `readingLabel` (including units), `readingName`, `notApplicableName`, and `notApplicableLabel`. State the inclusive limits and units in the visible description.
-- `file-regex`: `fileLabel`, `fileName`, `pattern`, and `flags`, plus optional `timeoutSeconds`. The procedure author supplies a trusted regular expression; the operator selects a UTF-8 text file. Supported flags are `i`, `m`, `s`, and `u`. Lookarounds, named/special groups other than `(?:...)`, backreferences, and repeated groups containing nested groups, alternation, or repetition are rejected to reduce common catastrophic-regex cases.
-
-Field names identify exported values and radio groups must be unique on the page. The library HTML-encodes data in text and quoted attributes, but authors must still choose valid, unique IDs and field names and trusted procedure instructions. All steps rendered by this library include a confirmation; the kind-specific controls and number of steps come from the procedure data. The example's two numeric limits are illustrative, not approved equipment criteria.
+The [procedure component reference](html-kit-procedures.md) defines the object, step kinds, fields, and regex restrictions. Field names identify exported values and radio groups must be unique on the page. All steps rendered by this library include a confirmation; the kind-specific controls and number of steps come from the procedure data. The example's two numeric limits are illustrative, not approved equipment criteria.
 
 Authors can also supply their own markup: use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
 
@@ -107,5 +100,3 @@ Output/dependency conflict checks compare normalized paths case-insensitively on
 - [HTML Kit definition library](../HtmlKit/components.html)
 - [Manifest reference](manifests.md)
 - [This page's source template](../Examples/Templates/Docs/html-sites.md)
-
-{% INCLUDE "partials/generation.md" %}

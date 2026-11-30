@@ -58,5 +58,3 @@ Use `net8.0` for SDK 8. With SDK 10 and all required runtimes installed, omit `-
 - [Working manifest](../Examples/manifest.json)
 - [HTML site examples](../Examples/HtmlSite)
 - [This page's source template](../Examples/Templates/Docs/getting-started.md)
-
-{% INCLUDE "partials/generation.md" %}

@@ -38,29 +38,7 @@ Use `rtemplates.exe --help` for the complete command summary. Without an output 
 
 ## Documentation
 
-- [Documentation index](Docs/index.md)
-- [Getting started](Docs/getting-started.md)
-- [Expressions](Docs/expressions.md)
-- [Comments and whitespace](Docs/comments-and-whitespace.md)
-- [Conditionals](Docs/conditionals.md)
-- [Integer FOR loops](Docs/for-loops.md)
-- [FOREACH loops](Docs/foreach-loops.md)
-- [Includes](Docs/includes.md)
-- [Reusable procedures](Docs/reusable-procedures.md)
-- [Manifests](Docs/manifests.md)
-- [HTML sites](Docs/html-sites.md)
-- [HTML Kit](Docs/html-kit.md)
-- [Markdown Kit](Docs/markdown-kit.md)
-- [CLI reference](Docs/cli.md)
-- [Errors and troubleshooting](Docs/errors.md)
-
-Documentation is generated from the templates, data, partials, and manifest in [`Examples/Templates/Docs`](Examples/Templates/Docs):
-
-```powershell
-dotnet run --project RTemplates/RTemplates.csproj --framework net10.0 -- build Examples/Templates/Docs/manifest.json --output Docs
-```
-
-Use `--framework net6.0` with the .NET 6 SDK or `--framework net8.0` with the .NET 8 SDK to generate the same output from those targets.
+The [documentation index](Docs/index.md) organizes the language and CLI references, HTML and Markdown kits, troubleshooting, and instructions for editing and regenerating the documentation.
 
 ## Examples
 

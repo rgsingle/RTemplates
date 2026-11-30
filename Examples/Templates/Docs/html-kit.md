@@ -10,7 +10,7 @@ Browse the component references:
 - [Procedure components](html-kit-procedures.md)
 - [CSS and JavaScript assets](html-kit-assets.md)
 
-Reference screenshots are checked-in files under `Docs/images/html-kit`, not manifest-generated output. When building the documentation to another directory for offline use, copy that image directory alongside the generated pages.
+For screenshots and the generated-documentation workflow, see [editing and regeneration](index.md#editing-and-regeneration).
 
 For the site-building workflow, example manifest, trust boundaries, and browser checks, see [HTML sites](html-sites.md).
 
@@ -18,7 +18,7 @@ For the site-building workflow, example manifest, trust boundaries, and browser 
 
 Import `HtmlKit/components.html` from a document's `imports` array or from a template `IMPORT`. Manifest source paths are relative to the manifest. Copy the assets with the manifest's `files` array and link them from the authored page; asset URLs are relative to each generated page.
 
-Example manifest entries:
+Example entries for a manifest at the repository root, with `index.html` and `data.yaml` beside it:
 
 ```json
 {
