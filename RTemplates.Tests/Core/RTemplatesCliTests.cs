@@ -567,6 +567,61 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Renders the kit definition repeatedly from manifest-supplied steps and escapes their content.
+    /// </summary>
+    [TestMethod]
+    public void HtmlKitProcedureDefinitionsRenderManifestSteps()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var root = FindRepositoryRoot();
+            var sample = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "Examples", "HtmlSite", "manifest.json")))!;
+            var first = sample["documents"]![1]!["parameters"]!["procedure"]!.DeepClone();
+            var second = first.DeepClone();
+            second["id"] = "second-title";
+            second["title"] = "Second <inspection>";
+            var steps = second["steps"]!.AsArray();
+            steps.RemoveAt(0);
+            steps[0]!["title"] = "Custom <setup>";
+            steps[0]!["resultName"] = "second-result";
+            steps[1]!["readingName"] = "second-reading";
+            steps[1]!["notApplicableName"] = "second-na";
+            steps[2]!["fieldName"] = "ref\" autofocus=\"bad";
+
+            var template = Path.Combine(directory, "two-procedures.html");
+            File.WriteAllText(template,
+                "{% CALL \"html_procedure\" WITH first AS procedure %}" +
+                "{% CALL \"html_procedure\" WITH second AS procedure %}");
+            var manifest = new JsonObject
+            {
+                ["documents"] = new JsonArray(new JsonObject
+                {
+                    ["template"] = template,
+                    ["data"] = Path.Combine(root, "Examples", "HtmlSite", "data.json"),
+                    ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "procedure.html")),
+                    ["parameters"] = new JsonObject { ["first"] = first, ["second"] = second },
+                    ["output"] = "procedures.html"
+                })
+            };
+            var manifestPath = Path.Combine(directory, "manifest.json");
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+
+            var result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var html = File.ReadAllText(Path.Combine(directory, "published", "procedures.html"));
+            Assert.AreEqual(7, html.Split("data-procedure-step", StringSplitOptions.None).Length - 1);
+            StringAssert.Contains(html, "id=\"second-title\">Second &lt;inspection&gt;</h2>");
+            StringAssert.Contains(html, "Step 1: Custom &lt;setup&gt;");
+            StringAssert.Contains(html, "name=\"second-result\" value=\"fail\" data-result-choice");
+            StringAssert.Contains(html, "name=\"second-reading\" data-result-reading");
+            StringAssert.Contains(html, "name=\"ref&quot; autofocus=&quot;bad\"");
+            Assert.IsFalse(html.Contains("{% CALL", StringComparison.Ordinal));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
     /// Verifies the command-line output directory controls all generated paths.
     /// </summary>
     [TestMethod]

@@ -15,7 +15,7 @@ The [complete page](../Examples/HtmlSite/single.html) includes a [partial](../Ex
 rtemplates build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, and copies assets:
+Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, imports the procedure definitions with step data in document parameters, and copies assets. For example, these entries publish the index and assets:
 
 ```json
 {
@@ -24,9 +24,7 @@ Open `Examples/Output/index.html` directly in a browser. The [example manifest](
     { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "index.html", "data": "data.json", "output": "index.html" },
-    { "template": "procedure.html", "data": "data.json", "output": "procedures/inspection.html" },
-    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md" }
+    { "template": "index.html", "data": "data.json", "output": "index.html" }
   ]
 }
 ```
@@ -39,7 +37,21 @@ The example includes semantic navigation, keyboard focus, a skip link, and print
 
 ## Sequential procedures
 
-Use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
+The [procedure definition library](../HtmlKit/procedure.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/procedure.html"]` (relative to that manifest), and supply a `procedure` object under `parameters`, as in the [example manifest](../Examples/HtmlSite/manifest.json). The page template calls the definition:
+
+```text
+{{ statementOpen }} CALL "html_procedure" WITH procedure {{ statementEnd }}
+```
+
+The object requires `id` (a page-unique heading ID), `title`, `instructions`, and a `steps` array. Every step requires `kind`, `title`, `description`, `details` (an array of strings, possibly empty), and `confirmation`. Choose a `kind` and add its fields:
+
+- `text`: `fieldLabel` and `fieldName` for a text record field.
+- `manual`: `expected`, `resultLabel`, and a page-unique `resultName` for the pass/fail/not-applicable radio group.
+- `numeric`: `min` and `max` as finite decimal strings, `readingLabel` (including units), `readingName`, `notApplicableName`, and `notApplicableLabel`. State the inclusive limits and units in the visible description.
+
+Field names identify exported values and radio groups must be unique on the page. The library HTML-encodes data in text and quoted attributes, but authors must still choose valid, unique IDs and field names and trusted procedure instructions. All steps rendered by this library include a confirmation; the kind-specific controls and number of steps come from the manifest data. The example's two numeric limits are illustrative, not approved equipment criteria.
+
+Authors can also supply their own markup: use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
 
 ```html
 <section class="procedure" data-procedure aria-labelledby="procedure-title">
@@ -68,7 +80,7 @@ Result recording is optional per step:
 
 **Download CSV record** is available throughout an enhanced procedure, including before completion. The CSV has `step`, `heading`, `kind`, `field`, and `value` columns, with a row for each step and rows for its result, confirmation, and named fields. Unselected radio groups and empty fields are included; checkboxes are `yes` or `no`. Disabled controls and file inputs are excluded, and a multi-select uses one row per selected value. Text starting with a spreadsheet formula character or tab/newline is prefixed with an apostrophe to reduce formula execution risk; this changes the exported cell text. Treat the file as sensitive if the entered values are sensitive and store it appropriately. The export is not an authorized work record or electronic signature.
 
-Inputs stay in the current page until the user explicitly downloads a CSV; the kit does not automatically persist, submit, or transmit them. Without JavaScript, every step remains visible but results are not calculated and CSV download is unavailable. Print styling reveals every step and hides interactive procedure controls. See the [complete engineering inspection example](../Examples/HtmlSite/pages/procedure.html); its numeric range is illustrative only.
+Inputs stay in the current page until the user explicitly downloads a CSV; the kit does not automatically persist, submit, or transmit them. Without JavaScript, every step remains visible but results are not calculated and CSV download is unavailable. Print styling reveals every step and hides interactive procedure controls. See the [inspection page template](../Examples/HtmlSite/procedure.html) and its [manifest data](../Examples/HtmlSite/manifest.json).
 
 ### Browser verification checklist
 
