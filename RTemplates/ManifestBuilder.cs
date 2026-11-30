@@ -73,7 +73,7 @@ internal static class ManifestBuilder
         {
             try
             {
-                var context = JsonContextLoader.Load(
+                var context = DataContextLoader.Load(
                     document.DataPath,
                     document.HasParameters ? document.Parameters : null);
                 outputContents.Add(document.OutputPath, Encoding.UTF8.GetBytes(templates[document.OutputPath].Render(context)));
@@ -476,7 +476,7 @@ internal static class ManifestBuilder
         public string? Template { get; init; }
 
         /// <summary>
-        /// Gets the JSON data source path.
+        /// Gets the JSON or YAML data source path.
         /// </summary>
         [JsonPropertyName("data")]
         public string? Data { get; init; }

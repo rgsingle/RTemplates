@@ -2,10 +2,10 @@
 ## Single-template rendering
 
 ```text
-rtemplates <template-file> [--data <json-file>] [--output <output-file>]
+rtemplates <template-file> [--data <json-or-yaml-file>] [--output <output-file>]
 ```
 
-The template is required and may contain HTML, Markdown, or other text. The data file is optional and must contain a top-level JSON object. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
+The template is required and may contain HTML, Markdown, or other text. The data file is optional. Use `.json` for a JSON object or `.yaml`/`.yml` for a YAML mapping; other data-file extensions are rejected. YAML supports indented block mappings and sequences with common string, quoted-string, boolean, null, and numeric scalars. Anchors, aliases, tags, flow collections, and multiline block scalars are not supported. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
 
 ## Manifest builds
 
@@ -18,7 +18,7 @@ rtemplates build <manifest.json> --output <output-directory>
 ## Check without publishing
 
 ```text
-rtemplates check template <template-file> [--data <json-file>] [--output <output-file>]
+rtemplates check template <template-file> [--data <json-or-yaml-file>] [--output <output-file>]
 rtemplates check manifest <manifest.json> --output <output-directory>
 ```
 
@@ -30,7 +30,7 @@ API callers can compile and validate a file with `new Template(path)` (or supply
 
 ## Options and exit behavior
 
-`-h` and `--help` print usage and exit 0. Successful commands exit 0; invalid options, missing files, malformed JSON, render errors, and output conflicts write an error to standard error and exit 1. Invoking without arguments prints usage and exits 2.
+`-h` and `--help` print usage and exit 0. Successful commands exit 0; invalid options, missing files, malformed JSON or YAML, unsupported data-file extensions, render errors, and output conflicts write an error to standard error and exit 1. Invoking without arguments prints usage and exits 2.
 
 ## Example sources
 

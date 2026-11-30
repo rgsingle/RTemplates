@@ -45,7 +45,7 @@ internal static class Program
             if (string.Equals(arguments[1], "template", StringComparison.Ordinal))
             {
                 if (arguments.Length < 3)
-                    throw new ArgumentException("Usage: rtemplates check template <template-file> [--data <json-file>] [--output <output-file>]");
+                    throw new ArgumentException("Usage: rtemplates check template <template-file> [--data <json-or-yaml-file>] [--output <output-file>]");
                 return RunSingleTemplate(arguments.Skip(2).ToArray(), check: true);
             }
 
@@ -110,7 +110,7 @@ internal static class Program
         if (string.Equals(outputPath, templatePath, pathComparison))
             throw new ArgumentException("The output file must not overwrite the source template.");
 
-        var context = JsonContextLoader.Load(parsedArguments.DataFile);
+        var context = DataContextLoader.Load(parsedArguments.DataFile);
         var renderedContent = new Template(templatePath).Render(context);
         if (check)
         {
@@ -141,7 +141,7 @@ internal static class Program
                 case "--data":
                     if (dataFile != null)
                         throw new ArgumentException("--data can only be specified once.");
-                    dataFile = ReadOptionValue(arguments, ref index, "--data", "a JSON file path");
+                    dataFile = ReadOptionValue(arguments, ref index, "--data", "a JSON or YAML file path");
                     break;
                 case "--output":
                     if (outputFile != null)
@@ -171,13 +171,13 @@ internal static class Program
         Console.WriteLine("RTemplates CLI - render a template or build from a manifest.");
         Console.WriteLine();
         Console.WriteLine("Usage:");
-        Console.WriteLine("  rtemplates <template-file> [--data <json-file>] [--output <output-file>]");
+        Console.WriteLine("  rtemplates <template-file> [--data <json-or-yaml-file>] [--output <output-file>]");
         Console.WriteLine("  rtemplates build <manifest.json> --output <output-directory>");
-        Console.WriteLine("  rtemplates check template <template-file> [--data <json-file>] [--output <output-file>]");
+        Console.WriteLine("  rtemplates check template <template-file> [--data <json-or-yaml-file>] [--output <output-file>]");
         Console.WriteLine("  rtemplates check manifest <manifest.json> --output <output-directory>");
         Console.WriteLine();
         Console.WriteLine("Options:");
-        Console.WriteLine("  --data <json-file>  Load variables from a JSON object (may be specified once).");
+        Console.WriteLine("  --data <json-or-yaml-file>  Load variables from JSON or YAML data (may be specified once).");
         Console.WriteLine("  --output <output-file>  (single-template) Write rendered content to this file.");
         Console.WriteLine("  build --output <output-directory>  (manifest) Write documents and index to this directory.");
         Console.WriteLine("  Manifest output-directory paths are resolved from the current working directory.");

@@ -6,6 +6,8 @@ Build document sets with shared data, imports, and explicit outputs.
 
 A manifest contains an ordered `documents` array and optional `imports` and `files` arrays. Each document has a `template`, `data`, and relative `output` path. Document-specific `imports` and `parameters` are optional. Each `files` entry has a `source` path and an `output` path for verbatim file copies.
 
+Manifest files remain JSON. Each document's `data` path can point to a `.json` file or a `.yaml`/`.yml` file; the extension selects the data format. Other extensions are rejected. YAML data must have a top-level mapping and may use indented block mappings and sequences with common string, quoted-string, boolean, null, and numeric scalars. Anchors, aliases, tags, flow collections, and multiline block scalars are not supported.
+
 ## Behavior
 
 Source paths are relative to the manifest. Document and copied-file output paths are constrained to the selected output directory. Parameters shallowly replace top-level data properties; nested values and arrays are replaced rather than merged. Copied files are binary-safe and are not rendered as templates.
@@ -38,6 +40,17 @@ Use one entry template and one data file per final page. Keep shared fragments i
     }
   ]
 }
+```
+
+For example, a document may reference a YAML data file with this shape:
+
+```yaml
+person:
+  name: Grace
+tasks:
+  - draft
+  - publish
+active: true
 ```
 
 `files` is optional and may contain any number of entries. The source must exist; the destination is relative to `--output` and cannot escape it. A manifest check validates copied-file entries without creating output files or directories.
