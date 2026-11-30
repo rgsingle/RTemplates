@@ -1,0 +1,49 @@
+{% DEFINE "html_procedure_step" WITH step, position, kind, details %}
+    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ENDIF %}>
+      <h3 tabindex="-1">Step {{ position + 1 }}: {% EMIT HTML VALUE step["title"] %}</h3>
+      <p>{% EMIT HTML VALUE step["description"] %}</p>
+{% IF details.Length > 0 %}
+      <ul>
+{% FOREACH detail IN details INDEX detailIndex %}
+        <li>{% EMIT HTML VALUE detail %}</li>
+{% ENDFOREACH %}
+      </ul>
+{% ENDIF %}
+{% IF kind == "text" %}
+      <label>{% EMIT HTML VALUE step["fieldLabel"] %}
+        <input type="text" name="{% EMIT HTML VALUE step["fieldName"] %}" autocomplete="off">
+      </label>
+{% ELSEIF kind == "manual" %}
+      <p><strong>Expected result:</strong> {% EMIT HTML VALUE step["expected"] %}</p>
+      <fieldset class="procedure-result">
+        <legend>{% EMIT HTML VALUE step["resultLabel"] %}</legend>
+        <label><input type="radio" name="{% EMIT HTML VALUE step["resultName"] %}" value="pass" data-result-choice> Pass</label>
+        <label><input type="radio" name="{% EMIT HTML VALUE step["resultName"] %}" value="fail" data-result-choice> Fail</label>
+        <label><input type="radio" name="{% EMIT HTML VALUE step["resultName"] %}" value="not-applicable" data-result-choice> Not applicable</label>
+      </fieldset>
+{% ELSEIF kind == "numeric" %}
+      <label>{% EMIT HTML VALUE step["readingLabel"] %}
+        <input type="number" step="any" name="{% EMIT HTML VALUE step["readingName"] %}" data-result-reading autocomplete="off">
+      </label>
+      <label class="procedure-confirmation">
+        <input type="checkbox" name="{% EMIT HTML VALUE step["notApplicableName"] %}" data-result-not-applicable>
+        {% EMIT HTML VALUE step["notApplicableLabel"] %}
+      </label>
+{% ENDIF %}
+      <label class="procedure-confirmation">
+        <input type="checkbox" data-step-confirm>
+        {% EMIT HTML VALUE step["confirmation"] %}
+      </label>
+    </li>
+{% ENDDEFINE %}
+{% DEFINE "html_procedure" WITH procedure %}
+<section class="procedure" data-procedure aria-labelledby="{% EMIT HTML VALUE procedure["id"] %}">
+  <h2 id="{% EMIT HTML VALUE procedure["id"] %}">{% EMIT HTML VALUE procedure["title"] %}</h2>
+  <p>{% EMIT HTML VALUE procedure["instructions"] %}</p>
+  <ol class="procedure-steps">
+{% FOREACH step IN procedure["steps"] INDEX position %}
+{% CALL "html_procedure_step" WITH step, position, step["kind"] AS kind, step["details"] AS details %}
+{% ENDFOREACH %}
+  </ol>
+</section>
+{% ENDDEFINE %}

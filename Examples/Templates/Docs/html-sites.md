@@ -15,7 +15,7 @@ The [complete page](../Examples/HtmlSite/single.html) includes a [partial](../Ex
 rtemplates build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, and copies assets:
+Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, imports the procedure definitions with step data in document parameters, and copies assets. For example, these entries publish the index and assets:
 
 ```json
 {
@@ -24,9 +24,7 @@ Open `Examples/Output/index.html` directly in a browser. The [example manifest](
     { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "index.html", "data": "data.json", "output": "index.html" },
-    { "template": "procedure.html", "data": "data.json", "output": "procedures/inspection.html" },
-    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md" }
+    { "template": "index.html", "data": "data.json", "output": "index.html" }
   ]
 }
 ```
@@ -39,7 +37,21 @@ The example includes semantic navigation, keyboard focus, a skip link, and print
 
 ## Sequential procedures
 
-Use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
+The [procedure definition library](../HtmlKit/procedure.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/procedure.html"]` (relative to that manifest), and supply a `procedure` object under `parameters`, as in the [example manifest](../Examples/HtmlSite/manifest.json). The page template calls the definition:
+
+```text
+{{ statementOpen }} CALL "html_procedure" WITH procedure {{ statementEnd }}
+```
+
+The object requires `id` (a page-unique heading ID), `title`, `instructions`, and a `steps` array. Every step requires `kind`, `title`, `description`, `details` (an array of strings, possibly empty), and `confirmation`. Choose a `kind` and add its fields:
+
+- `text`: `fieldLabel` and `fieldName` for a text record field.
+- `manual`: `expected`, `resultLabel`, and a page-unique `resultName` for the pass/fail/not-applicable radio group.
+- `numeric`: `min` and `max` as finite decimal strings, `readingLabel` (including units), `readingName`, `notApplicableName`, and `notApplicableLabel`. State the inclusive limits and units in the visible description.
+
+Field names identify exported values and radio groups must be unique on the page. The library HTML-encodes data in text and quoted attributes, but authors must still choose valid, unique IDs and field names and trusted procedure instructions. All steps rendered by this library include a confirmation; the kind-specific controls and number of steps come from the manifest data. The example's two numeric limits are illustrative, not approved equipment criteria.
+
+Authors can also supply their own markup: use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
 
 ```html
 <section class="procedure" data-procedure aria-labelledby="procedure-title">
@@ -58,7 +70,21 @@ Use a `<section data-procedure>` containing an ordered list of `<li data-procedu
 </section>
 ```
 
-The kit adds a progress announcement and a **Next step** button, disables it until the current step's confirmation is checked, and moves focus to each new step. The final control becomes **Finish procedure**. Without JavaScript, the complete ordered procedure remains visible. Print styling reveals every step and hides the interactive controls. Input values stay in the current page; the kit does not submit or persist procedure records. See the [complete engineering inspection example](../Examples/HtmlSite/pages/procedure.html).
+For procedures with at least two steps, the kit adds a progress announcement and a **Next step** button, disables it until the current step's confirmation is checked, and moves focus to each new step. The final control becomes **Finish procedure**. A finished procedure is not an overall pass; failed and not-applicable results can be confirmed and advanced. Changing an authored result clears the step's confirmation. Editing an entered field after finishing requires finishing again and, if the step has a confirmation, reconfirming it.
+
+Result recording is optional per step:
+
+- For a manual result, set `data-step-result="manual"` on the step and use a labeled radio group whose three inputs have `data-result-choice` and values `pass`, `fail`, and `not-applicable`. All three must share a nonempty `name` unique to that group on the page.
+- For a numeric result, set `data-step-result="numeric"` and finite decimal `data-result-min` and `data-result-max` attributes on the step. Supply a labeled input with `data-result-reading` and a labeled checkbox with `data-result-not-applicable`. State the units and inclusive limits visibly in the procedure. Values on either boundary pass; a valid reading outside the range fails. A missing or invalid reading cannot advance unless not applicable is explicitly checked. Do not set input `min` or `max` if a failed reading should remain recordable.
+- Include `data-step-confirm` to require explicit confirmation in addition to the result. Add meaningful labels and `name` attributes to fields that should appear in the record. Invalid result configuration displays an error and leaves all steps visible rather than enabling a misleading procedure.
+
+**Download CSV record** is available throughout an enhanced procedure, including before completion. The CSV has `step`, `heading`, `kind`, `field`, and `value` columns, with a row for each step and rows for its result, confirmation, and named fields. Unselected radio groups and empty fields are included; checkboxes are `yes` or `no`. Disabled controls and file inputs are excluded, and a multi-select uses one row per selected value. Text starting with a spreadsheet formula character or tab/newline is prefixed with an apostrophe to reduce formula execution risk; this changes the exported cell text. Treat the file as sensitive if the entered values are sensitive and store it appropriately. The export is not an authorized work record or electronic signature.
+
+Inputs stay in the current page until the user explicitly downloads a CSV; the kit does not automatically persist, submit, or transmit them. Without JavaScript, every step remains visible but results are not calculated and CSV download is unavailable. Print styling reveals every step and hides interactive procedure controls. See the [inspection page template](../Examples/HtmlSite/procedure.html) and its [manifest data](../Examples/HtmlSite/manifest.json).
+
+### Browser verification checklist
+
+Build the example as above and open `procedures/inspection.html` directly from the output directory, including its copied assets. With a keyboard, verify confirmation gating, focus moving to the next heading, and the finish announcement. Check manual pass, fail, and not applicable; test numeric values at and outside both limits, an empty reading, and explicit not applicable. Change a result and verify reconfirmation is required; change a field after finishing and finish again. Download the CSV before and after finishing and inspect its contents and escaping. Repeat with JavaScript disabled and in print preview: all steps must remain readable and procedure controls must not print. Check status announcements with an assistive technology where available. To check isolation, repeat with two procedures whose radio group names differ. The functional JavaScript tests can be run with `node --test HtmlKit\tests\procedure.test.js`; Node is not required by generated pages.
 
 ## Trust and template delimiters
 

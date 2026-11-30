@@ -11,7 +11,10 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <nav aria-label="Documents"><a href="../index.html">Documents</a></nav>
   <main id="main">
-{% INCLUDE "pages/procedure.html" %}
+    <h1>Inspection procedure walkthrough</h1>
+    <p>This sample shows a single-page procedure with an ordered checklist, expected results, record fields, and a confirmation gate before advancing.</p>
+    <p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings. A downloaded CSV may contain sensitive information and is not an authorized work record.</p>
+{% CALL "html_procedure" WITH procedure %}
   </main>
 </body>
 </html>
