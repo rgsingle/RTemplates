@@ -8,7 +8,7 @@ Render a single template or build a manifest-driven document set.
 rtemplates <template-file> [--data <json-or-yaml-file>] [--output <output-file>]
 ```
 
-The template is required and may contain HTML, Markdown, or other text. The data file is optional. Use `.json` for a JSON object or `.yaml`/`.yml` for a YAML mapping; other data-file extensions are rejected. YAML supports indented block mappings and sequences, empty sequences written as `[]`, common string, quoted-string, boolean, null, and numeric scalars, and literal (`|`) and folded (`>`) block scalars. Block scalars support indentation indicators `1`–`9` and strip (`-`), clip (default), or keep (`+`) chomping; line endings normalize to LF. Anchors, aliases, tags, and other flow collections are not supported. This is a YAML subset, not a full YAML parser. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
+The template is required and may contain HTML, Markdown, or other text. The data file is optional. Use `.json` for a JSON object or `.yaml`/`.yml` for a YAML mapping; other data-file extensions are rejected. See the [manifest reference](manifests.md#manifest-shape) for the supported YAML subset. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
 
 ## Manifest builds
 
@@ -41,15 +41,3 @@ API callers can compile and validate a file with `new Template(path)` (or supply
 - [HTML site examples](../Examples/HtmlSite)
 - [Documentation source templates](../Examples/Templates/Docs)
 - [This page's source template](../Examples/Templates/Docs/cli.md)
-
-## Regenerate this documentation
-
-Run from the repository root:
-
-```powershell
-dotnet run --project RTemplates/RTemplates.csproj --framework net10.0 -- build Examples/Templates/Docs/manifest.json --output Docs
-```
-
-Use `--framework net6.0` with the .NET 6 SDK or `--framework net8.0` with the .NET 8 SDK. Each framework produces the same generated documentation.
-
-The checked-in files under `Docs` are generated output. Edit sources under `Examples/Templates/Docs` and regenerate rather than editing generated pages directly.
