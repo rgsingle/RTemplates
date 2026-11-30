@@ -12,10 +12,10 @@ Install or build RTemplates, render one template, and generate a documentation s
 
 ## Render one file
 
-Put variables in one JSON object, write a template, and select an output file:
+Put variables in a YAML mapping, write a template, and select an output file:
 
 ```powershell
-rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
+rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.yaml --output Examples/Output/single.html
 ```
 
 The same command renders Markdown and other text: the template engine does not require a particular format. Without `--output`, RTemplates writes `<name>-rendered<extension>` beside the source. Include paths remain relative to the template containing each include.
