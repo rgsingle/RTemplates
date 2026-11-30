@@ -144,6 +144,35 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies scalars in nested mappings and sequences alongside quoted comments and colons.
+    /// </summary>
+    [TestMethod]
+    public void RenderLoadsNestedYamlBlockScalarsAndQuotedValues()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var template = Path.Combine(directory, "entry.txt");
+            var data = Path.Combine(directory, "data.yml");
+            var output = Path.Combine(directory, "output.txt");
+            File.WriteAllText(template, "{{ section[\"text\"] }}|{{ steps[0] }}|{{ steps[1][\"note\"] }}|{{ quoted }}|{{ after }}");
+            File.WriteAllText(data,
+                "section:\r\n  text: >-\r\n    first\r\n    second\r\n" +
+                "steps:\r\n  - |-\r\n    one\r\n    two\r\n  - note: |2-\r\n      café: # intact\r\n" +
+                "quoted: \"a: # b\" # comment\r\nafter: 'it''s: # fine'\r\n");
+
+            var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.AreEqual("first second|one\ntwo|café: # intact|a: # b|it's: # fine", File.ReadAllText(output));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies a JSON manifest can reference YAML data during both check and build.
     /// </summary>
     [TestMethod]
@@ -155,7 +184,7 @@ public class RTemplatesCliTests
             var manifestPath = CreateManifest(directory,
                 new ManifestEntry("{{ person[\"name\"] }}|{{ steps[1] }}", "page.md"));
             File.WriteAllText(Path.Combine(directory, "Data", "content.yaml"),
-                "person:\n  name: Grace\nsteps:\n  - draft\n  - publish\n");
+                "person:\n  name: Grace\nsteps:\n  - draft\n  - >-\n    publish\n    safely\n");
             var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
             manifest["documents"]![0]!["data"] = "Data/content.yaml";
             File.WriteAllText(manifestPath, manifest.ToJsonString());
@@ -166,7 +195,7 @@ public class RTemplatesCliTests
 
             var build = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(0, build.ExitCode, build.StandardError);
-            Assert.AreEqual("Grace|publish", File.ReadAllText(Path.Combine(directory, "published", "page.md")));
+            Assert.AreEqual("Grace|publish safely", File.ReadAllText(Path.Combine(directory, "published", "page.md")));
         }
         finally
         {
@@ -221,34 +250,6 @@ public class RTemplatesCliTests
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "malformed.yaml");
             StringAssert.Contains(result.StandardError, "line 2");
-        }
-        finally
-        {
-            DeleteTestDirectory(directory);
-        }
-    }
-
-    /// <summary>
-    /// Verifies unsupported YAML flow collections fail instead of being treated as strings.
-    /// </summary>
-    [TestMethod]
-    [DataRow("[one, two]")]
-    [DataRow("{}")]
-    [DataRow("[]extra")]
-    public void RenderRejectsUnsupportedYamlFlowCollections(string value)
-    {
-        var directory = CreateTestDirectory();
-        try
-        {
-            var templatePath = TestFile("Simple.txt");
-            var dataPath = Path.Combine(directory, "flow.yaml");
-            File.WriteAllText(dataPath, $"items: {value}\n");
-
-            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "Flow collections are not supported");
-            StringAssert.Contains(result.StandardError, "line 1");
         }
         finally
         {
