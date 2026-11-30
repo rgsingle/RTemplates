@@ -115,4 +115,17 @@ public class BasicIncludeStatementTests
         Assert.IsInstanceOfType<KeyNotFoundException>(exception.InnerException);
     }
 
+    /// <summary>
+    /// Rejects a transitive include cycle while compiling the source graph.
+    /// </summary>
+    [TestMethod]
+    public void IncludeCycleIsRejectedDuringCompilation()
+    {
+        var entryPath = CoreTemplateFixture.GetTemplatePath("Include", "IncludeCycleEntry.txt");
+
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => new Template(entryPath));
+
+        StringAssert.Contains(exception.Message, "circular template reference");
+    }
+
 }

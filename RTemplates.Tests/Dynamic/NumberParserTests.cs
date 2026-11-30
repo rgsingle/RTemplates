@@ -34,6 +34,25 @@ namespace RTemplates.Tests.Dynamic
             Assert.AreEqual(value, result, "Result doesn't match expected value");
         }
 
+        /// <summary>
+        /// Checks integer literals retain their intended types at signed-width boundaries.
+        /// </summary>
+        [TestMethod]
+        [DataRow("2147483647", typeof(int), 2147483647)]
+        [DataRow("2147483648", typeof(uint), 2147483648u)]
+        [DataRow("4294967295", typeof(uint), uint.MaxValue)]
+        [DataRow("4294967296", typeof(long), 4294967296L)]
+        [DataRow("-2147483648", typeof(int), int.MinValue)]
+        [DataRow("-2147483649", typeof(long), -2147483649L)]
+        [DataRow("-9223372036854775808", typeof(long), long.MinValue)]
+        public void IntegerLiteralBoundariesPreserveTypeAndValue(string text, Type expectedType, object expected)
+        {
+            var expression = NumberParser.ParseIntegerLiteral(0, text);
+
+            Assert.AreEqual(expectedType, expression.Type);
+            Assert.AreEqual(expected, Expression.Lambda(expression).Compile().DynamicInvoke());
+        }
+
         [TestMethod]
         [DataRow("1.0", 'f', 1.0f)]
         [DataRow("-1.0", 'f', -1.0f)]
