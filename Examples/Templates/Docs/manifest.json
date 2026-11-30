@@ -123,6 +123,15 @@
       "output": "html-kit.md"
     },
     {
+      "template": "markdown-kit.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Markdown Kit",
+        "summary": "Compose reusable CommonMark and GFM documentation components."
+      },
+      "output": "markdown-kit.md"
+    },
+    {
       "template": "html-kit-pages.md",
       "data": "data.json",
       "parameters": {

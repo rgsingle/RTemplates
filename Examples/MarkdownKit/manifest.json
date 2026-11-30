@@ -1,0 +1,10 @@
+{
+  "documents": [
+    {
+      "template": "procedure.md",
+      "data": "procedure.yaml",
+      "imports": ["../../MarkdownKit/components.md"],
+      "output": "procedure.md"
+    }
+  ]
+}

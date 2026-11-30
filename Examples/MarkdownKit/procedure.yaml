@@ -1,0 +1,8 @@
+title: "Pressure sensor inspection"
+documentId: "ENG-017"
+section: "Preparation"
+note: "Record the serial number before starting."
+caution: "Isolate the pressure source before disconnecting the sensor."
+linkLabel: "Equipment guide"
+linkDestination: "https://example.com/guides/sensor (rev 2)"
+code: "sensor --check"
