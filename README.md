@@ -50,6 +50,7 @@ Use `rtemplates.exe --help` for the complete command summary. Without an output 
 - [Manifests](Docs/manifests.md)
 - [HTML sites](Docs/html-sites.md)
 - [HTML Kit](Docs/html-kit.md)
+- [Markdown Kit](Docs/markdown-kit.md)
 - [CLI reference](Docs/cli.md)
 - [Errors and troubleshooting](Docs/errors.md)
 
@@ -71,6 +72,7 @@ The [`Examples`](Examples) directory contains entry templates, partials, definit
 - [Reusable procedures](Examples/reusable-procedures.md)
 - [HTML site example](Examples/HtmlSite)
 - [Standalone HTML Kit](HtmlKit)
+- [Markdown Kit example](Examples/MarkdownKit)
 
 ## Build and test
 
@@ -100,4 +102,5 @@ The test suite runs against the CLI target matching each test framework and incl
 - `RTemplates.Tests` — unit, characterization, CLI, and manifest tests.
 - `Examples` — working templates and documentation-generation sources.
 - `HtmlKit` — reusable HTML components and offline assets.
+- `MarkdownKit` — reusable Markdown component definitions.
 - `Docs` — generated reference documentation.

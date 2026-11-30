@@ -15,7 +15,9 @@ procedureSections:
 procedure:
   id: "inspection-title"
   title: "Bench instrument inspection"
-  instructions: "Complete each step in order. Confirm each result to enable the next step."
+  instructions: >-
+    Complete each step in order. Confirm each result
+    to enable the next step.
   steps:
     - kind: "text"
       title: "Identify the instrument"
@@ -38,7 +40,9 @@ procedure:
       title: "Verify the text report"
       description: "Select the UTF-8 test report and confirm that it contains the expected completion line."
       details:
-        - "The example criterion is illustrative; use an approved report format and criterion for real work."
+        - |-
+          The example criterion is illustrative.
+          Use an approved report format and criterion for real work.
       fileLabel: "Select report text file"
       fileName: "report-file"
       pattern: '^STATUS:\s*PASS$'
