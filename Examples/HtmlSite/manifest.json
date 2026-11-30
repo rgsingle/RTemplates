@@ -11,6 +11,12 @@
       "imports": ["../../HtmlKit/components.html"],
       "output": "procedures/inspection.html"
     },
+    {
+      "template": "procedure.html",
+      "data": "reference.yaml",
+      "imports": ["../../HtmlKit/components.html"],
+      "output": "procedures/reference.html"
+    },
     { "template": "pages/notes.md", "data": "data.yaml", "output": "notes.md" }
   ]
 }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-{% CALL "html_metadata" WITH "Inspection procedure" AS title %}
+{% CALL "html_metadata" WITH procedureCurrentTitle AS title %}
 {% CALL "html_site_assets" WITH "../assets/site.css" AS stylesheet, "../assets/site.js" AS script %}
 </head>
 <body>
@@ -10,8 +10,8 @@
 {% CALL "html_breadcrumbs" WITH procedureBreadcrumbs AS breadcrumbs, procedureCurrentTitle AS current_title %}
 {% CALL "html_table_of_contents" WITH procedureSections AS sections %}
   <main id="main">
-    <h1 id="walkthrough">Inspection procedure walkthrough</h1>
-    <p>This sample shows a single-page procedure with an ordered checklist, expected results, record fields, and a confirmation gate before advancing.</p>
+    <h1 id="walkthrough">{% EMIT HTML VALUE procedureCurrentTitle %} walkthrough</h1>
+    <p>See <a href="{% EMIT HTML VALUE requirementHref %}">{% EMIT HTML VALUE requirementLabel %}</a> for the requirement this procedure illustrates. This sample has an ordered checklist, expected results, record fields, and a confirmation gate before advancing.</p>
     <p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings or uploaded text files. File verification is local to this page; a downloaded CSV records only its match result. The CSV may contain sensitive information and is not an authorized work record.</p>
 {% CALL "html_procedure" WITH procedure %}
   </main>
