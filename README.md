@@ -23,7 +23,7 @@ Build an offline HTML site from explicitly authored templates:
 rtemplates.exe build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` locally. The manifest copies the linked CSS and JavaScript assets; no server is required. The reusable kit lives in [`HtmlKit`](HtmlKit/README.md) and is not part of release packaging. For a Markdown manifest, see [`Examples/manifest.json`](Examples/manifest.json).
+Open `Examples/Output/index.html` locally. The manifest copies the linked CSS and JavaScript assets; no server is required. The reusable kit lives in [`HtmlKit`](Docs/html-kit.md) and is not part of release packaging. For a Markdown manifest, see [`Examples/manifest.json`](Examples/manifest.json).
 
 Check a template or manifest without publishing output:
 
@@ -49,7 +49,7 @@ Use `rtemplates.exe --help` for the complete command summary. Without an output 
 - [Reusable procedures](Docs/reusable-procedures.md)
 - [Manifests](Docs/manifests.md)
 - [HTML sites](Docs/html-sites.md)
-- [HTML Kit](HtmlKit/README.md)
+- [HTML Kit](Docs/html-kit.md)
 - [CLI reference](Docs/cli.md)
 - [Errors and troubleshooting](Docs/errors.md)
 

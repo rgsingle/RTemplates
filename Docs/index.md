@@ -12,3 +12,8 @@
 - [Command-line reference](cli.md)
 - [Errors and troubleshooting](errors.md)
 - [HTML sites](html-sites.md)
+- [HTML Kit](html-kit.md)
+- [HTML Kit page components](html-kit-pages.md)
+- [HTML Kit content components](html-kit-content.md)
+- [HTML Kit procedure components](html-kit-procedures.md)
+- [HTML Kit assets](html-kit-assets.md)

@@ -31,21 +31,15 @@ Open `Examples/Output/index.html` directly in a browser. The [example manifest](
 }
 ```
 
-The [HTML Kit](../HtmlKit/README.md) provides reusable definitions and assets. Each example page calls its chosen components in its own order and supplies its document structure and navigation. Its document ID, index, breadcrumbs, adjacent-page links, and table of contents consume explicitly authored template data; they are not generated from the manifest. Asset paths are relative to each generated page.
+The [HTML Kit](html-kit.md) provides reusable definitions and local assets. See the references for [page and navigation components](html-kit-pages.md), [engineering content components](html-kit-content.md), [procedure components](html-kit-procedures.md), and [CSS/JavaScript assets](html-kit-assets.md). Each page still supplies its own document structure and explicit navigation data; these components do not derive links from the manifest.
 
 Source paths in the manifest are relative to the manifest; output paths are relative to the output directory. The builder writes rendered text unchanged regardless of file extension. It does not convert Markdown or add a shell.
 
 The example includes semantic navigation, keyboard focus, a skip link, and print styling. Content and navigation work without JavaScript. The kit makes no network requests; authors are responsible for any links, images, fonts, scripts, or styles they add.
 
-## Document identity, navigation, and reference content
-
-The optional `html_document_id` definition displays one user-provided document identifier. It is not a revision-control or approval field. Navigation definitions accept explicit data: site-index items have `href` and `title`; breadcrumb items have `href` and `title`, with the current page title supplied separately; adjacent-page items have `rel`, `href`, and visible `label`; and table-of-contents items have an `id` and `title` matching authored heading IDs. Links and IDs remain the page author's responsibility, and URL values are not validated.
-
-The library also provides `html_note`, `html_warning`, and `html_caution` callouts; `html_data_table` for captioned tables whose first column is a row heading; `html_revision_history` for `revision`, `date`, and `change` rows; and `html_code_block` for escaped code text. The table container is horizontally scrollable and keyboard-focusable. Copy controls are progressive enhancement: the button is available only when the Clipboard API is available, failures are announced, and code stays selectable without JavaScript. All prose/data values are HTML-encoded; callout content and code are text, not trusted HTML fragments.
-
 ## Sequential procedures
 
-The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object in its data file, as in the [example procedure data](../Examples/HtmlSite/procedure.yaml). JSON manifest parameters can also provide the object. The page template calls the definition:
+The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects; see the [procedure component reference](html-kit-procedures.md) for its definition and helper. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object in its data file, as in the [example procedure data](../Examples/HtmlSite/procedure.yaml). JSON manifest parameters can also provide the object. The page template calls the definition:
 
 ```text
 {{ statementOpen }} CALL "html_procedure" WITH procedure {{ statementEnd }}
@@ -107,7 +101,8 @@ Output/dependency conflict checks compare normalized paths case-insensitively on
 ## Example sources
 
 - [HTML site example](../Examples/HtmlSite)
-- [Standalone HTML Kit](../HtmlKit/README.md)
+- [HTML Kit overview](html-kit.md)
+- [HTML Kit definition library](../HtmlKit/components.html)
 - [Manifest reference](manifests.md)
 - [This page's source template](../Examples/Templates/Docs/html-sites.md)
 
