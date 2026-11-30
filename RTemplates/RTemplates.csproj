@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RTemplates.Tests" />
     <PackageReference Include="System.Text.Encoding.CodePages" Version="8.0.0" Condition="'$(TargetFramework)' == 'net6.0'" />
     <ProjectReference Include="..\RTemplates.Core\RTemplates.Core.csproj" />
   </ItemGroup>

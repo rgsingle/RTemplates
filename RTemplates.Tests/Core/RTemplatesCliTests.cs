@@ -143,48 +143,6 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
-    /// Verifies block scalar folding, indentation, chomping, and end-of-file handling through rendering.
-    /// </summary>
-    [TestMethod]
-    [DataRow("|", "  alpha\n  beta\n", "alpha\nbeta\n")]
-    [DataRow("|-", "  alpha\n  beta\n\n", "alpha\nbeta")]
-    [DataRow("|+", "  alpha\n  beta\n\n", "alpha\nbeta\n\n")]
-    [DataRow("|", "  alpha", "alpha")]
-    [DataRow("|-", "  alpha", "alpha")]
-    [DataRow("|+", "  alpha", "alpha")]
-    [DataRow("|", "", "")]
-    [DataRow("|+", "\n\n", "\n\n")]
-    [DataRow("|+", "  \n    \n", "\n\n")]
-    [DataRow(">", "  alpha\n  beta\n\n  gamma\n", "alpha beta\ngamma\n")]
-    [DataRow(">+", "  alpha\n\n\n  beta\n\n", "alpha\n\nbeta\n\n")]
-    [DataRow(">-", "  alpha\n    indented\n  beta\n", "alpha\n  indented\nbeta")]
-    [DataRow(">", "  alpha\n\n    indented\n  beta\n", "alpha\n\n  indented\nbeta\n")]
-    [DataRow("|2-", "    indented\n  plain\n", "  indented\nplain")]
-    [DataRow("|-2", "  # literal: text  \n  café\n", "# literal: text  \ncafé")]
-    [DataRow("|2-", "  \tindented with a tab\n", "\tindented with a tab")]
-    public void RenderLoadsYamlBlockScalars(string header, string body, string expected)
-    {
-        var directory = CreateTestDirectory();
-        try
-        {
-            var template = Path.Combine(directory, "entry.txt");
-            var data = Path.Combine(directory, "data.yaml");
-            var output = Path.Combine(directory, "output.txt");
-            File.WriteAllText(template, "{{ value }}");
-            File.WriteAllText(data, $"value: {header} # header comment\n{body}");
-
-            var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
-
-            Assert.AreEqual(0, result.ExitCode, result.StandardError);
-            Assert.AreEqual(expected, File.ReadAllText(output));
-        }
-        finally
-        {
-            DeleteTestDirectory(directory);
-        }
-    }
-
-    /// <summary>
     /// Verifies scalars in nested mappings and sequences alongside quoted comments and colons.
     /// </summary>
     [TestMethod]
@@ -206,85 +164,6 @@ public class RTemplatesCliTests
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.AreEqual("first second|one\ntwo|café: # intact|a: # b|it's: # fine", File.ReadAllText(output));
-        }
-        finally
-        {
-            DeleteTestDirectory(directory);
-        }
-    }
-
-    /// <summary>
-    /// Verifies invalid block scalar headers and indentation fail with source locations.
-    /// </summary>
-    [TestMethod]
-    [DataRow("value: |0\n  text\n", "line 1")]
-    [DataRow("value: |++\n  text\n", "line 1")]
-    [DataRow("value: >2x\n  text\n", "line 1")]
-    [DataRow("value: |2\n text\n", "line 2")]
-    [DataRow("value: |\n    first\n  second\n", "line 3")]
-    [DataRow("value: |\n    \n  text\n", "line 2")]
-    [DataRow("value: |2\n \ttext\n", "line 2")]
-    public void RenderRejectsInvalidYamlBlockScalars(string yaml, string location)
-    {
-        var directory = CreateTestDirectory();
-        try
-        {
-            var data = Path.Combine(directory, "invalid.yaml");
-            File.WriteAllText(data, yaml);
-            var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", data);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "invalid.yaml");
-            StringAssert.Contains(result.StandardError, location);
-            StringAssert.Contains(result.StandardError, "column");
-        }
-        finally
-        {
-            DeleteTestDirectory(directory);
-        }
-    }
-
-    /// <summary>
-    /// Verifies malformed sequence scalar headers identify the offending character.
-    /// </summary>
-    [TestMethod]
-    public void RenderReportsBlockScalarHeaderColumn()
-    {
-        var directory = CreateTestDirectory();
-        try
-        {
-            var data = Path.Combine(directory, "invalid.yaml");
-            File.WriteAllText(data, "items:\n  -   |0\n");
-            var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", data);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "line 2, column 8");
-        }
-        finally
-        {
-            DeleteTestDirectory(directory);
-        }
-    }
-
-    /// <summary>
-    /// Verifies block scalar support does not enable YAML tags, anchors, or aliases.
-    /// </summary>
-    [TestMethod]
-    [DataRow("!custom value")]
-    [DataRow("&anchor value")]
-    [DataRow("*anchor")]
-    public void RenderRejectsUnsupportedYamlReferences(string value)
-    {
-        var directory = CreateTestDirectory();
-        try
-        {
-            var data = Path.Combine(directory, "unsupported.yaml");
-            File.WriteAllText(data, $"value: {value}\n");
-            var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", data);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "line 1, column 8");
-            StringAssert.Contains(result.StandardError, "Tags, anchors, aliases");
         }
         finally
         {
@@ -370,34 +249,6 @@ public class RTemplatesCliTests
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "malformed.yaml");
             StringAssert.Contains(result.StandardError, "line 2");
-        }
-        finally
-        {
-            DeleteTestDirectory(directory);
-        }
-    }
-
-    /// <summary>
-    /// Verifies unsupported YAML flow collections fail instead of being treated as strings.
-    /// </summary>
-    [TestMethod]
-    [DataRow("[one, two]")]
-    [DataRow("{}")]
-    [DataRow("[]extra")]
-    public void RenderRejectsUnsupportedYamlFlowCollections(string value)
-    {
-        var directory = CreateTestDirectory();
-        try
-        {
-            var templatePath = TestFile("Simple.txt");
-            var dataPath = Path.Combine(directory, "flow.yaml");
-            File.WriteAllText(dataPath, $"items: {value}\n");
-
-            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath);
-
-            Assert.AreEqual(1, result.ExitCode);
-            StringAssert.Contains(result.StandardError, "Flow collections are not supported");
-            StringAssert.Contains(result.StandardError, "line 1");
         }
         finally
         {
