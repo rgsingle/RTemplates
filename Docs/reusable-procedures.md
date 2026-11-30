@@ -1,5 +1,3 @@
-[index.md](index.md) / reusable\-procedures
-
 # Reusable procedures
 
 Declare parameterized definition bodies, import libraries, and invoke them with CALL.
@@ -32,6 +30,3 @@ Hello {{ name }}{{ punctuation }}
 - [Procedure data](../Examples/Data/procedures.json)
 - [Manifest imports and specializations](../Examples/manifest.json)
 - [This page's source template](../Examples/Templates/Docs/reusable-procedures.md)
-
-
-[← Previous: includes](includes.md) · [Back to index.md](index.md) · [Next: manifests →](manifests.md)

@@ -1,5 +1,3 @@
-[index.md](index.md) / foreach\-loops
-
 # FOREACH loops
 
 Render one body iteration for every element in an array.
@@ -38,6 +36,3 @@ For nested JSON, use an expression such as:
 - [Procedure-step loop with a custom index](../Examples/Templates/chapters/deployment.md)
 - [Array data](../Examples/Data/documentation.json)
 - [This page's source template](../Examples/Templates/Docs/foreach-loops.md)
-
-
-[← Previous: for\-loops](for-loops.md) · [Back to index.md](index.md) · [Next: includes →](includes.md)

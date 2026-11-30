@@ -1,5 +1,3 @@
-[index.md](index.md) / expressions
-
 # Expressions
 
 Insert values into text and evaluate the supported expression language.
@@ -54,6 +52,3 @@ Count: {{ count + 1 }}
 - [Nested JSON and member access template](../Examples/Templates/chapters/introduction.md)
 - [JSON data consumed by that template](../Examples/Data/documentation.json)
 - [This page's source template](../Examples/Templates/Docs/expressions.md)
-
-
-[← Previous: getting\-started](getting-started.md) · [Back to index.md](index.md) · [Next: comments\-and\-whitespace →](comments-and-whitespace.md)

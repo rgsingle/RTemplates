@@ -1,5 +1,3 @@
-[index.md](index.md) / includes
-
 # Includes
 
 Compose file-based partials with inherited or explicitly mapped render context.
@@ -29,6 +27,3 @@ Mapped values are placed in a child dictionary under the source name or its alia
 - [Conditional warning include](../Examples/Templates/chapters/deployment.md)
 - [Warning partial](../Examples/Templates/partials/warning.md)
 - [This page's source template](../Examples/Templates/Docs/includes.md)
-
-
-[← Previous: foreach\-loops](foreach-loops.md) · [Back to index.md](index.md) · [Next: reusable\-procedures →](reusable-procedures.md)

@@ -17,13 +17,13 @@ Render one template with JSON data:
 rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
 ```
 
-Build a mixed-format documentation site with standalone offline HTML:
+Build an offline HTML site from explicitly authored templates:
 
 ```powershell
 rtemplates.exe build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` locally. The HTML pages embed their CSS and JavaScript; no server is required. The standalone kit lives in [`HtmlKit`](HtmlKit/README.md) and is not part of release packaging. For a Markdown-only manifest, see [`Examples/manifest.json`](Examples/manifest.json).
+Open `Examples/Output/index.html` locally. The manifest copies the linked CSS and JavaScript assets; no server is required. The reusable kit lives in [`HtmlKit`](HtmlKit/README.md) and is not part of release packaging. For a Markdown manifest, see [`Examples/manifest.json`](Examples/manifest.json).
 
 Check a template or manifest without publishing output:
 
@@ -69,7 +69,7 @@ The [`Examples`](Examples) directory contains entry templates, partials, definit
 - [Introduction chapter](Examples/introduction.md)
 - [Deployment chapter](Examples/deployment.md)
 - [Reusable procedures](Examples/reusable-procedures.md)
-- [HTML site and full documentation example](Examples/HtmlSite)
+- [HTML site example](Examples/HtmlSite)
 - [Standalone HTML Kit](HtmlKit)
 
 ## Build and test

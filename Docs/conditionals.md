@@ -1,5 +1,3 @@
-[index.md](index.md) / conditionals
-
 # Conditionals
 
 Render the first matching IF, ELSEIF, or ELSE branch.
@@ -33,6 +31,3 @@ Draft.
 - [Deployment conditional and partial include](../Examples/Templates/chapters/deployment.md)
 - [Boolean data used by that example](../Examples/Data/documentation.json)
 - [This page's source template](../Examples/Templates/Docs/conditionals.md)
-
-
-[← Previous: comments\-and\-whitespace](comments-and-whitespace.md) · [Back to index.md](index.md) · [Next: for\-loops →](for-loops.md)

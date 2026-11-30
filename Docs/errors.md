@@ -1,5 +1,3 @@
-[index.md](index.md) / errors
-
 # Errors and troubleshooting
 
 Diagnose source, expression, context, dependency, and publication failures.
@@ -39,6 +37,3 @@ The `check` commands report the first validation or render failure without publi
 - [Nested include path example](../Examples/Templates/chapters/deployment.md)
 - [Working manifest](../Examples/manifest.json)
 - [This page's source template](../Examples/Templates/Docs/errors.md)
-
-
-[← Previous: cli](cli.md) · [Back to index.md](index.md) · [Next: html\-sites →](html-sites.md)

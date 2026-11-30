@@ -1,5 +1,3 @@
-[index.md](index.md) / for\-loops
-
 # Integer FOR loops
 
 Repeat a body for a zero-based range determined by an integer bound.
@@ -28,6 +26,3 @@ The index is added only inside the loop body. Other caller variables remain visi
 - [This page's generated example source](../Examples/Templates/Docs/for-loops.md)
 - [Looped and indexed array example](../Examples/Templates/chapters/deployment.md)
 - [Shared documentation data](../Examples/Data/documentation.json)
-
-
-[← Previous: conditionals](conditionals.md) · [Back to index.md](index.md) · [Next: foreach\-loops →](foreach-loops.md)
