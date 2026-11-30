@@ -1,0 +1,31 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; line-height: 1.6; }
+body { max-width: 64rem; margin: auto; padding: 1rem; color: #24292f; }
+a { color: #0550ae; }
+a:focus-visible { outline: 3px solid #bf8700; outline-offset: 3px; }
+.skip-link { position: absolute; left: -10000px; }
+.skip-link:focus { position: static; }
+nav { border-bottom: 1px solid #d0d7de; padding: .5rem 0; }
+nav ul { padding-left: 1.5rem; }
+pre { overflow-x: auto; padding: 1rem; background: #f6f8fa; }
+footer { border-top: 1px solid #d0d7de; margin-top: 2rem; padding-top: 1rem; }
+.procedure { border: 1px solid #d0d7de; border-radius: .5rem; margin: 1.5rem 0; padding: 1rem; }
+.procedure-step[hidden] { display: none; }
+.procedure-step { padding-left: .5rem; }
+.procedure-step h3 { margin-top: 0; }
+.procedure-confirmation { display: block; margin-top: 1rem; }
+.procedure-confirmation input { margin-right: .4rem; }
+.procedure-controls { align-items: center; border-top: 1px solid #d0d7de; display: flex; gap: 1rem; margin-top: 1rem; padding-top: 1rem; }
+.procedure-progress { margin: 0 auto 0 0; }
+.procedure-next { background: #0969da; border: 0; border-radius: .35rem; color: white; cursor: pointer; font: inherit; font-weight: 600; padding: .55rem 1rem; }
+.procedure-next:focus-visible { outline: 3px solid #bf8700; outline-offset: 3px; }
+.procedure-next:disabled { cursor: not-allowed; opacity: .65; }
+@media print {
+  nav, footer, .skip-link { display: none; }
+  .procedure-controls { display: none; }
+  .procedure-step[hidden] { display: list-item !important; }
+  .procedure-step { break-inside: avoid; }
+  body { max-width: none; color: black; }
+  a { color: inherit; }
+  main a[href]::after { content: " (" attr(href) ")"; font-size: .8em; }
+  pre { white-space: pre-wrap; }
+}

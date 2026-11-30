@@ -23,7 +23,7 @@ Build a mixed-format documentation site with standalone offline HTML:
 rtemplates.exe build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` locally. The HTML pages embed their CSS and JavaScript; no server is required. The kit is a source example, not part of release packaging. For a Markdown-only manifest, see [`Examples/manifest.json`](Examples/manifest.json).
+Open `Examples/Output/index.html` locally. The HTML pages embed their CSS and JavaScript; no server is required. The standalone kit lives in [`HtmlKit`](HtmlKit/README.md) and is not part of release packaging. For a Markdown-only manifest, see [`Examples/manifest.json`](Examples/manifest.json).
 
 Check a template or manifest without publishing output:
 
@@ -49,6 +49,7 @@ Use `rtemplates.exe --help` for the complete command summary. Without an output 
 - [Reusable procedures](Docs/reusable-procedures.md)
 - [Manifests](Docs/manifests.md)
 - [HTML sites](Docs/html-sites.md)
+- [HTML Kit](HtmlKit/README.md)
 - [CLI reference](Docs/cli.md)
 - [Errors and troubleshooting](Docs/errors.md)
 
@@ -68,7 +69,8 @@ The [`Examples`](Examples) directory contains entry templates, partials, definit
 - [Introduction chapter](Examples/introduction.md)
 - [Deployment chapter](Examples/deployment.md)
 - [Reusable procedures](Examples/reusable-procedures.md)
-- [HTML site templates and kit](Examples/HtmlSite)
+- [HTML site and full documentation example](Examples/HtmlSite)
+- [Standalone HTML Kit](HtmlKit)
 
 ## Build and test
 
@@ -97,4 +99,5 @@ The test suite runs against the CLI target matching each test framework and incl
 - `RTemplates.Dynamic` — expression parsing and evaluation.
 - `RTemplates.Tests` — unit, characterization, CLI, and manifest tests.
 - `Examples` — working templates and documentation-generation sources.
+- `HtmlKit` — reusable standalone HTML shell and embedded assets.
 - `Docs` — generated reference documentation.

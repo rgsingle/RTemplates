@@ -1,35 +1,32 @@
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using AngleSharp.Html.Parser;
 using Markdig;
+using RTemplates.Core;
 
 /// <summary>
-/// Assembles standalone HTML pages from trusted kit assets and rendered fragments.
+/// Assembles standalone HTML pages with the template engine and trusted kit assets.
 /// </summary>
 internal sealed class HtmlDocumentation
 {
     private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
-    private static readonly string[] Markers = { "TITLE", "STYLE", "SCRIPT", "TOP", "TOC", "CONTENT", "BOTTOM" };
-    private readonly string _shell;
+    private readonly Template _shell;
     private readonly string _style;
     private readonly string _script;
 
     /// <summary>
-    /// Loads and validates the shell and embedded assets before any output is written.
+    /// Gets the shell's included template dependencies for output collision checks.
+    /// </summary>
+    public IReadOnlyCollection<string> IncludedFiles => _shell.IncludedFiles;
+
+    /// <summary>
+    /// Compiles the shell and validates embedded assets before any output is written.
     /// </summary>
     public HtmlDocumentation(string shellPath, string stylePath, string scriptPath)
     {
-        _shell = File.ReadAllText(shellPath);
+        _shell = new Template(shellPath);
         _style = File.ReadAllText(stylePath);
         _script = File.ReadAllText(scriptPath);
-        foreach (var marker in Markers)
-        {
-            var token = Token(marker);
-            var first = _shell.IndexOf(token, StringComparison.Ordinal);
-            if (first < 0 || _shell.IndexOf(token, first + token.Length, StringComparison.Ordinal) >= 0)
-                throw new ArgumentException($"HTML shell must contain exactly one {token} marker.");
-        }
         if (_style.Contains("</style", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("HTML kit CSS must not contain a closing style tag.");
         if (_script.Contains("</script", StringComparison.OrdinalIgnoreCase))
@@ -37,9 +34,16 @@ internal sealed class HtmlDocumentation
     }
 
     /// <summary>
-    /// Converts the fragment if needed, builds a static table of contents, and fills the shell.
+    /// Converts the fragment if needed, builds a table of contents, and renders the shell template.
     /// </summary>
-    public string Render(string title, string content, bool markdown, string top, string bottom)
+    public string Render(
+        string title,
+        string content,
+        bool markdown,
+        string top,
+        string bottom,
+        string outputPath,
+        IReadOnlyDictionary<string, string> markdownPages)
     {
         if (markdown)
             content = Markdown.ToHtml(content, MarkdownPipeline);
@@ -48,6 +52,16 @@ internal sealed class HtmlDocumentation
         var document = parser.ParseDocument("<!doctype html><html><body></body></html>");
         var body = document.Body!;
         body.InnerHtml = content;
+        if (markdown)
+        {
+            foreach (var link in body.QuerySelectorAll("a[href]"))
+            {
+                var href = link.GetAttribute("href")!;
+                var rewritten = RewriteMarkdownLink(href, outputPath, markdownPages);
+                if (rewritten != null)
+                    link.SetAttribute("href", rewritten);
+            }
+        }
         var headings = body.QuerySelectorAll("h1, h2, h3, h4, h5, h6");
         var headingSet = headings.ToHashSet();
         var reserved = new HashSet<string>(StringComparer.Ordinal) { "main" };
@@ -95,18 +109,16 @@ internal sealed class HtmlDocumentation
             headingCount++;
         }
         toc.Append("</ul></nav>");
-        var replacements = new Dictionary<string, string>(StringComparer.Ordinal)
+        return _shell.Render(new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["TITLE"] = WebUtility.HtmlEncode(title),
-            ["STYLE"] = _style,
-            ["SCRIPT"] = _script,
-            ["TOP"] = top,
-            ["TOC"] = headingCount == 0 ? "" : toc.ToString(),
-            ["CONTENT"] = body.InnerHtml,
-            ["BOTTOM"] = bottom
-        };
-        return Regex.Replace(_shell, "<!-- RTEMPLATES:(TITLE|STYLE|SCRIPT|TOP|TOC|CONTENT|BOTTOM) -->",
-            match => replacements[match.Groups[1].Value]);
+            ["title"] = WebUtility.HtmlEncode(title),
+            ["style"] = _style,
+            ["script"] = _script,
+            ["top"] = top,
+            ["toc"] = headingCount == 0 ? "" : toc.ToString(),
+            ["content"] = body.InnerHtml,
+            ["bottom"] = bottom
+        });
     }
 
     /// <summary>
@@ -131,6 +143,32 @@ internal sealed class HtmlDocumentation
         return result.Length == 0 ? "section" : result.ToString();
     }
 
-    /// <summary>Forms one shell replacement marker.</summary>
-    private static string Token(string name) => $"<!-- RTEMPLATES:{name} -->";
+    /// <summary>
+    /// Rewrites local Markdown links only when the manifest publishes a matching HTML page.
+    /// </summary>
+    private static string? RewriteMarkdownLink(
+        string href, string outputPath, IReadOnlyDictionary<string, string> markdownPages)
+    {
+        if (href.StartsWith("/", StringComparison.Ordinal) ||
+            href.StartsWith("\\", StringComparison.Ordinal) ||
+            Uri.TryCreate(href, UriKind.Absolute, out _))
+            return null;
+
+        var suffixPosition = href.IndexOfAny(new[] { '?', '#' });
+        var pathPart = suffixPosition < 0 ? href : href[..suffixPosition];
+        if (pathPart.Length == 0 ||
+            !string.Equals(Path.GetExtension(pathPart), ".md", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var target = Path.GetFullPath(
+            Uri.UnescapeDataString(pathPart),
+            Path.GetDirectoryName(outputPath)!);
+        if (!markdownPages.TryGetValue(target, out var htmlPath))
+            return null;
+
+        var relativePath = Path.GetRelativePath(Path.GetDirectoryName(outputPath)!, htmlPath).Replace('\\', '/');
+        var escapedPath = string.Join("/", relativePath.Split('/').Select(segment =>
+            segment is "." or ".." ? segment : Uri.EscapeDataString(segment)));
+        return escapedPath + (suffixPosition < 0 ? "" : href[suffixPosition..]);
+    }
 }

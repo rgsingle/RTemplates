@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 using RTemplates.Core;
 
 /// <summary>
-/// Validates and renders manifest document sets with navigation and reusable definition imports.
+/// Validates and renders manifest outputs with navigation and reusable definition imports.
 /// </summary>
 internal static class ManifestBuilder
 {
@@ -22,7 +22,7 @@ internal static class ManifestBuilder
         foreach (var (path, content) in outputContents)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, content);
+            File.WriteAllBytes(path, content);
         }
 
         Console.WriteLine($"Built manifest with {manifest.Documents.Count} documents into {manifest.OutputDirectory}");
@@ -40,7 +40,7 @@ internal static class ManifestBuilder
     /// <summary>
     /// Prepares every manifest output in memory before publication.
     /// </summary>
-    private static (Manifest Manifest, Dictionary<string, string> OutputContents) Render(
+    private static (Manifest Manifest, Dictionary<string, byte[]> OutputContents) Render(
         string manifestArgument, string outputDirectoryArgument, bool check = false)
     {
         var manifestPath = Path.GetFullPath(manifestArgument);
@@ -69,6 +69,20 @@ internal static class ManifestBuilder
             templates.Add(document.OutputPath, template);
             includedFiles.UnionWith(template.IncludedFiles);
         }
+
+        HtmlDocumentation? kit;
+        try
+        {
+            kit = manifest.Kit == null
+                ? null
+                : new HtmlDocumentation(manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script);
+        }
+        catch (Exception exception) when (check)
+        {
+            throw new InvalidOperationException($"Manifest HTML kit could not be compiled: {exception.Message}", exception);
+        }
+        if (kit != null)
+            includedFiles.UnionWith(kit.IncludedFiles);
         ValidateOutputDependencies(manifest, includedFiles);
 
         // Defer all filesystem writes until every source has parsed and rendered successfully.
@@ -89,22 +103,35 @@ internal static class ManifestBuilder
             }
         }
 
-        var kit = manifest.Kit == null ? null : new HtmlDocumentation(manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script);
-        var outputContents = new Dictionary<string, string>(manifest.CollisionComparer);
+        var outputContents = new Dictionary<string, byte[]>(manifest.CollisionComparer);
+        var markdownPages = manifest.Documents
+            .Where(document => document.Format == "markdown-to-html")
+            .ToDictionary(
+                document => Path.ChangeExtension(document.OutputPath, ".md"),
+                document => document.OutputPath,
+                manifest.CollisionComparer);
         for (var index = 0; index < manifest.Documents.Count; index++)
         {
             var document = manifest.Documents[index];
             outputContents.Add(
                 document.OutputPath,
-                document.Format == "markdown"
+                Encoding.UTF8.GetBytes(document.Format == "markdown"
                     ? AddNavigation(manifest, document, index, renderedDocuments[document.OutputPath])
-                    : RenderHtmlDocument(manifest, document, index, renderedDocuments[document.OutputPath], kit!));
+                    : RenderHtmlDocument(
+                        manifest,
+                        document,
+                        index,
+                        renderedDocuments[document.OutputPath],
+                        kit!,
+                        markdownPages)));
         }
 
         if (manifest.Documents.Any(document => document.Format == "markdown"))
-            outputContents.Add(Path.Combine(manifest.OutputDirectory, IndexFileName), RenderIndex(manifest));
+            outputContents.Add(Path.Combine(manifest.OutputDirectory, IndexFileName), Encoding.UTF8.GetBytes(RenderIndex(manifest)));
         if (manifest.Documents.Any(document => document.Format != "markdown"))
-            outputContents.Add(Path.Combine(manifest.OutputDirectory, HtmlIndexFileName), RenderHtmlIndex(manifest, kit!));
+            outputContents.Add(Path.Combine(manifest.OutputDirectory, HtmlIndexFileName), Encoding.UTF8.GetBytes(RenderHtmlIndex(manifest, kit!)));
+        foreach (var file in manifest.Files)
+            outputContents.Add(file.OutputPath, File.ReadAllBytes(file.SourcePath));
 
         return (manifest, outputContents);
     }
@@ -137,23 +164,12 @@ internal static class ManifestBuilder
 
         var manifestDirectory = Path.GetDirectoryName(manifestPath)!;
         var outputDirectory = Path.GetFullPath(outputDirectoryArgument);
-        HtmlKit? kit = null;
-        if (definition.HtmlKit != null)
-        {
-            var kitDefinition = definition.HtmlKit;
-            var unknownKitProperty = kitDefinition.UnknownProperties?.Keys.FirstOrDefault();
-            if (unknownKitProperty != null)
-                throw new JsonException($"Unrecognized htmlKit property '{unknownKitProperty}'.");
-            kit = new HtmlKit(
-                ResolveSourcePath(manifestDirectory, ReadRequiredString(kitDefinition.Shell, "shell", "htmlKit")),
-                ResolveSourcePath(manifestDirectory, ReadRequiredString(kitDefinition.Style, "style", "htmlKit")),
-                ResolveSourcePath(manifestDirectory, ReadRequiredString(kitDefinition.Script, "script", "htmlKit")));
-        }
         var globalImports = ReadOptionalPaths(
             definition.Imports,
             "imports",
             "manifest",
             path => ResolveSourcePath(manifestDirectory, path));
+        var files = ReadManifestFiles(definition.Files, manifestDirectory, outputDirectory);
         var documents = new List<ManifestDocument>();
         for (var position = 0; position < definition.Documents.Count; position++)
         {
@@ -190,9 +206,79 @@ internal static class ManifestBuilder
                 format));
         }
 
-        if (documents.Any(document => document.Format != "markdown") && kit == null)
-            throw new JsonException("Manifest requires 'htmlKit' for HTML output.");
-        return new Manifest(manifestPath, outputDirectory, globalImports, documents, kit);
+        var kit = documents.Any(document => document.Format != "markdown")
+            ? ReadHtmlKitFiles(files, outputDirectory)
+            : null;
+        return new Manifest(manifestPath, outputDirectory, globalImports, documents, files, kit);
+    }
+
+    /// <summary>
+    /// Resolves the HTML shell and embedded assets from their reserved copied-file destinations.
+    /// </summary>
+    private static HtmlKitAssets ReadHtmlKitFiles(IReadOnlyList<ManifestFile> files, string outputDirectory)
+    {
+        string SourceFor(string fileName)
+        {
+            var expectedOutput = Path.GetFullPath(Path.Combine("HtmlKit", fileName), outputDirectory);
+            var file = files.FirstOrDefault(candidate =>
+                string.Equals(candidate.OutputPath, expectedOutput, StringComparison.OrdinalIgnoreCase));
+            if (file == null)
+                throw new JsonException(
+                    $"Manifest HTML output requires a 'files' entry copied to 'HtmlKit/{fileName}'.");
+            return file.SourcePath;
+        }
+
+        return new HtmlKitAssets(
+            SourceFor("shell.html"),
+            SourceFor("site.css"),
+            SourceFor("site.js"));
+    }
+
+    /// <summary>
+    /// Reads the optional verbatim file-copy list and constrains each destination to the output directory.
+    /// </summary>
+    private static IReadOnlyList<ManifestFile> ReadManifestFiles(
+        JsonElement values, string manifestDirectory, string outputDirectory)
+    {
+        if (values.ValueKind == JsonValueKind.Undefined)
+            return Array.Empty<ManifestFile>();
+        if (values.ValueKind != JsonValueKind.Array)
+            throw new JsonException("Manifest property 'files' must be an array of objects with 'source' and 'output' strings.");
+
+        var files = new List<ManifestFile>(values.GetArrayLength());
+        var position = 0;
+        foreach (var item in values.EnumerateArray())
+        {
+            var owner = $"manifest file at position {position}";
+            if (item.ValueKind != JsonValueKind.Object)
+                throw new JsonException($"{owner} must be an object.");
+
+            string? source = null;
+            string? output = null;
+            foreach (var property in item.EnumerateObject())
+            {
+                if (property.Name == "source")
+                    source = ReadRequiredString(
+                        property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null,
+                        "source",
+                        owner);
+                else if (property.Name == "output")
+                    output = ReadRequiredString(
+                        property.Value.ValueKind == JsonValueKind.String ? property.Value.GetString() : null,
+                        "output",
+                        owner);
+                else
+                    throw new JsonException($"Unrecognized {owner} property '{property.Name}'.");
+            }
+
+            files.Add(new ManifestFile(
+                ResolveSourcePath(manifestDirectory, ReadRequiredString(source, "source", owner)),
+                ResolveOutputPath(outputDirectory, ReadRequiredString(output, "output", owner), position),
+                position));
+            position++;
+        }
+
+        return files;
     }
 
     /// <summary>
@@ -253,6 +339,11 @@ internal static class ManifestBuilder
             if (!File.Exists(document.DataPath))
                 throw new FileNotFoundException($"Data file for manifest document at position {document.ManifestPosition} was not found: '{document.DataPath}'.");
         }
+        foreach (var file in manifest.Files)
+            if (!File.Exists(file.SourcePath))
+                throw new FileNotFoundException(
+                    $"Source file for manifest file at position {file.ManifestPosition} was not found: '{file.SourcePath}'.",
+                    file.SourcePath);
 
         var outputPaths = new HashSet<string>(manifest.CollisionComparer);
         foreach (var indexPath in IndexPaths(manifest))
@@ -262,11 +353,17 @@ internal static class ManifestBuilder
             if (!outputPaths.Add(document.OutputPath))
                 throw new ArgumentException($"Duplicate output path '{document.OutputPath}'. Each document and the manifest index need unique output paths.");
         }
+        foreach (var file in manifest.Files)
+        {
+            if (!outputPaths.Add(file.OutputPath))
+                throw new ArgumentException($"Duplicate output path '{file.OutputPath}'. Each document, copied file, and manifest index need unique output paths.");
+        }
         var sourcePaths = manifest.Documents
             .SelectMany(document => new[] { document.TemplatePath, document.DataPath })
             .Concat(manifest.Imports)
             .Concat(manifest.Documents.SelectMany(document => document.Imports))
             .Append(manifest.ManifestPath)
+            .Concat(manifest.Files.Select(file => file.SourcePath))
             .Concat(manifest.Kit == null ? Array.Empty<string>() : new[] { manifest.Kit.Shell, manifest.Kit.Style, manifest.Kit.Script })
             .ToArray();
 
@@ -283,6 +380,7 @@ internal static class ManifestBuilder
     {
         var outputPaths = manifest.Documents
             .Select(document => document.OutputPath)
+            .Concat(manifest.Files.Select(file => file.OutputPath))
             .Concat(IndexPaths(manifest))
             .ToArray();
         ValidateNoOverlappingPaths(outputPaths, includedFiles, "template dependencies", manifest.CollisionComparison);
@@ -310,13 +408,26 @@ internal static class ManifestBuilder
             content.Append("<li><a href=\"").Append(WebUtility.HtmlEncode(GetRelativeLink(indexPath, document.OutputPath)))
                 .Append("\">").Append(WebUtility.HtmlEncode(document.Label)).Append("</a></li>");
         content.Append("</ul>");
-        return kit.Render("Documents", content.ToString(), false, "", "");
+        return kit.Render(
+            "Documents",
+            content.ToString(),
+            false,
+            "",
+            "",
+            indexPath,
+            new Dictionary<string, string>(manifest.CollisionComparer));
     }
 
     /// <summary>
     /// Wraps an HTML or converted Markdown fragment with ordered document navigation.
     /// </summary>
-    private static string RenderHtmlDocument(Manifest manifest, ManifestDocument document, int position, string content, HtmlDocumentation kit)
+    private static string RenderHtmlDocument(
+        Manifest manifest,
+        ManifestDocument document,
+        int position,
+        string content,
+        HtmlDocumentation kit,
+        IReadOnlyDictionary<string, string> markdownPages)
     {
         var indexPath = Path.Combine(manifest.OutputDirectory, HtmlIndexFileName);
         // Encode path and label separately for the HTML attribute and text contexts.
@@ -331,7 +442,14 @@ internal static class ManifestBuilder
         if (position + 1 < manifest.Documents.Count)
             links.Add(Link(manifest.Documents[position + 1].OutputPath, "Next: " + manifest.Documents[position + 1].Label));
         var bottom = $"<footer><nav aria-label=\"Document navigation\">{string.Join(" · ", links)}</nav></footer>";
-        return kit.Render(document.Label, content, document.Format == "markdown-to-html", top, bottom);
+        return kit.Render(
+            document.Label,
+            content,
+            document.Format == "markdown-to-html",
+            top,
+            bottom,
+            document.OutputPath,
+            markdownPages);
     }
 
     /// <summary>
@@ -551,7 +669,8 @@ internal static class ManifestBuilder
         string OutputDirectory,
         IReadOnlyList<string> Imports,
         List<ManifestDocument> Documents,
-        HtmlKit? Kit)
+        IReadOnlyList<ManifestFile> Files,
+        HtmlKitAssets? Kit)
     {
         /// <summary>
         /// Conservatively treats HTML output paths as case-insensitive on every platform.
@@ -567,21 +686,25 @@ internal static class ManifestBuilder
     }
 
     /// <summary>Stores resolved source paths for the standalone HTML shell and assets.</summary>
-    private sealed record HtmlKit(string Shell, string Style, string Script);
+    private sealed record HtmlKitAssets(string Shell, string Style, string Script);
+
+    /// <summary>Stores one validated source-to-destination file copy from a manifest.</summary>
+    private sealed record ManifestFile(string SourcePath, string OutputPath, int ManifestPosition);
 
     /// <summary>
     /// Defines the strict JSON shape for a manifest root.
     /// </summary>
     private sealed class ManifestDefinition
     {
-        /// <summary>Gets the optional standalone HTML kit.</summary>
-        [JsonPropertyName("htmlKit")]
-        public HtmlKitDefinition? HtmlKit { get; init; }
         /// <summary>
         /// Gets globally imported definition-library paths.
         /// </summary>
         [JsonPropertyName("imports")]
         public JsonElement Imports { get; init; }
+
+        /// <summary>Gets optional files to copy verbatim into the output directory.</summary>
+        [JsonPropertyName("files")]
+        public JsonElement Files { get; init; }
 
         /// <summary>
         /// Gets the ordered document definitions.
@@ -592,23 +715,6 @@ internal static class ManifestBuilder
         /// <summary>
         /// Captures unsupported root fields for explicit rejection.
         /// </summary>
-        [JsonExtensionData]
-        public Dictionary<string, JsonElement>? UnknownProperties { get; init; }
-    }
-
-    /// <summary>Defines the paths used to assemble standalone HTML pages.</summary>
-    private sealed class HtmlKitDefinition
-    {
-        /// <summary>Gets the HTML shell path.</summary>
-        [JsonPropertyName("shell")]
-        public string? Shell { get; init; }
-        /// <summary>Gets the CSS path.</summary>
-        [JsonPropertyName("style")]
-        public string? Style { get; init; }
-        /// <summary>Gets the JavaScript path.</summary>
-        [JsonPropertyName("script")]
-        public string? Script { get; init; }
-        /// <summary>Captures unsupported kit fields.</summary>
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? UnknownProperties { get; init; }
     }
