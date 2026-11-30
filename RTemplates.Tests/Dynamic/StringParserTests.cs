@@ -21,5 +21,16 @@ namespace RTemplates.Tests.Dynamic
             Assert.AreEqual("A", StringParser.ParseStringAndUnescape("'A'", 0));
             Assert.AreEqual("Line\nbreak", StringParser.ParseStringAndUnescape("\"Line\\nbreak\"", 0));
         }
+
+        /// <summary>
+        /// Checks single-quoted escapes and rejects mismatched quote delimiters.
+        /// </summary>
+        [TestMethod]
+        public void SingleQuotedEscapeIsUnescapedAndMismatchedQuotesFail()
+        {
+            Assert.AreEqual("can't", StringParser.ParseStringAndUnescape("'can\\'t'", 0));
+            Assert.ThrowsExactly<ExpressionParseException>(() =>
+                StringParser.ParseStringAndUnescape("'text\"", 0));
+        }
     }
 }

@@ -131,4 +131,21 @@ public class BasicExpressionTests
 
         Assert.AreEqual("Hello Ada, the total is 30.", rendered);
     }
+
+    /// <summary>
+    /// Keeps independently rendered contexts isolated when sharing one compiled template.
+    /// </summary>
+    [TestMethod]
+    public async Task ConcurrentRendersKeepTheirContextValuesIsolated()
+    {
+        var template = CoreTemplateFixture.Load("Expressions", "ConcurrentRender.txt");
+        var names = Enumerable.Range(0, 32).Select(index => $"name-{index}").ToArray();
+
+        var results = await Task.WhenAll(names.Select(name => Task.Run(() =>
+            template.Render(new Dictionary<string, object?> { ["name"] = name }))));
+
+        CollectionAssert.AreEqual(
+            names.Select(name => name + Environment.NewLine).ToArray(),
+            results);
+    }
 }
