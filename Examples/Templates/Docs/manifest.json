@@ -112,6 +112,51 @@
         "summary": "Render HTML templates and build standalone offline documentation sites."
       },
       "output": "html-sites.md"
+    },
+    {
+      "template": "html-kit.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML Kit",
+        "summary": "Reuse offline HTML components and assets in authored documentation pages."
+      },
+      "output": "html-kit.md"
+    },
+    {
+      "template": "html-kit-pages.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML Kit page components",
+        "summary": "Document metadata, page assets, and explicit navigation definitions."
+      },
+      "output": "html-kit-pages.md"
+    },
+    {
+      "template": "html-kit-content.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML Kit content components",
+        "summary": "Render engineering callouts, reference tables, revision history, and code blocks."
+      },
+      "output": "html-kit-content.md"
+    },
+    {
+      "template": "html-kit-procedures.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML Kit procedure components",
+        "summary": "Use data-driven procedure and step definitions with local progressive enhancement."
+      },
+      "output": "html-kit-procedures.md"
+    },
+    {
+      "template": "html-kit-assets.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML Kit assets",
+        "summary": "Understand the local stylesheet and JavaScript enhancements shipped with the kit."
+      },
+      "output": "html-kit-assets.md"
     }
   ]
 }
