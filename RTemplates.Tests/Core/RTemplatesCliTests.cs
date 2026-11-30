@@ -721,6 +721,16 @@ public class RTemplatesCliTests
             StringAssert.Contains(index, "aria-label=\"Document index\"");
             StringAssert.Contains(index, "<caption>Requirements example</caption>");
             StringAssert.Contains(index, "<th scope=\"row\">REQ-001</th>");
+            StringAssert.Contains(index, "id=\"req-inspection\">REQ-TRN-003: Inspect the setup</h3>");
+            StringAssert.Contains(index, "href=\"#req-inspection\">REQ-TRN-003</a>");
+            StringAssert.Contains(index, "href=\"procedures/inspection.html#inspection-title\">Bench instrument inspection procedure</a>");
+            StringAssert.Contains(index, "Not performed (training example)");
+            StringAssert.Contains(index, "Procedure reference (no execution evidence)");
+            StringAssert.Contains(index, "<dt>V</dt>");
+            StringAssert.Contains(index, "href=\"#figure-setup\"");
+            StringAssert.Contains(index, "<figure class=\"engineering-figure\" id=\"figure-setup\">");
+            StringAssert.Contains(index, "<img src=\"data:image/svg+xml,");
+            StringAssert.Contains(index, "<figcaption>Figure 1. Illustrative inspection setup.</figcaption>");
             StringAssert.Contains(index, "<caption>Revision history</caption>");
             StringAssert.Contains(index, "Write-Output &quot;&lt;ready&gt; &amp; checked&quot;");
             StringAssert.Contains(index, "data-copy-code");
@@ -738,6 +748,7 @@ public class RTemplatesCliTests
                 procedure.IndexOf("<h1", StringComparison.Ordinal) > procedure.IndexOf("<main ", StringComparison.Ordinal) &&
                 procedure.IndexOf("<h1", StringComparison.Ordinal) < procedure.IndexOf("data-procedure ", StringComparison.Ordinal));
             StringAssert.Contains(procedure, "data-procedure-step");
+            StringAssert.Contains(procedure, "id=\"inspection-title\">Bench instrument inspection</h2>");
             StringAssert.Contains(procedure, "data-step-confirm");
             StringAssert.Contains(procedure, "data-step-result=\"manual\"");
             StringAssert.Contains(procedure, "data-step-result=\"numeric\"");
@@ -756,6 +767,69 @@ public class RTemplatesCliTests
                 File.ReadAllBytes(Path.Combine(output, "assets", "site.css")));
             Assert.IsTrue(File.Exists(Path.Combine(output, "notes.md")));
             Assert.IsFalse(File.Exists(Path.Combine(output, "index.md")));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Renders engineering components with explicit links, escaped values, and empty collections.
+    /// </summary>
+    [TestMethod]
+    public void HtmlKitEngineeringComponentsEscapeValuesAndPreserveRelationships()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var root = FindRepositoryRoot();
+            var template = Path.Combine(directory, "engineering.html");
+            File.WriteAllText(template,
+                "{% CALL \"html_requirement\" WITH requirement %}" +
+                "{% CALL \"html_traceability\" WITH \"Trace & links\" AS caption, links %}" +
+                "{% CALL \"html_traceability\" WITH \"Empty\" AS caption, empty AS links %}" +
+                "{% CALL \"html_verification_summary\" WITH \"Summary\" AS caption, results %}" +
+                "{% CALL \"html_glossary\" WITH entries %}" +
+                "{% CALL \"html_figure\" WITH figure %}");
+            var parameters = JsonNode.Parse("""
+                {
+                  "requirement": {"id":"req\"x","identifier":"R<1","title":"A & B","statement":"<required>"},
+                  "links":[{"requirementHref":"#req\"x","requirementLabel":"R<1","testHref":"test.html?a=1&b=2","testLabel":"Test <1>"}],
+                  "empty":[],
+                  "results":[{"item":"R<1","result":"Not & verified","evidenceHref":"evidence.html?x=1&y=2","evidenceLabel":"Evidence <draft>"}],
+                  "entries":[{"term":"A&B","definition":"<definition>"}],
+                  "figure":{"id":"fig\"1","src":"image.svg?x=1&y=2","alt":"<setup>","caption":"Figure & one"}
+                }
+                """)!.AsObject();
+            var manifest = new JsonObject
+            {
+                ["documents"] = new JsonArray(new JsonObject
+                {
+                    ["template"] = template,
+                    ["data"] = Path.Combine(root, "RTemplates.Tests", "Templates", "Cli", "EmptyData.json"),
+                    ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "components.html")),
+                    ["parameters"] = parameters,
+                    ["output"] = "engineering.html"
+                })
+            };
+            var manifestPath = Path.Combine(directory, "manifest.json");
+            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var result = RunManifestBuild(directory, manifestPath);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var html = File.ReadAllText(Path.Combine(directory, "published", "engineering.html"));
+            StringAssert.Contains(html, "aria-labelledby=\"req&quot;x\"");
+            StringAssert.Contains(html, "id=\"req&quot;x\">R&lt;1: A &amp; B</h3>");
+            StringAssert.Contains(html, "<p>&lt;required&gt;</p>");
+            StringAssert.Contains(html, "<th scope=\"col\">Requirement</th>");
+            StringAssert.Contains(html, "href=\"#req&quot;x\">R&lt;1</a>");
+            StringAssert.Contains(html, "href=\"test.html?a=1&amp;b=2\">Test &lt;1&gt;</a>");
+            StringAssert.Contains(html, "<caption>Empty</caption>");
+            Assert.AreEqual(2, html.Split("<th scope=\"row\">", StringSplitOptions.None).Length - 1);
+            StringAssert.Contains(html, "<td>Not &amp; verified</td>");
+            StringAssert.Contains(html, "href=\"evidence.html?x=1&amp;y=2\">Evidence &lt;draft&gt;</a>");
+            StringAssert.Contains(html, "<dt>A&amp;B</dt>");
+            StringAssert.Contains(html, "<dd>&lt;definition&gt;</dd>");
+            StringAssert.Contains(html, "id=\"fig&quot;1\"");
+            StringAssert.Contains(html, "src=\"image.svg?x=1&amp;y=2\" alt=\"&lt;setup&gt;\"");
+            StringAssert.Contains(html, "<figcaption>Figure &amp; one</figcaption>");
         }
         finally { DeleteTestDirectory(directory); }
     }

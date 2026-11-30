@@ -39,6 +39,34 @@ referenceRows:
 
 Renders a table with fixed `Revision`, `Date`, and `Change` columns. `revisions` is an array of objects containing `revision`, `date`, and `change` strings. Each revision is a row heading; the definition does not validate dates, determine the current revision, or imply approval.
 
+## Engineering records and references
+
+These independent components accept explicit caller-supplied values. They do not infer relationships or navigation, validate targets, calculate results, imply approval, or provide a controlled-record system. Authors choose appropriate terminology, criteria, evidence, and links. They work offline without JavaScript when their resources are local; print styling exposes link destinations and avoids splitting requirements and figures where possible.
+
+### `html_requirement(requirement)`
+
+Renders an `<article>` labeled by its `<h3>`. Supply an object with `id`, `identifier`, `title`, and `statement` strings. `id` must be a valid page-unique HTML ID; choose a heading level appropriate to the surrounding page (the provided component uses h3). The identifier is visible text, not an automatically generated ID.
+
+### `html_traceability(caption, links)`
+
+Renders a captioned table with requirement and test/procedure links. Each object in `links` has `requirementHref`, `requirementLabel`, `testHref`, and `testLabel` strings. Supply each relationship explicitly, including repeated requirements when needed. An empty array renders a table with no rows.
+
+### `html_verification_summary(caption, results)`
+
+Renders a captioned table. Each object in `results` has `item`, `result`, `evidenceHref`, and `evidenceLabel` strings. Results are authored text, not calculated or interpreted as a pass, approval, or current state. An empty array renders a table with no rows.
+
+### `html_glossary(entries)`
+
+Renders a description list in caller order. Each object has `term` and `definition` strings; abbreviations may be used as terms. An empty array renders an empty list. Provide a suitable heading in the page.
+
+### `html_figure(figure)`
+
+Renders an image and `<figcaption>` in a `<figure>` with a caller-supplied `id`, `src`, `alt`, and `caption`. The ID must be valid and unique on the page. Write meaningful alternative text, or an empty `alt` only for a decorative image. Caption numbering is authored, not generated. Use a local image URL, or a self-contained data URL, for offline use; arrange for local files to be published separately.
+
+All values are HTML-encoded in text and quoted attributes, not rendered as markup. Encoding does not make URLs safe: authors must choose trusted URL schemes, ensure destinations and fragments exist, and avoid untrusted active image content. Links are relative to the generated page. Tables have scoped headers and keyboard-focusable scrolling regions. No component creates headings except `html_requirement`.
+
+The [example site data](../Examples/HtmlSite/data.yaml) and [page](../Examples/HtmlSite/index.html) show a requirement linked to the authored inspection procedure and an in-page, self-contained figure. Its verification status and acceptance values are illustrative, not evidence of completed or approved work.
+
 ## `html_code_block(language, code, copy_label)`
 
 Renders escaped code in `<pre><code>` plus a copy button and live status element. `language` becomes a CSS class name; this kit does not include syntax highlighting. The button stays hidden unless `site.js` finds the Clipboard API. Without that API or JavaScript, code remains readable and selectable for manual copying; see [JavaScript asset behavior](html-kit-assets.md).
