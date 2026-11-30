@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace RTemplates.Tests.Core;
 
@@ -1879,7 +1880,7 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
-    /// Verifies checked-in documentation exactly matches the application-generated source set.
+    /// Verifies generated documentation and its checked-in screenshot references.
     /// </summary>
     [TestMethod]
     public void GeneratedDocumentationIsFresh()
@@ -1913,17 +1914,52 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Rejects missing or invalid screenshots and stale generated text.
+    /// </summary>
+    [TestMethod]
+    public void DocumentationComparisonChecksScreenshotReferencesAndGeneratedText()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var checkedIn = Path.Combine(directory, "checked-in");
+            var generated = Path.Combine(directory, "generated");
+            var images = Path.Combine(checkedIn, "images", "html-kit");
+            Directory.CreateDirectory(images);
+            Directory.CreateDirectory(generated);
+            var text = "![Example](images/html-kit/example.png)";
+            File.WriteAllText(Path.Combine(checkedIn, "example.md"), text);
+            File.WriteAllText(Path.Combine(generated, "example.md"), text);
+            var image = Path.Combine(images, "example.png");
+
+            Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
+            File.WriteAllBytes(image, new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+            AssertDirectoriesMatch(checkedIn, generated);
+            File.WriteAllBytes(image, new byte[] { 1, 2, 3 });
+            Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
+            File.WriteAllBytes(image, new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+            File.WriteAllText(Path.Combine(generated, "example.md"), "stale");
+            Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
+            File.WriteAllText(Path.Combine(generated, "example.md"), text);
+            File.WriteAllBytes(Path.Combine(images, "unreferenced.png"), new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+            Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
     /// Runs the CLI with the system temporary directory as its working directory.
     /// </summary>
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
 
     /// <summary>
-    /// Compares file sets and UTF-8 text content between checked-in and generated documentation.
+    /// Compares generated text and validates the separately maintained screenshot set.
     /// </summary>
     private static void AssertDirectoriesMatch(string expectedDirectory, string actualDirectory)
     {
         var expectedFiles = Directory.GetFiles(expectedDirectory, "*", SearchOption.AllDirectories)
             .Select(path => Path.GetRelativePath(expectedDirectory, path))
+            .Where(path => !path.Replace('\\', '/').StartsWith("images/html-kit/", StringComparison.Ordinal))
             .OrderBy(path => path, StringComparer.Ordinal)
             .ToArray();
         var actualFiles = Directory.GetFiles(actualDirectory, "*", SearchOption.AllDirectories)
@@ -1938,6 +1974,30 @@ public class RTemplatesCliTests
                 File.ReadAllText(Path.Combine(expectedDirectory, relativePath)),
                 File.ReadAllText(Path.Combine(actualDirectory, relativePath)),
                 $"Generated documentation differs for '{relativePath}'.");
+        }
+
+        var imageDirectory = Path.Combine(expectedDirectory, "images", "html-kit");
+        var images = Directory.GetFiles(imageDirectory, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(expectedDirectory, path).Replace('\\', '/'))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+        var references = expectedFiles
+            .Where(path => path.EndsWith(".md", StringComparison.Ordinal))
+            .SelectMany(path => Regex.Matches(
+                File.ReadAllText(Path.Combine(expectedDirectory, path)),
+                @"!\[[^\]]*\]\((images/html-kit/[^)]+)\)").Cast<Match>())
+            .Select(match => match.Groups[1].Value)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+        CollectionAssert.AreEqual(references, images, "Screenshot references and files differ.");
+        var signature = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
+        foreach (var image in images)
+        {
+            Assert.IsTrue(Regex.IsMatch(image, @"\Aimages/html-kit/[a-z0-9-]+\.png\z"), $"Invalid screenshot path: {image}");
+            var bytes = File.ReadAllBytes(Path.Combine(expectedDirectory, image.Replace('/', Path.DirectorySeparatorChar)));
+            Assert.IsTrue(bytes.Length >= signature.Length && bytes.Take(signature.Length).SequenceEqual(signature),
+                $"Invalid PNG screenshot: {image}");
         }
     }
 

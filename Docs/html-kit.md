@@ -13,6 +13,8 @@ Browse the component references:
 - [Procedure components](html-kit-procedures.md)
 - [CSS and JavaScript assets](html-kit-assets.md)
 
+Reference screenshots are checked-in files under `Docs/images/html-kit`, not manifest-generated output. When building the documentation to another directory for offline use, copy that image directory alongside the generated pages.
+
 For the site-building workflow, example manifest, trust boundaries, and browser checks, see [HTML sites](html-sites.md).
 
 ## Import definitions and copy assets
