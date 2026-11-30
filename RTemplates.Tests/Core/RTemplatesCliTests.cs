@@ -144,6 +144,7 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// <summary>
     /// Verifies scalars in nested mappings and sequences alongside quoted comments and colons.
     /// </summary>
     [TestMethod]
@@ -165,6 +166,41 @@ public class RTemplatesCliTests
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.AreEqual("first second|one\ntwo|café: # intact|a: # b|it's: # fine", File.ReadAllText(output));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies equivalent JSON and YAML data produce identical rendered engineering content.
+    /// </summary>
+    [TestMethod]
+    public void EquivalentJsonAndYamlDataRenderIdentically()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var template = Path.Combine(directory, "entry.txt");
+            var json = Path.Combine(directory, "data.json");
+            var yaml = Path.Combine(directory, "data.yaml");
+            File.WriteAllText(template,
+                "{{ title }}|{% IF active %}active{% ELSE %}inactive{% ENDIF %}|" +
+                "{% FOREACH step IN steps %}{{ step[\"name\"] }}:{% EMIT FORMAT \"N2\" VALUE step[\"limit\"] %};{% ENDFOREACH %}|" +
+                "{{ large }}|{{ text }}");
+            File.WriteAllText(json,
+                "{\"title\":\"Calibration\",\"active\":true,\"steps\":[{\"name\":\"voltage\",\"limit\":12.5},{\"name\":\"current\",\"limit\":0.25}],\"large\":2147483648,\"text\":\"007\"}");
+            File.WriteAllText(yaml,
+                "title: Calibration\nactive: true\nsteps:\n  - name: voltage\n    limit: 12.5\n  - name: current\n    limit: 0.25\nlarge: 2147483648\ntext: \"007\"\n");
+
+            foreach (var data in new[] { json, yaml })
+            {
+                var output = Path.Combine(directory, Path.GetFileName(data) + ".out");
+                var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+                Assert.AreEqual(0, result.ExitCode, result.StandardError);
+                Assert.AreEqual("Calibration|active|voltage:12.50;current:0.25;|2147483648|007", File.ReadAllText(output));
+            }
         }
         finally
         {
@@ -1132,6 +1168,64 @@ public class RTemplatesCliTests
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "missing");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Ensures a failed rebuild preserves existing published documents and does not create new ones.
+    /// </summary>
+    [TestMethod]
+    public void FailedRebuildPreservesExistingPublishedDocuments()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = CreateManifest(directory,
+                new ManifestEntry("Replacement", "first.md"),
+                new ManifestEntry("{{ missing }}", "second.md"));
+            var published = Path.Combine(directory, "published");
+            Directory.CreateDirectory(published);
+            var existing = Path.Combine(published, "first.md");
+            File.WriteAllText(existing, "Previous approved document");
+
+            var result = RunManifestBuild(directory, manifest);
+
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, "missing");
+            Assert.AreEqual("Previous approved document", File.ReadAllText(existing));
+            Assert.IsFalse(File.Exists(Path.Combine(published, "second.md")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies check cannot guarantee a later filesystem write will succeed.
+    /// </summary>
+    [TestMethod]
+    public void BuildReportsAnUnwritableOutputAfterSuccessfulCheck()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
+            var outputDirectory = Path.Combine(directory, "published");
+            Directory.CreateDirectory(Path.Combine(outputDirectory, "page.md"));
+
+            var check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", outputDirectory);
+            var build = RunManifestBuild(directory, manifest);
+
+            Assert.AreEqual(0, check.ExitCode, check.StandardError);
+            Assert.AreEqual(1, build.ExitCode);
+            StringAssert.Contains(build.StandardError, "page.md");
+            Assert.IsFalse(build.StandardOutput.Contains("Built manifest", StringComparison.Ordinal));
+            Assert.IsTrue(Directory.Exists(Path.Combine(outputDirectory, "page.md")));
         }
         finally
         {

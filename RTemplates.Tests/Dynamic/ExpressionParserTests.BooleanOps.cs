@@ -5,6 +5,22 @@ namespace RDocs.Tests.Dynamic
 {
     public partial class ExpressionParserTests
     {
+        /// <summary>
+        /// Verifies logical operators skip unsafe operands only when the result is already known.
+        /// </summary>
+        [TestMethod]
+        [DataRow("false && numbers[5] > 0", false)]
+        [DataRow("true || numbers[5] > 0", true)]
+        [DataRow("true && numbers[0] > 0", true)]
+        [DataRow("false || numbers[0] > 0", true)]
+        public void LogicalOperatorsShortCircuitIndexedOperands(string expression, bool expected)
+        {
+            var parser = new ExpressionParser(expression, new Dictionary<string, object?> { ["numbers"] = new[] { 1 } });
+            var result = Expression.Lambda<Func<bool>>(parser.Parse(null)).Compile()();
+
+            Assert.AreEqual(expected, result);
+        }
+
         [TestMethod]
         [DataRow("true && true", true)]
         [DataRow("true && false", false)]

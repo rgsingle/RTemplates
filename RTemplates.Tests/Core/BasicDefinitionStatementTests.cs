@@ -71,6 +71,36 @@ public class BasicDefinitionStatementTests
     }
 
     /// <summary>
+    /// Ensures a shared transitive library is imported once through a diamond-shaped graph.
+    /// </summary>
+    [TestMethod]
+    public void SharedTransitiveImportIsDeduplicatedAcrossLibraries()
+    {
+        var directory = CreateDirectory();
+        try
+        {
+            var shared = Write(directory, "shared.txt", "{% DEFINE \"shared\" %}shared{% ENDDEFINE %}");
+            var left = Write(directory, "left.txt",
+                "{% IMPORT \"shared.txt\" %}{% DEFINE \"left\" %}L:{% CALL \"shared\" %}{% ENDDEFINE %}");
+            var right = Write(directory, "right.txt",
+                "{% IMPORT \"./shared.txt\" %}{% DEFINE \"right\" %}R:{% CALL \"shared\" %}{% ENDDEFINE %}");
+            var entry = Write(directory, "entry.txt",
+                "{% IMPORT \"left.txt\" %}{% IMPORT \"right.txt\" %}{% CALL \"left\" %}|{% CALL \"right\" %}");
+
+            var template = new Template(entry);
+
+            Assert.AreEqual("L:shared|R:shared", template.Render(new Dictionary<string, object?>()));
+            CollectionAssert.AreEquivalent(
+                new[] { Path.GetFullPath(shared), Path.GetFullPath(left), Path.GetFullPath(right) },
+                template.IncludedFiles.ToArray());
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// Ensures calls execute correctly from conditional and loop-scoped bodies.
     /// </summary>
     [TestMethod]
