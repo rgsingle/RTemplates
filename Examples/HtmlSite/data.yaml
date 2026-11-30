@@ -1,4 +1,40 @@
 title: "Offline documentation"
+documentId: "ENG-TRN-001"
+documentPages:
+  - href: "index.html"
+    title: "Offline documentation"
+  - href: "procedures/inspection.html"
+    title: "Inspection procedure"
+  - href: "notes.md"
+    title: "Notes"
+procedureBreadcrumbs:
+  - href: "../index.html"
+    title: "Documents"
+procedureCurrentTitle: "Inspection procedure"
+procedureNavigation:
+  - rel: "prev"
+    href: "../index.html"
+    label: "Previous: Offline documentation"
+procedureSections:
+  - id: "walkthrough"
+    title: "Procedure walkthrough"
+  - id: "inspection-title"
+    title: "Inspection"
+referenceHeaders:
+  - "Requirement"
+  - "Example acceptance criteria"
+referenceRows:
+  -
+    - "REQ-001"
+    - "Pages open from disk without a server."
+  -
+    - "REQ-002"
+    - "Procedure results stay in the current page until a CSV is explicitly downloaded."
+revisionHistory:
+  - revision: "0.1"
+    date: "2026-11-29"
+    change: "Initial training example."
+codeExample: 'Write-Output "<ready> & checked"'
 introduction: "This page was rendered from an HTML template and JSON data."
 expressionOpen: "{{"
 expressionEnd: "}}"

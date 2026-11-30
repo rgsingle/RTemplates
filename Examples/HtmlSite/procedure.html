@@ -6,12 +6,15 @@
 </head>
 <body>
 {% CALL "html_skip_link" %}
-  <nav aria-label="Documents"><a href="../index.html">Documents</a></nav>
+{% CALL "html_document_id" WITH documentId AS document_id %}
+{% CALL "html_breadcrumbs" WITH procedureBreadcrumbs AS breadcrumbs, procedureCurrentTitle AS current_title %}
+{% CALL "html_table_of_contents" WITH procedureSections AS sections %}
   <main id="main">
-    <h1>Inspection procedure walkthrough</h1>
+    <h1 id="walkthrough">Inspection procedure walkthrough</h1>
     <p>This sample shows a single-page procedure with an ordered checklist, expected results, record fields, and a confirmation gate before advancing.</p>
-    <p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings. A downloaded CSV may contain sensitive information and is not an authorized work record.</p>
+    <p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings or uploaded text files. File verification is local to this page; a downloaded CSV records only its match result. The CSV may contain sensitive information and is not an authorized work record.</p>
 {% CALL "html_procedure" WITH procedure %}
   </main>
+{% CALL "html_page_navigation" WITH procedureNavigation AS links %}
 </body>
 </html>

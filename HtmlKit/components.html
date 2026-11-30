@@ -13,9 +13,131 @@
 {% DEFINE "html_skip_link" %}
   <a class="skip-link" href="#main">Skip to content</a>
 {% ENDDEFINE %}
+{# Displays an optional project-assigned document identifier. #}
+{% DEFINE "html_document_id" WITH document_id %}
+  <p class="document-id"><strong>Document ID:</strong> {% EMIT HTML VALUE document_id %}</p>
+{% ENDDEFINE %}
+{# Renders a site index from explicitly supplied page metadata. #}
+{% DEFINE "html_site_index" WITH pages %}
+<nav class="site-index" aria-label="Document index">
+  <ul>
+{% FOREACH page IN pages INDEX pageIndex %}
+    <li><a href="{% EMIT HTML VALUE page["href"] %}">{% EMIT HTML VALUE page["title"] %}</a></li>
+{% ENDFOREACH %}
+  </ul>
+</nav>
+{% ENDDEFINE %}
+{# Renders breadcrumbs supplied by the page author. #}
+{% DEFINE "html_breadcrumbs" WITH breadcrumbs, current_title %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+{% FOREACH crumb IN breadcrumbs INDEX crumbIndex %}
+    <li>
+      <a href="{% EMIT HTML VALUE crumb["href"] %}">{% EMIT HTML VALUE crumb["title"] %}</a>
+    </li>
+{% ENDFOREACH %}
+    <li><span aria-current="page">{% EMIT HTML VALUE current_title %}</span></li>
+  </ol>
+</nav>
+{% ENDDEFINE %}
+{# Renders optional previous/next document links. #}
+{% DEFINE "html_page_navigation" WITH links %}
+<nav class="page-navigation" aria-label="Adjacent documents">
+  <ul>
+{% FOREACH link IN links INDEX linkIndex %}
+    <li><a rel="{% EMIT HTML VALUE link["rel"] %}" href="{% EMIT HTML VALUE link["href"] %}">{% EMIT HTML VALUE link["label"] %}</a></li>
+{% ENDFOREACH %}
+  </ul>
+</nav>
+{% ENDDEFINE %}
+{# Renders an in-page table of contents from explicit section IDs. #}
+{% DEFINE "html_table_of_contents" WITH sections %}
+<nav class="table-of-contents" aria-label="On this page">
+  <ul>
+{% FOREACH section IN sections INDEX sectionIndex %}
+    <li><a href="#{% EMIT HTML VALUE section["id"] %}">{% EMIT HTML VALUE section["title"] %}</a></li>
+{% ENDFOREACH %}
+  </ul>
+</nav>
+{% ENDDEFINE %}
+{# Renders a labeled callout with safe text-only content. #}
+{% DEFINE "html_callout" WITH kind, label, title, content %}
+<aside class="callout callout-{% EMIT HTML VALUE kind %}" role="note" aria-label="{% EMIT HTML VALUE label %}">
+  <p><strong>{% EMIT HTML VALUE label %}: {% EMIT HTML VALUE title %}</strong></p>
+  <p>{% EMIT HTML VALUE content %}</p>
+</aside>
+{% ENDDEFINE %}
+{# Renders a note callout. #}
+{% DEFINE "html_note" WITH title, content %}
+{% CALL "html_callout" WITH "note" AS kind, "Note" AS label, title, content %}
+{% ENDDEFINE %}
+{# Renders a warning callout. #}
+{% DEFINE "html_warning" WITH title, content %}
+{% CALL "html_callout" WITH "warning" AS kind, "Warning" AS label, title, content %}
+{% ENDDEFINE %}
+{# Renders a caution callout. #}
+{% DEFINE "html_caution" WITH title, content %}
+{% CALL "html_callout" WITH "caution" AS kind, "Caution" AS label, title, content %}
+{% ENDDEFINE %}
+{# Renders an accessible table whose first column contains row headings. #}
+{% DEFINE "html_data_table" WITH caption, headers, rows %}
+<div class="table-scroll" role="region" aria-label="Table: {% EMIT HTML VALUE caption %}" tabindex="0">
+  <table class="reference-table">
+    <caption>{% EMIT HTML VALUE caption %}</caption>
+    <thead>
+      <tr>
+{% FOREACH header IN headers INDEX headerIndex %}
+        <th scope="col">{% EMIT HTML VALUE header %}</th>
+{% ENDFOREACH %}
+      </tr>
+    </thead>
+    <tbody>
+{% FOREACH row IN rows INDEX rowIndex %}
+      <tr>
+{% FOREACH cell IN row INDEX cellIndex %}
+{% IF cellIndex == 0 %}
+        <th scope="row">{% EMIT HTML VALUE cell %}</th>
+{% ELSE %}
+        <td>{% EMIT HTML VALUE cell %}</td>
+{% ENDIF %}
+{% ENDFOREACH %}
+      </tr>
+{% ENDFOREACH %}
+    </tbody>
+  </table>
+</div>
+{% ENDDEFINE %}
+{# Renders a revision history table from explicit rows. #}
+{% DEFINE "html_revision_history" WITH revisions %}
+<div class="table-scroll" role="region" aria-label="Revision history" tabindex="0">
+  <table class="reference-table">
+    <caption>Revision history</caption>
+    <thead>
+      <tr><th scope="col">Revision</th><th scope="col">Date</th><th scope="col">Change</th></tr>
+    </thead>
+    <tbody>
+{% FOREACH revision IN revisions INDEX revisionIndex %}
+      <tr>
+        <th scope="row">{% EMIT HTML VALUE revision["revision"] %}</th>
+        <td>{% EMIT HTML VALUE revision["date"] %}</td>
+        <td>{% EMIT HTML VALUE revision["change"] %}</td>
+      </tr>
+{% ENDFOREACH %}
+    </tbody>
+  </table>
+</div>
+{% ENDDEFINE %}
+{# Renders an escaped code sample with a progressive copy control. #}
+{% DEFINE "html_code_block" WITH language, code, copy_label %}
+<div class="code-block">
+  <pre><code class="language-{% EMIT HTML VALUE language %}" data-code-copy-source>{% EMIT HTML VALUE code %}</code></pre>
+  <button class="code-copy" type="button" data-copy-code hidden>{% EMIT HTML VALUE copy_label %}</button>
+  <span class="code-copy-status" data-copy-status role="status" aria-live="polite"></span>
+</div>
+{% ENDDEFINE %}
 {# Render one data-driven procedure step. #}
 {% DEFINE "html_procedure_step" WITH step, position, kind, details %}
-    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ENDIF %}>
+    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ELSEIF kind == "file-regex" %} data-result-pattern="{% EMIT HTML VALUE step["pattern"] %}" data-result-flags="{% EMIT HTML VALUE step["flags"] %}"{% ENDIF %}>
       <h3 tabindex="-1">Step {{ position + 1 }}: {% EMIT HTML VALUE step["title"] %}</h3>
       <p>{% EMIT HTML VALUE step["description"] %}</p>
 {% IF details.Length > 0 %}
@@ -44,6 +166,11 @@
       <label class="procedure-confirmation">
         <input type="checkbox" name="{% EMIT HTML VALUE step["notApplicableName"] %}" data-result-not-applicable>
         {% EMIT HTML VALUE step["notApplicableLabel"] %}
+      </label>
+{% ELSEIF kind == "file-regex" %}
+      <p><strong>Required text match:</strong> <code>{% EMIT HTML VALUE step["pattern"] %}</code></p>
+      <label>{% EMIT HTML VALUE step["fileLabel"] %}
+        <input type="file" name="{% EMIT HTML VALUE step["fileName"] %}" data-result-file>
       </label>
 {% ENDIF %}
       <label class="procedure-confirmation">
