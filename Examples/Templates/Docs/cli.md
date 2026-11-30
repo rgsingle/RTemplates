@@ -5,7 +5,7 @@
 rtemplates <template-file> [--data <json-or-yaml-file>] [--output <output-file>]
 ```
 
-The template is required and may contain HTML, Markdown, or other text. The data file is optional. Use `.json` for a JSON object or `.yaml`/`.yml` for a YAML mapping; other data-file extensions are rejected. YAML supports indented block mappings and sequences, empty sequences written as `[]`, and common string, quoted-string, boolean, null, and numeric scalars. Anchors, aliases, tags, other flow collections, and multiline block scalars are not supported. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
+The template is required and may contain HTML, Markdown, or other text. The data file is optional. Use `.json` for a JSON object or `.yaml`/`.yml` for a YAML mapping; other data-file extensions are rejected. YAML supports indented block mappings and sequences, empty sequences written as `[]`, common string, quoted-string, boolean, null, and numeric scalars, and literal (`|`) and folded (`>`) block scalars. Block scalars support indentation indicators `1`–`9` and strip (`-`), clip (default), or keep (`+`) chomping; line endings normalize to LF. Anchors, aliases, tags, and other flow collections are not supported. This is a YAML subset, not a full YAML parser. If output is omitted, RTemplates writes a `-rendered` filename beside the template. The output cannot be the source template.
 
 ## Manifest builds
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 
 /// <summary>
@@ -22,6 +23,7 @@ internal static class YamlContextDeserializer
     {
         private readonly string _path;
         private readonly List<SourceLine> _lines;
+        private readonly string[] _rawLines;
         private int _index;
 
         /// <summary>
@@ -30,7 +32,8 @@ internal static class YamlContextDeserializer
         public Parser(string path, string content)
         {
             _path = path;
-            _lines = ReadLines(content);
+            _rawLines = content.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+            _lines = ReadLines();
         }
 
         /// <summary>
@@ -59,6 +62,7 @@ internal static class YamlContextDeserializer
                 throw Error("Expected an indented mapping or sequence.", _lines[Math.Min(_index, _lines.Count - 1)], indent + 1);
 
             var line = _lines[_index];
+            ValidateIndent(line);
             if (line.Content.StartsWith("[", StringComparison.Ordinal) ||
                 line.Content.StartsWith("{", StringComparison.Ordinal))
                 throw Error("Flow collections are not supported.", line, indent + 1);
@@ -82,6 +86,7 @@ internal static class YamlContextDeserializer
             while (_index < _lines.Count)
             {
                 var line = _lines[_index];
+                ValidateIndent(line);
                 if (line.Indent < indent)
                     break;
                 if (line.Indent > indent)
@@ -106,6 +111,7 @@ internal static class YamlContextDeserializer
             while (_index < _lines.Count)
             {
                 var line = _lines[_index];
+                ValidateIndent(line);
                 if (line.Indent < indent)
                     break;
                 if (line.Indent > indent)
@@ -129,7 +135,7 @@ internal static class YamlContextDeserializer
                     continue;
                 }
 
-                sequence.Add(ParseScalar(item, line, line.Indent + 3));
+                sequence.Add(ParseValue(item, line, line.Indent + line.Content.IndexOf(item, StringComparison.Ordinal) + 1, indent));
             }
 
             return sequence.ToArray();
@@ -148,7 +154,7 @@ internal static class YamlContextDeserializer
 
             var value = entry.RawValue.Length == 0
                 ? ParseNestedValue(indent)
-                : ParseScalar(entry.RawValue, entry.Line, entry.ValueColumn);
+                : ParseValue(entry.RawValue, entry.Line, entry.ValueColumn, indent);
             mapping.Add(entry.Key, value);
         }
 
@@ -186,21 +192,25 @@ internal static class YamlContextDeserializer
                 return false;
             }
 
+            var textOffset = line.Content.IndexOf(text, StringComparison.Ordinal);
+            var keyColumn = line.Indent + textOffset + 1;
             var rawKey = text.Substring(0, separator).Trim();
             if (rawKey.Length == 0)
-                throw Error("Mapping keys cannot be empty.", line, line.Indent + 1);
+                throw Error("Mapping keys cannot be empty.", line, keyColumn);
 
-            var key = ParseScalar(rawKey, line, line.Indent + 1);
+            var key = ParseScalar(rawKey, line, keyColumn);
             if (key is not string stringKey)
-                throw Error("Mapping keys must be strings.", line, line.Indent + 1);
+                throw Error("Mapping keys must be strings.", line, keyColumn);
 
             var afterColon = separator + 1;
             if (afterColon < text.Length && !char.IsWhiteSpace(text[afterColon]))
-                throw Error("A mapping colon must be followed by whitespace.", line, line.Indent + separator + 2);
+                throw Error("A mapping colon must be followed by whitespace.", line, keyColumn + separator + 1);
 
             var rawValue = text.Substring(afterColon).Trim();
-            var valueColumn = line.Indent + afterColon + 1;
-            entry = new MappingEntry(stringKey, rawValue, line, line.Indent + 1, valueColumn);
+            while (afterColon < text.Length && char.IsWhiteSpace(text[afterColon]))
+                afterColon++;
+            var valueColumn = keyColumn + afterColon;
+            entry = new MappingEntry(stringKey, rawValue, line, keyColumn, valueColumn);
             return true;
         }
 
@@ -248,6 +258,119 @@ internal static class YamlContextDeserializer
         }
 
         /// <summary>
+        /// Parses an inline value or a block scalar at the current source position.
+        /// </summary>
+        private object? ParseValue(string text, SourceLine line, int column, int parentIndent)
+        {
+            return text[0] is '|' or '>'
+                ? ParseBlockScalar(text, line, column, parentIndent)
+                : ParseScalar(text, line, column);
+        }
+
+        /// <summary>
+        /// Reads literal or folded scalar content, including indentation and chomping indicators.
+        /// </summary>
+        private string ParseBlockScalar(string header, SourceLine line, int column, int parentIndent)
+        {
+            var folded = header[0] == '>';
+            var chomp = '\0';
+            var explicitIndent = 0;
+            for (var i = 1; i < header.Length; i++)
+            {
+                var c = header[i];
+                if ((c == '+' || c == '-') && chomp == '\0')
+                    chomp = c;
+                else if (c >= '1' && c <= '9' && explicitIndent == 0)
+                    explicitIndent = c - '0';
+                else
+                    throw Error("Invalid block scalar header.", line, column + i);
+            }
+
+            var start = line.Number;
+            var end = start;
+            var contentIndent = explicitIndent == 0 ? 0 : parentIndent + explicitIndent;
+            var leadingBlankIndent = 0;
+            var leadingBlankLine = 0;
+            while (end < _rawLines.Length - 1 || (end < _rawLines.Length && _rawLines[end].Length > 0))
+            {
+                var raw = _rawLines[end];
+                var indent = CountIndent(raw);
+                var blank = indent == raw.Length;
+                if (!blank && indent <= parentIndent)
+                    break;
+                if (!blank && contentIndent == 0)
+                {
+                    contentIndent = indent;
+                    if (leadingBlankIndent > contentIndent)
+                        throw Error("A leading blank line is more indented than the block scalar content.", leadingBlankLine, 1);
+                }
+                if (!blank && indent < contentIndent)
+                    throw Error("Block scalar content is less indented than its first line or indentation indicator.", end + 1, indent + 1);
+                if (blank && contentIndent == 0)
+                {
+                    if (indent > leadingBlankIndent)
+                    {
+                        leadingBlankIndent = indent;
+                        leadingBlankLine = end + 1;
+                    }
+                }
+                end++;
+            }
+
+            if (contentIndent == 0)
+                contentIndent = Math.Max(parentIndent + 1, leadingBlankIndent);
+            var lines = new List<BlockScalarLine>();
+            for (var i = start; i < end; i++)
+            {
+                var raw = _rawLines[i];
+                var indent = CountIndent(raw);
+                if (indent < contentIndent && indent < raw.Length && raw[indent] == '\t')
+                    throw Error("Tabs cannot be used for indentation.", i + 1, indent + 1);
+                var value = raw.Substring(Math.Min(contentIndent, raw.Length));
+                lines.Add(new BlockScalarLine(value, value.Length > 0 && (value[0] == ' ' || value[0] == '\t'), i < _rawLines.Length - 1));
+            }
+            while (_index < _lines.Count && _lines[_index].Number <= end)
+                _index++;
+
+            var result = new StringBuilder();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var current = lines[i];
+                result.Append(current.Text);
+                if (!current.HasBreak)
+                    continue;
+                if (folded && i + 1 < lines.Count && current.Text.Length > 0 && !current.MoreIndented)
+                {
+                    var next = lines[i + 1];
+                    if (next.Text.Length > 0 && !next.MoreIndented)
+                    {
+                        result.Append(' ');
+                        continue;
+                    }
+                    if (next.Text.Length == 0)
+                    {
+                        var nextContent = i + 2;
+                        while (nextContent < lines.Count && lines[nextContent].Text.Length == 0)
+                            nextContent++;
+                        if (nextContent < lines.Count && !lines[nextContent].MoreIndented)
+                            continue;
+                    }
+                }
+                result.Append('\n');
+            }
+
+            if (chomp != '+')
+            {
+                var length = result.Length;
+                while (result.Length > 0 && result[result.Length - 1] == '\n')
+                    result.Length--;
+                if (chomp != '-' && result.Length > 0 && result.Length < length)
+                    result.Append('\n');
+            }
+            return result.ToString();
+        }
+
+        /// <summary>
         /// Converts one scalar to a CLR value or reports unsupported YAML syntax.
         /// </summary>
         private object? ParseScalar(string text, SourceLine line, int column)
@@ -263,7 +386,7 @@ internal static class YamlContextDeserializer
             if (text[0] is '[' or '{')
                 throw Error("Flow collections are not supported.", line, column);
             if (text[0] is '!' or '&' or '*' or '|' or '>')
-                throw Error("Tags, anchors, aliases, and multiline scalars are not supported.", line, column);
+                throw Error("Tags, anchors, aliases, and block scalar keys are not supported.", line, column);
 
             if (text == "~" ||
                 string.Equals(text, "null", StringComparison.OrdinalIgnoreCase))
@@ -309,28 +432,44 @@ internal static class YamlContextDeserializer
         }
 
         /// <summary>
-        /// Reads non-empty, uncommented lines and rejects tabs used for indentation.
+        /// Indexes non-empty, uncommented lines while preserving the original raw lines.
         /// </summary>
-        private List<SourceLine> ReadLines(string content)
+        private List<SourceLine> ReadLines()
         {
             var lines = new List<SourceLine>();
-            var sourceLines = content.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
-            for (var index = 0; index < sourceLines.Length; index++)
+            for (var index = 0; index < _rawLines.Length; index++)
             {
-                var raw = sourceLines[index].TrimEnd();
-                var indent = 0;
-                while (indent < raw.Length && raw[indent] == ' ')
-                    indent++;
-                if (indent < raw.Length && raw[indent] == '\t')
-                    throw Error("Tabs cannot be used for indentation.", index + 1, indent + 1);
+                var raw = _rawLines[index].TrimEnd(' ');
+                var indent = CountIndent(raw);
 
                 var uncommented = StripComment(raw.Substring(indent)).TrimEnd();
-                if (uncommented.Length == 0)
+                if (uncommented.Length == 0 && (indent == raw.Length || raw[indent] != '\t'))
                     continue;
                 lines.Add(new SourceLine(index + 1, indent, uncommented));
             }
 
             return lines;
+        }
+
+        /// <summary>
+        /// Counts leading spaces without treating tabs as indentation.
+        /// </summary>
+        private static int CountIndent(string raw)
+        {
+            var indent = 0;
+            while (indent < raw.Length && raw[indent] == ' ')
+                indent++;
+            return indent;
+        }
+
+        /// <summary>
+        /// Rejects tab indentation outside block scalar content.
+        /// </summary>
+        private void ValidateIndent(SourceLine line)
+        {
+            if (_rawLines[line.Number - 1].Length > line.Indent &&
+                _rawLines[line.Number - 1][line.Indent] == '\t')
+                throw Error("Tabs cannot be used for indentation.", line, line.Indent + 1);
         }
 
         /// <summary>
@@ -399,6 +538,11 @@ internal static class YamlContextDeserializer
     /// Stores source text and its original indentation and line number.
     /// </summary>
     private readonly record struct SourceLine(int Number, int Indent, string Content);
+
+    /// <summary>
+    /// Stores normalized block scalar content and its original line break.
+    /// </summary>
+    private readonly record struct BlockScalarLine(string Text, bool MoreIndented, bool HasBreak);
 
     /// <summary>
     /// Stores the parsed components of one mapping entry.
