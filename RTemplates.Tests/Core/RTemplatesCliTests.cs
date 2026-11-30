@@ -552,9 +552,14 @@ public class RTemplatesCliTests
             StringAssert.Contains(procedure, "src=\"../assets/site.js\"");
             StringAssert.Contains(procedure, "data-procedure-step");
             StringAssert.Contains(procedure, "data-step-confirm");
+            StringAssert.Contains(procedure, "data-step-result=\"manual\"");
+            StringAssert.Contains(procedure, "data-step-result=\"numeric\"");
+            StringAssert.Contains(procedure, "data-result-min=\"4.9\"");
             Assert.IsFalse(procedure.Contains("{% INCLUDE", StringComparison.Ordinal));
             CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(root, "HtmlKit", "site.js")),
                 File.ReadAllBytes(Path.Combine(output, "assets", "site.js")));
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(root, "HtmlKit", "site.css")),
+                File.ReadAllBytes(Path.Combine(output, "assets", "site.css")));
             Assert.IsTrue(File.Exists(Path.Combine(output, "notes.md")));
             Assert.IsFalse(File.Exists(Path.Combine(output, "index.md")));
         }

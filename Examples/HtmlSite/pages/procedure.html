@@ -1,6 +1,6 @@
 <h1>Inspection procedure walkthrough</h1>
 <p>This sample shows a single-page procedure with an ordered checklist, expected results, record fields, and a confirmation gate before advancing.</p>
-<p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings.</p>
+<p><strong>Training example:</strong> Follow approved site procedures and equipment instructions. This page does not submit or store entered readings. A downloaded CSV may contain sensitive information and is not an authorized work record.</p>
 
 <section class="procedure" data-procedure aria-labelledby="inspection-title">
   <h2 id="inspection-title">Bench instrument inspection</h2>
@@ -21,25 +21,34 @@
         I confirmed the instrument identity and inspection interval.
       </label>
     </li>
-    <li class="procedure-step" data-procedure-step>
+    <li class="procedure-step" data-procedure-step data-step-result="manual">
       <h3 tabindex="-1">Step 2: Inspect the setup</h3>
       <p>Visually inspect the instrument, leads, and approved test setup for damage or loose connections.</p>
       <p><strong>Expected result:</strong> The equipment is intact and the setup matches the approved work instructions.</p>
+      <fieldset class="procedure-result">
+        <legend>Inspection result</legend>
+        <label><input type="radio" name="setup-result" value="pass" data-result-choice> Pass</label>
+        <label><input type="radio" name="setup-result" value="fail" data-result-choice> Fail</label>
+        <label><input type="radio" name="setup-result" value="not-applicable" data-result-choice> Not applicable</label>
+      </fieldset>
       <label class="procedure-confirmation">
         <input type="checkbox" data-step-confirm>
-        I inspected the setup and it meets the expected result.
+        I recorded the inspection result.
       </label>
     </li>
-    <li class="procedure-step" data-procedure-step>
+    <li class="procedure-step" data-procedure-step data-step-result="numeric" data-result-min="4.9" data-result-max="5.1">
       <h3 tabindex="-1">Step 3: Record a reference reading</h3>
-      <p>Using the approved reference source and settings, take the reading specified by the work order.</p>
-      <label>Observed reading and units
-        <input type="text" name="observed-reading" inputmode="decimal" autocomplete="off">
+      <p>For this training example, take a simulated reading using a 5 V reference. The illustrative acceptance range is 4.9 to 5.1 V inclusive; use the approved work order for real equipment.</p>
+      <label>Observed reading (V)
+        <input type="number" step="any" name="observed-reading" data-result-reading autocomplete="off">
       </label>
-      <p><strong>Expected result:</strong> The reading is stable and within the approved acceptance range.</p>
+      <label class="procedure-confirmation">
+        <input type="checkbox" name="reading-not-applicable" data-result-not-applicable>
+        This reading is not applicable.
+      </label>
       <label class="procedure-confirmation">
         <input type="checkbox" data-step-confirm>
-        I recorded the reading and checked it against the acceptance range.
+        I recorded the reading or marked it not applicable.
       </label>
     </li>
     <li class="procedure-step" data-procedure-step>

@@ -8,6 +8,21 @@ permissions:
   contents: read
 
 jobs:
+  html-kit:
+    name: HTML kit JavaScript tests
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test procedure controls
+        run: node --test HtmlKit\tests\procedure.test.js
+
   sdk6-net6:
     name: .NET 6 SDK / net6.0
     runs-on: windows-latest
