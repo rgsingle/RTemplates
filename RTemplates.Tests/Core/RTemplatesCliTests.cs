@@ -937,6 +937,139 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies the Markdown manifest imports the kit and renders its YAML data.
+    /// </summary>
+    [TestMethod]
+    public void MarkdownKitExampleBuildsFromYaml()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = Path.Combine(FindRepositoryRoot(), "Examples", "MarkdownKit", "manifest.json");
+            var result = RunCliFromDirectory(directory, "build", manifest, "--output", "published");
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var markdown = File.ReadAllText(Path.Combine(directory, "published", "procedure.md"));
+            StringAssert.Contains(markdown, "# Pressure sensor inspection");
+            StringAssert.Contains(markdown, "**Document ID:** ENG\\-017");
+            StringAssert.Contains(markdown, "> **Caution:** Isolate");
+            StringAssert.Contains(markdown, "[Equipment guide](<https\\:\\/\\/example\\.com\\/guides\\/sensor \\(rev 2\\)>)");
+            StringAssert.Contains(markdown, "sensor --check");
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies text and destinations remain in their intended Markdown contexts.
+    /// </summary>
+    [TestMethod]
+    public void MarkdownKitEscapesTextAndLinkDestinations()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var library = Path.Combine(FindRepositoryRoot(), "MarkdownKit", "components.md").Replace("\\", "/");
+            var template = Path.Combine(directory, "page.md");
+            File.WriteAllText(template,
+                "{% IMPORT \"" + library + "\" %}" +
+                "{% CALL \"markdown_title\" WITH title %}" +
+                "{% CALL \"markdown_document_id\" WITH title AS document_id %}" +
+                "{% CALL \"markdown_section\" WITH title %}" +
+                "{% CALL \"markdown_note\" WITH title AS content %}" +
+                "{% CALL \"markdown_caution\" WITH title AS content %}" +
+                "Link: {% CALL \"markdown_link\" WITH title AS label, destination %}");
+            var data = Path.Combine(directory, "data.json");
+            File.WriteAllText(data, JsonSerializer.Serialize(new
+            {
+                title = "    1. [x](bad) <tag> & *",
+                destination = "a b/(x)<y>&z\\q"
+            }));
+            var output = Path.Combine(directory, "output.md");
+            var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var markdown = File.ReadAllText(output);
+            var escaped = "    1\\. \\[x\\]\\(bad\\) &lt;tag&gt; &amp; \\*";
+            StringAssert.Contains(markdown, "# " + escaped);
+            StringAssert.Contains(markdown, "**Document ID:** " + escaped);
+            StringAssert.Contains(markdown, "## " + escaped);
+            StringAssert.Contains(markdown, "> **Note:** " + escaped);
+            StringAssert.Contains(markdown, "> **Caution:** " + escaped);
+            StringAssert.Contains(markdown, "[" + escaped + "](<a b\\/\\(x\\)&lt;y&gt;&amp;z\\\\q>)");
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies arbitrary backtick runs and line endings cannot close a code fence.
+    /// </summary>
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("```")]
+    [DataRow("line\n``````\nlast")]
+    [DataRow("line\r\n```\r\n")]
+    [DataRow("line\r")]
+    public void MarkdownKitCodeFenceContainsLiteralInput(string code)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var library = Path.Combine(FindRepositoryRoot(), "MarkdownKit", "components.md").Replace("\\", "/");
+            var template = Path.Combine(directory, "page.md");
+            File.WriteAllText(template, "{% IMPORT \"" + library + "\" %}{% CALL \"markdown_code_block\" WITH code %}");
+            var data = Path.Combine(directory, "data.json");
+            File.WriteAllText(data, JsonSerializer.Serialize(new { code }));
+            var output = Path.Combine(directory, "output.md");
+            var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            var markdown = File.ReadAllText(output).Replace("\r\n", "\n");
+            var fence = new string('`', code.Length + 3);
+            var expected = (fence + "\n" + code +
+                (code.Length == 0 || code.EndsWith("\n", StringComparison.Ordinal) || code.EndsWith("\r", StringComparison.Ordinal) ? "" : "\n") +
+                fence + "\n").Replace("\r\n", "\n");
+            StringAssert.Contains(markdown, expected);
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Verifies single-line fields and required code fail visibly on invalid input.
+    /// </summary>
+    [TestMethod]
+    public void MarkdownKitRejectsInvalidInputs()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var library = Path.Combine(FindRepositoryRoot(), "MarkdownKit", "components.md").Replace("\\", "/");
+            var template = Path.Combine(directory, "page.md");
+            var data = Path.Combine(directory, "data.json");
+            var output = Path.Combine(directory, "output.md");
+            foreach (var call in new[]
+            {
+                "{% CALL \"markdown_title\" WITH value AS title %}",
+                "{% CALL \"markdown_document_id\" WITH value AS document_id %}",
+                "{% CALL \"markdown_section\" WITH value AS title %}",
+                "{% CALL \"markdown_note\" WITH value AS content %}",
+                "{% CALL \"markdown_caution\" WITH value AS content %}",
+                "{% CALL \"markdown_link\" WITH value AS label, \"safe\" AS destination %}",
+                "{% CALL \"markdown_link\" WITH \"safe\" AS label, value AS destination %}"
+            })
+            {
+                File.WriteAllText(template, "{% IMPORT \"" + library + "\" %}" + call);
+                File.WriteAllText(data, JsonSerializer.Serialize(new { value = "bad\nline" }));
+                var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+                Assert.AreEqual(1, result.ExitCode, result.StandardError);
+                StringAssert.Contains(result.StandardError, "control or line separator");
+            }
+
+            File.WriteAllText(template, "{% IMPORT \"" + library + "\" %}{% CALL \"markdown_code_block\" WITH value AS code %}");
+            File.WriteAllText(data, "{\"value\":null}");
+            var nullResult = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+            Assert.AreEqual(1, nullResult.ExitCode, nullResult.StandardError);
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
     /// Verifies the command-line output directory controls all generated paths.
     /// </summary>
     [TestMethod]
@@ -1946,6 +2079,14 @@ public class RTemplatesCliTests
             File.WriteAllText(Path.Combine(generated, "example.md"), text);
             File.WriteAllBytes(Path.Combine(images, "unreferenced.png"), new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
             Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
+            File.Delete(Path.Combine(images, "unreferenced.png"));
+            var checkedInImage = Path.Combine(checkedIn, "generated.png");
+            var generatedImage = Path.Combine(generated, "generated.png");
+            File.WriteAllBytes(checkedInImage, new byte[] { 137, 0 });
+            File.WriteAllBytes(generatedImage, new byte[] { 137, 0 });
+            AssertDirectoriesMatch(checkedIn, generated);
+            File.WriteAllBytes(generatedImage, new byte[] { 138, 0 });
+            Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
         }
         finally { DeleteTestDirectory(directory); }
     }
@@ -1956,7 +2097,7 @@ public class RTemplatesCliTests
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
 
     /// <summary>
-    /// Compares generated text and validates the separately maintained screenshot set.
+    /// Compares generated files byte-for-byte and validates separately maintained screenshots.
     /// </summary>
     private static void AssertDirectoriesMatch(string expectedDirectory, string actualDirectory)
     {
@@ -1973,9 +2114,9 @@ public class RTemplatesCliTests
         CollectionAssert.AreEqual(expectedFiles, actualFiles, "Generated documentation file sets differ.");
         foreach (var relativePath in expectedFiles)
         {
-            Assert.AreEqual(
-                File.ReadAllText(Path.Combine(expectedDirectory, relativePath)),
-                File.ReadAllText(Path.Combine(actualDirectory, relativePath)),
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(expectedDirectory, relativePath)),
+                File.ReadAllBytes(Path.Combine(actualDirectory, relativePath)),
                 $"Generated documentation differs for '{relativePath}'.");
         }
 

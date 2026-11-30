@@ -1,4 +1,8 @@
 {
+  "files": [
+    { "source": "../../MarkdownKit/screenshots/headings.png", "output": "images/markdown-kit-headings.png" },
+    { "source": "../../MarkdownKit/screenshots/content.png", "output": "images/markdown-kit-content.png" }
+  ],
   "documents": [
     {
       "template": "index.md",
@@ -121,6 +125,15 @@
         "summary": "Reuse offline HTML components and assets in authored documentation pages."
       },
       "output": "html-kit.md"
+    },
+    {
+      "template": "markdown-kit.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "Markdown Kit",
+        "summary": "Compose reusable CommonMark and GFM documentation components."
+      },
+      "output": "markdown-kit.md"
     },
     {
       "template": "html-kit-pages.md",
