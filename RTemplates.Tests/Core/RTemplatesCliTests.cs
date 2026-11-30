@@ -174,6 +174,35 @@ public class RTemplatesCliTests
     }
 
     /// <summary>
+    /// Verifies empty sequences remain iterable inside mappings and sequences.
+    /// </summary>
+    [TestMethod]
+    public void RenderLoadsEmptyYamlSequences()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var templatePath = Path.Combine(directory, "empty.txt");
+            var dataPath = Path.Combine(directory, "empty.yaml");
+            var outputPath = Path.Combine(directory, "result.txt");
+            File.WriteAllText(templatePath,
+                "start{% FOREACH item IN nested[\"items\"] %}unexpected{% ENDFOREACH %}|" +
+                "{% FOREACH item IN lists[0] %}unexpected{% ENDFOREACH %}|" +
+                "{% FOREACH item IN words %}{{ item }}{% ENDFOREACH %}end");
+            File.WriteAllText(dataPath, "nested:\n  items: []\nlists:\n  - []\nwords:\n  - hello\n  - world\n");
+
+            var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
+
+            Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            Assert.AreEqual("start||helloworldend", File.ReadAllText(outputPath));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
     /// Verifies malformed YAML reports its source location.
     /// </summary>
     [TestMethod]
@@ -202,14 +231,17 @@ public class RTemplatesCliTests
     /// Verifies unsupported YAML flow collections fail instead of being treated as strings.
     /// </summary>
     [TestMethod]
-    public void RenderRejectsUnsupportedYamlFlowCollections()
+    [DataRow("[one, two]")]
+    [DataRow("{}")]
+    [DataRow("[]extra")]
+    public void RenderRejectsUnsupportedYamlFlowCollections(string value)
     {
         var directory = CreateTestDirectory();
         try
         {
             var templatePath = TestFile("Simple.txt");
             var dataPath = Path.Combine(directory, "flow.yaml");
-            File.WriteAllText(dataPath, "items: [one, two]\n");
+            File.WriteAllText(dataPath, $"items: {value}\n");
 
             var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath);
 
@@ -676,6 +708,9 @@ public class RTemplatesCliTests
             var root = FindRepositoryRoot();
             var manifest = Path.Combine(root, "Examples", "HtmlSite", "manifest.json");
             var output = Path.Combine(directory, "published");
+            var check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", output);
+            Assert.AreEqual(0, check.ExitCode, check.StandardError);
+            Assert.IsFalse(Directory.Exists(output));
             var result = RunCliFromDirectory(directory, "build", manifest, "--output", output);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var index = File.ReadAllText(Path.Combine(output, "index.html"));
@@ -711,6 +746,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(procedure, "name=\"report-file\" data-result-file");
             StringAssert.Contains(procedure, "aria-current=\"page\">Inspection procedure</span>");
             StringAssert.Contains(procedure, "data-result-min=\"4.9\"");
+            StringAssert.Contains(procedure, "Compare the asset label with the work order.");
             Assert.IsFalse(procedure.Contains("{% INCLUDE", StringComparison.Ordinal));
             Assert.IsFalse(index.Contains("{%", StringComparison.Ordinal));
             Assert.IsFalse(procedure.Contains("{%", StringComparison.Ordinal));
@@ -734,8 +770,13 @@ public class RTemplatesCliTests
         try
         {
             var root = FindRepositoryRoot();
-            var sample = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "Examples", "HtmlSite", "manifest.json")))!;
-            var first = JsonNode.Parse(sample["documents"]![1]!["parameters"]!["procedure"]!.ToJsonString())!;
+            var first = JsonNode.Parse(
+                "{\"id\":\"inspection-title\",\"title\":\"Inspection\",\"instructions\":\"Follow each step.\",\"steps\":[" +
+                "{\"kind\":\"text\",\"title\":\"Identify\",\"description\":\"Identify it.\",\"details\":[],\"fieldLabel\":\"Asset\",\"fieldName\":\"asset\",\"confirmation\":\"Confirmed\"}," +
+                "{\"kind\":\"manual\",\"title\":\"Inspect the setup\",\"description\":\"Inspect it.\",\"details\":[],\"expected\":\"Intact\",\"resultLabel\":\"Result\",\"resultName\":\"setup-result\",\"confirmation\":\"Confirmed\"}," +
+                "{\"kind\":\"file-regex\",\"title\":\"Verify report\",\"description\":\"Verify it.\",\"details\":[],\"fileLabel\":\"Report\",\"fileName\":\"report\",\"pattern\":\"^STATUS:\\\\s*PASS$\",\"flags\":\"im\",\"confirmation\":\"Confirmed\"}," +
+                "{\"kind\":\"numeric\",\"title\":\"Reading\",\"description\":\"Read it.\",\"details\":[],\"min\":\"4.9\",\"max\":\"5.1\",\"readingLabel\":\"Reading\",\"readingName\":\"reading\",\"notApplicableName\":\"reading-na\",\"notApplicableLabel\":\"Not applicable\",\"confirmation\":\"Confirmed\"}," +
+                "{\"kind\":\"text\",\"title\":\"Disposition\",\"description\":\"Record it.\",\"details\":[],\"fieldLabel\":\"Reference\",\"fieldName\":\"disposition\",\"confirmation\":\"Confirmed\"}]}")!;
             var second = JsonNode.Parse(first.ToJsonString())!;
             second["id"] = "second-title";
             second["title"] = "Second <inspection>";
@@ -757,7 +798,7 @@ public class RTemplatesCliTests
                 ["documents"] = new JsonArray(new JsonObject
                 {
                     ["template"] = template,
-                    ["data"] = Path.Combine(root, "Examples", "HtmlSite", "data.json"),
+                    ["data"] = Path.Combine(root, "Examples", "HtmlSite", "data.yaml"),
                     ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "components.html")),
                     ["parameters"] = new JsonObject { ["first"] = first, ["second"] = second },
                     ["output"] = "procedures.html"
@@ -1402,7 +1443,7 @@ public class RTemplatesCliTests
             var source = Path.Combine(root, "Examples", "HtmlSite");
             var output = Path.Combine(directory, "page.html");
             var result = RunCliFromDirectory(directory, Path.Combine(source, "single.html"),
-                "--data", Path.Combine(source, "data.json"), "--output", output);
+                "--data", Path.Combine(source, "data.yaml"), "--output", output);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var html = File.ReadAllText(output);
             StringAssert.Contains(html, "<h1>Offline documentation</h1>");

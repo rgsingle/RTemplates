@@ -1,6 +1,6 @@
 # RTemplates
 
-RTemplates is a .NET command-line template renderer for generating HTML, Markdown, and other text from file-based templates and JSON data. It preserves literal output, supports nested control flow, and composes relative partials and reusable procedures.
+RTemplates is a .NET command-line template renderer for generating HTML, Markdown, and other text from file-based templates and JSON or YAML data. It preserves literal output, supports nested control flow, and composes relative partials and reusable procedures.
 
 ## Requirements
 
@@ -11,10 +11,10 @@ RTemplates is a .NET command-line template renderer for generating HTML, Markdow
 
 ## Quick start
 
-Render one template with JSON data:
+Render one template with YAML data:
 
 ```powershell
-rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
+rtemplates.exe Examples/HtmlSite/single.html --data Examples/HtmlSite/data.yaml --output Examples/Output/single.html
 ```
 
 Build an offline HTML site from explicitly authored templates:
@@ -63,7 +63,7 @@ Use `--framework net6.0` with the .NET 6 SDK or `--framework net8.0` with the .N
 
 ## Examples
 
-The [`Examples`](Examples) directory contains entry templates, partials, definition libraries, JSON data, a working manifest, and rendered walkthroughs:
+The [`Examples`](Examples) directory contains entry templates, partials, definition libraries, JSON and YAML data, working manifests, and rendered walkthroughs:
 
 - [Documentation index](Examples/index.md)
 - [Introduction chapter](Examples/introduction.md)

@@ -4,10 +4,12 @@
 The normal single-template command preserves HTML as text and resolves includes relative to the file containing each include:
 
 ```powershell
-rtemplates Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
+rtemplates Examples/HtmlSite/single.html --data Examples/HtmlSite/data.yaml --output Examples/Output/single.html
 ```
 
 The [complete page](../Examples/HtmlSite/single.html) imports the kit definitions and includes a [partial](../Examples/HtmlSite/partials/welcome.html). Its output uses inline styling and can be opened from disk without assets. This command does not convert Markdown.
+
+The sample's introduction retains its original wording about JSON so the rendered output stays unchanged; its data source is now YAML.
 
 ## Build a standalone documentation site
 
@@ -15,7 +17,7 @@ The [complete page](../Examples/HtmlSite/single.html) imports the kit definition
 rtemplates build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, imports kit definitions, supplies procedure data in document parameters, and copies assets. For example, these entries publish the index and assets:
+Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, imports kit definitions, loads procedure data from YAML, and copies assets. For example, these entries publish the index and assets:
 
 ```json
 {
@@ -24,7 +26,7 @@ Open `Examples/Output/index.html` directly in a browser. The [example manifest](
     { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "index.html", "data": "data.json", "imports": ["../../HtmlKit/components.html"], "output": "index.html" }
+    { "template": "index.html", "data": "data.yaml", "imports": ["../../HtmlKit/components.html"], "output": "index.html" }
   ]
 }
 ```
@@ -43,7 +45,7 @@ The library also provides `html_note`, `html_warning`, and `html_caution` callou
 
 ## Sequential procedures
 
-The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object under `parameters`, as in the [example manifest](../Examples/HtmlSite/manifest.json). The page template calls the definition:
+The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object in its data file, as in the [example procedure data](../Examples/HtmlSite/procedure.yaml). JSON manifest parameters can also provide the object. The page template calls the definition:
 
 ```text
 {{ statementOpen }} CALL "html_procedure" WITH procedure {{ statementEnd }}
@@ -56,7 +58,7 @@ The object requires `id` (a page-unique heading ID), `title`, `instructions`, an
 - `numeric`: `min` and `max` as finite decimal strings, `readingLabel` (including units), `readingName`, `notApplicableName`, and `notApplicableLabel`. State the inclusive limits and units in the visible description.
 - `file-regex`: `fileLabel`, `fileName`, `pattern`, and `flags`. The procedure author supplies a trusted regular expression; the operator selects a UTF-8 text file. Supported flags are `i`, `m`, `s`, and `u`. Lookarounds, named/special groups other than `(?:...)`, backreferences, and repeated groups containing nested groups, alternation, or repetition are rejected to reduce common catastrophic-regex cases.
 
-Field names identify exported values and radio groups must be unique on the page. The library HTML-encodes data in text and quoted attributes, but authors must still choose valid, unique IDs and field names and trusted procedure instructions. All steps rendered by this library include a confirmation; the kind-specific controls and number of steps come from the manifest data. The example's two numeric limits are illustrative, not approved equipment criteria.
+Field names identify exported values and radio groups must be unique on the page. The library HTML-encodes data in text and quoted attributes, but authors must still choose valid, unique IDs and field names and trusted procedure instructions. All steps rendered by this library include a confirmation; the kind-specific controls and number of steps come from the procedure data. The example's two numeric limits are illustrative, not approved equipment criteria.
 
 Authors can also supply their own markup: use a `<section data-procedure>` containing an ordered list of `<li data-procedure-step>` items. Give each step a heading with `tabindex="-1"` so the kit can move keyboard focus to it as the user advances. Add a checkbox with `data-step-confirm` when the user must confirm a result before proceeding:
 
@@ -88,7 +90,7 @@ Result recording is optional per step:
 
 **Download CSV record** is available throughout an enhanced procedure, including before completion. The CSV has `step`, `heading`, `kind`, `field`, and `value` columns, with a row for each step and rows for its result, confirmation, and named fields. Unselected radio groups and empty fields are included; checkboxes are `yes` or `no`. Disabled controls and file inputs are excluded, and a multi-select uses one row per selected value. Text starting with a spreadsheet formula character or tab/newline is prefixed with an apostrophe to reduce formula execution risk; this changes the exported cell text. Treat the file as sensitive if the entered values are sensitive and store it appropriately. The export is not an authorized work record or electronic signature.
 
-Inputs stay in the current page until the user explicitly downloads a CSV; the kit does not automatically persist, submit, or transmit them. Without JavaScript, every step remains visible but results are not calculated and CSV download is unavailable. Print styling reveals every step and hides interactive procedure controls. See the [inspection page template](../Examples/HtmlSite/procedure.html) and its [manifest data](../Examples/HtmlSite/manifest.json).
+Inputs stay in the current page until the user explicitly downloads a CSV; the kit does not automatically persist, submit, or transmit them. Without JavaScript, every step remains visible but results are not calculated and CSV download is unavailable. Print styling reveals every step and hides interactive procedure controls. See the [inspection page template](../Examples/HtmlSite/procedure.html) and its [YAML data](../Examples/HtmlSite/procedure.yaml).
 
 ### Browser verification checklist
 
@@ -98,7 +100,7 @@ Build the example as above and open `procedures/inspection.html` directly from t
 
 Templates, data, HTML fragments, shell and assets are trusted inputs. Ordinary expressions interpolate values without HTML escaping or sanitization. Use `{{ statementOpen }} EMIT HTML VALUE value {{ statementEnd }}` for untrusted text or quoted HTML attribute values, as shown in the HTML example; this does not validate URLs or sanitize markup. Authors remain responsible for safe URLs and content.
 
-Template delimiters in source code snippets are parsed as template syntax, including inside HTML code blocks. Store literal delimiters in JSON data and interpolate them instead, as in the [example fragment](../Examples/HtmlSite/pages/intro.html); inserted data is not parsed again as a template.
+Template delimiters in source code snippets are parsed as template syntax, including inside HTML code blocks. Store literal delimiters in data and interpolate them instead, as in the [example fragment](../Examples/HtmlSite/pages/intro.html); inserted data is not parsed again as a template.
 
 Output/dependency conflict checks compare normalized paths case-insensitively on every platform. These checks do not resolve symbolic links, junctions, hard links or every filesystem-specific alias; avoid aliases between sources and output. A write failure can leave some output files updated.
 

@@ -3,7 +3,7 @@
 
 A manifest contains an ordered `documents` array and optional `imports` and `files` arrays. Each document has a `template`, `data`, and relative `output` path. Document-specific `imports` and `parameters` are optional. Each `files` entry has a `source` path and an `output` path for verbatim file copies.
 
-Manifest files remain JSON. Each document's `data` path can point to a `.json` file or a `.yaml`/`.yml` file; the extension selects the data format. Other extensions are rejected. YAML data must have a top-level mapping and may use indented block mappings and sequences with common string, quoted-string, boolean, null, and numeric scalars. Anchors, aliases, tags, flow collections, and multiline block scalars are not supported.
+Manifest files remain JSON. Each document's `data` path can point to a `.json` file or a `.yaml`/`.yml` file; the extension selects the data format. Other extensions are rejected. YAML data must have a top-level mapping and may use indented block mappings and sequences, empty sequences written as `[]`, and common string, quoted-string, boolean, null, and numeric scalars. Anchors, aliases, tags, other flow collections, and multiline block scalars are not supported.
 
 ## Behavior
 
