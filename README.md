@@ -99,5 +99,5 @@ The test suite runs against the CLI target matching each test framework and incl
 - `RTemplates.Dynamic` — expression parsing and evaluation.
 - `RTemplates.Tests` — unit, characterization, CLI, and manifest tests.
 - `Examples` — working templates and documentation-generation sources.
-- `HtmlKit` — reusable standalone HTML shell and embedded assets.
+- `HtmlKit` — reusable HTML components and offline assets.
 - `Docs` — generated reference documentation.

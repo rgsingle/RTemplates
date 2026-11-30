@@ -17,15 +17,15 @@ footer { border-top: 1px solid #d0d7de; margin-top: 2rem; padding-top: 1rem; }
 .procedure-confirmation input { margin-right: .4rem; }
 .procedure-controls { align-items: center; border-top: 1px solid #d0d7de; display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; padding-top: 1rem; }
 .procedure-progress { margin: 0 auto 0 0; }
-.procedure-next, .procedure-export { background: #0969da; border: 0; border-radius: .35rem; color: white; cursor: pointer; font: inherit; font-weight: 600; padding: .55rem 1rem; }
-.procedure-next:focus-visible, .procedure-export:focus-visible { outline: 3px solid #bf8700; outline-offset: 3px; }
-.procedure-next:disabled { cursor: not-allowed; opacity: .65; }
+.procedure-previous, .procedure-next, .procedure-export { background: #0969da; border: 0; border-radius: .35rem; color: white; cursor: pointer; font: inherit; font-weight: 600; padding: .55rem 1rem; }
+.procedure-previous:focus-visible, .procedure-next:focus-visible, .procedure-export:focus-visible { outline: 3px solid #bf8700; outline-offset: 3px; }
+.procedure-previous:disabled, .procedure-next:disabled { cursor: not-allowed; opacity: .65; }
 .procedure-result { margin: 1rem 0; }
 .procedure-result label { display: block; }
 @media print {
   nav, footer, .skip-link { display: none; }
   .procedure-controls { display: none; }
-  .procedure-step[hidden] { display: list-item !important; }
+  [data-procedure-step][hidden] { display: list-item !important; }
   .procedure-enhanced .procedure-step::marker { content: normal; }
   .procedure-step { break-inside: avoid; }
   body { max-width: none; color: black; }

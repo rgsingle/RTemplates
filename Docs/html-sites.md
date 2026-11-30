@@ -10,7 +10,7 @@ The normal single-template command preserves HTML as text and resolves includes 
 rtemplates Examples/HtmlSite/single.html --data Examples/HtmlSite/data.json --output Examples/Output/single.html
 ```
 
-The [complete page](../Examples/HtmlSite/single.html) includes a [partial](../Examples/HtmlSite/partials/welcome.html). It is self-contained and can be opened from disk. This command does not apply the documentation kit or convert Markdown.
+The [complete page](../Examples/HtmlSite/single.html) imports the kit definitions and includes a [partial](../Examples/HtmlSite/partials/welcome.html). Its output uses inline styling and can be opened from disk without assets. This command does not convert Markdown.
 
 ## Build a standalone documentation site
 
@@ -18,7 +18,7 @@ The [complete page](../Examples/HtmlSite/single.html) includes a [partial](../Ex
 rtemplates build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, imports the procedure definitions with step data in document parameters, and copies assets. For example, these entries publish the index and assets:
+Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, imports kit definitions, supplies procedure data in document parameters, and copies assets. For example, these entries publish the index and assets:
 
 ```json
 {
@@ -27,12 +27,12 @@ Open `Examples/Output/index.html` directly in a browser. The [example manifest](
     { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "index.html", "data": "data.json", "output": "index.html" }
+    { "template": "index.html", "data": "data.json", "imports": ["../../HtmlKit/components.html"], "output": "index.html" }
   ]
 }
 ```
 
-The [HTML Kit](../HtmlKit/README.md) provides reusable assets. The example's templates link the copied CSS and JavaScript and explicitly supply their own document structure and navigation.
+The [HTML Kit](../HtmlKit/README.md) provides reusable definitions and assets. Each example page calls its chosen components in its own order and supplies its document structure and navigation. Asset paths are relative to each generated page.
 
 Source paths in the manifest are relative to the manifest; output paths are relative to the output directory. The builder writes rendered text unchanged regardless of file extension. It does not convert Markdown, add a shell, or generate navigation or indexes.
 
@@ -40,7 +40,7 @@ The example includes semantic navigation, keyboard focus, a skip link, and print
 
 ## Sequential procedures
 
-The [procedure definition library](../HtmlKit/procedure.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/procedure.html"]` (relative to that manifest), and supply a `procedure` object under `parameters`, as in the [example manifest](../Examples/HtmlSite/manifest.json). The page template calls the definition:
+The [kit definition library](../HtmlKit/components.html) is reusable across pages and projects. In a manifest document, add `"imports": ["../../HtmlKit/components.html"]` (relative to that manifest), and supply a `procedure` object under `parameters`, as in the [example manifest](../Examples/HtmlSite/manifest.json). The page template calls the definition:
 
 ```text
 {% CALL "html_procedure" WITH procedure %}
@@ -73,7 +73,7 @@ Authors can also supply their own markup: use a `<section data-procedure>` conta
 </section>
 ```
 
-For procedures with at least two steps, the kit adds a progress announcement and a **Next step** button, disables it until the current step's confirmation is checked, and moves focus to each new step. The final control becomes **Finish procedure**. A finished procedure is not an overall pass; failed and not-applicable results can be confirmed and advanced. Changing an authored result clears the step's confirmation. Editing an entered field after finishing requires finishing again and, if the step has a confirmation, reconfirming it.
+For procedures with at least one step, the kit adds a progress announcement and a **Next step** button, disables it until the current step's confirmation is checked, and moves focus to each new step. The final control becomes **Finish procedure**. Multi-step procedures also have a **Previous step** button to revisit earlier steps; moving back without editing does not undo completion. A finished procedure is not an overall pass; failed and not-applicable results can be confirmed and advanced. Changing a result clears that step's confirmation. Editing an entered field after finishing requires finishing again and, if the edited step has a confirmation, reconfirming it. Later steps retain their values and confirmations, but each step must satisfy its gate when moving forward.
 
 Result recording is optional per step:
 
@@ -87,7 +87,7 @@ Inputs stay in the current page until the user explicitly downloads a CSV; the k
 
 ### Browser verification checklist
 
-Build the example as above and open `procedures/inspection.html` directly from the output directory, including its copied assets. With a keyboard, verify confirmation gating, focus moving to the next heading, and the finish announcement. Check manual pass, fail, and not applicable; test numeric values at and outside both limits, an empty reading, and explicit not applicable. Change a result and verify reconfirmation is required; change a field after finishing and finish again. Download the CSV before and after finishing and inspect its contents and escaping. Repeat with JavaScript disabled and in print preview: all steps must remain readable and procedure controls must not print. Check status announcements with an assistive technology where available. To check isolation, repeat with two procedures whose radio group names differ. The functional JavaScript tests can be run with `node --test HtmlKit\tests\procedure.test.js`; Node is not required by generated pages.
+Build the example as above and open `procedures/inspection.html` directly from the output directory, including its copied assets. With a keyboard, verify confirmation gating, focus moving between headings with previous and next, and the finish announcement. Revisit a completed step without editing and verify completion remains; edit an earlier result and verify reconfirmation and finishing are required without clearing later values. Check manual pass, fail, and not applicable; test numeric values at and outside both limits, an empty reading, and explicit not applicable. Check a single-step procedure's gate, finish control, and CSV export. Download the CSV before and after finishing and inspect its contents and escaping. Repeat with JavaScript disabled and in print preview for both authored and generated steps: all steps must remain readable and procedure controls must not print. Check status announcements with an assistive technology where available. To check isolation, repeat with two procedures whose radio group names differ. The functional JavaScript tests can be run with `node --test HtmlKit\tests\procedure.test.js`; Node is not required by generated pages.
 
 ## Trust and template delimiters
 

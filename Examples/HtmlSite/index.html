@@ -1,14 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Offline documentation</title>
-  <link rel="stylesheet" href="assets/site.css">
-  <script defer src="assets/site.js"></script>
+{% CALL "html_metadata" WITH "Offline documentation" AS title %}
+{% CALL "html_site_assets" WITH "assets/site.css" AS stylesheet, "assets/site.js" AS script %}
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+{% CALL "html_skip_link" %}
   <nav aria-label="Documents"><a href="procedures/inspection.html">Inspection procedure</a> | <a href="notes.md">Notes</a></nav>
   <main id="main">
 {% INCLUDE "pages/intro.html" %}
