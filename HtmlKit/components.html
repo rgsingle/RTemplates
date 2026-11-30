@@ -137,7 +137,7 @@
 {% ENDDEFINE %}
 {# Render one data-driven procedure step. #}
 {% DEFINE "html_procedure_step" WITH step, position, kind, details %}
-    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ELSEIF kind == "file-regex" %} data-result-pattern="{% EMIT HTML VALUE step["pattern"] %}" data-result-flags="{% EMIT HTML VALUE step["flags"] %}"{% ENDIF %}>
+    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ELSEIF kind == "file-regex" %} data-result-pattern="{% EMIT HTML VALUE step["pattern"] %}" data-result-flags="{% EMIT HTML VALUE step["flags"] %}"{% IF step.ContainsKey("timeoutSeconds") %} data-result-timeout-seconds="{% EMIT HTML VALUE step["timeoutSeconds"] %}"{% ENDIF %}{% ENDIF %}>
       <h3 tabindex="-1">Step {{ position + 1 }}: {% EMIT HTML VALUE step["title"] %}</h3>
       <p>{% EMIT HTML VALUE step["description"] %}</p>
 {% IF details.Length > 0 %}

@@ -743,6 +743,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(procedure, "data-step-result=\"numeric\"");
             StringAssert.Contains(procedure, "data-step-result=\"file-regex\"");
             StringAssert.Contains(procedure, "data-result-pattern=\"^STATUS:\\s*PASS$\"");
+            Assert.IsFalse(procedure.Contains("data-result-timeout-seconds", StringComparison.Ordinal));
             StringAssert.Contains(procedure, "name=\"report-file\" data-result-file");
             StringAssert.Contains(procedure, "aria-current=\"page\">Inspection procedure</span>");
             StringAssert.Contains(procedure, "data-result-min=\"4.9\"");
@@ -774,7 +775,7 @@ public class RTemplatesCliTests
                 "{\"id\":\"inspection-title\",\"title\":\"Inspection\",\"instructions\":\"Follow each step.\",\"steps\":[" +
                 "{\"kind\":\"text\",\"title\":\"Identify\",\"description\":\"Identify it.\",\"details\":[],\"fieldLabel\":\"Asset\",\"fieldName\":\"asset\",\"confirmation\":\"Confirmed\"}," +
                 "{\"kind\":\"manual\",\"title\":\"Inspect the setup\",\"description\":\"Inspect it.\",\"details\":[],\"expected\":\"Intact\",\"resultLabel\":\"Result\",\"resultName\":\"setup-result\",\"confirmation\":\"Confirmed\"}," +
-                "{\"kind\":\"file-regex\",\"title\":\"Verify report\",\"description\":\"Verify it.\",\"details\":[],\"fileLabel\":\"Report\",\"fileName\":\"report\",\"pattern\":\"^STATUS:\\\\s*PASS$\",\"flags\":\"im\",\"confirmation\":\"Confirmed\"}," +
+                "{\"kind\":\"file-regex\",\"title\":\"Verify report\",\"description\":\"Verify it.\",\"details\":[],\"fileLabel\":\"Report\",\"fileName\":\"report\",\"pattern\":\"^STATUS:\\\\s*PASS$\",\"flags\":\"im\",\"timeoutSeconds\":120,\"confirmation\":\"Confirmed\"}," +
                 "{\"kind\":\"numeric\",\"title\":\"Reading\",\"description\":\"Read it.\",\"details\":[],\"min\":\"4.9\",\"max\":\"5.1\",\"readingLabel\":\"Reading\",\"readingName\":\"reading\",\"notApplicableName\":\"reading-na\",\"notApplicableLabel\":\"Not applicable\",\"confirmation\":\"Confirmed\"}," +
                 "{\"kind\":\"text\",\"title\":\"Disposition\",\"description\":\"Record it.\",\"details\":[],\"fieldLabel\":\"Reference\",\"fieldName\":\"disposition\",\"confirmation\":\"Confirmed\"}]}")!;
             var second = JsonNode.Parse(first.ToJsonString())!;
@@ -813,6 +814,7 @@ public class RTemplatesCliTests
             Assert.AreEqual(8, html.Split("data-procedure-step", StringSplitOptions.None).Length - 1);
             StringAssert.Contains(html, "Step 2: Inspect the setup");
             StringAssert.Contains(html, "name=\"setup-result\" value=\"fail\" data-result-choice");
+            StringAssert.Contains(html, "data-result-timeout-seconds=\"120\"");
             StringAssert.Contains(html, "id=\"second-title\">Second &lt;inspection&gt;</h2>");
             StringAssert.Contains(html, "Step 1: Custom &lt;setup&gt;");
             StringAssert.Contains(html, "name=\"second-result\" value=\"fail\" data-result-choice");

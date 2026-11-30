@@ -67,6 +67,32 @@ function validateProcedureRegex(pattern, flags) {
   return null;
 }
 
+/** Reads and matches a selected file entirely within a disposable worker. */
+function procedureFileWorker() {
+  self.onmessage = async event => {
+    let bytes;
+    try {
+      bytes = await event.data.file.arrayBuffer();
+    } catch {
+      self.postMessage("file-error");
+      return;
+    }
+    let text;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      self.postMessage("invalid-utf8");
+      return;
+    }
+    try {
+      self.postMessage(new RegExp(event.data.pattern, event.data.flags).test(text) ? "pass" : "fail");
+    } catch {
+      self.postMessage("file-error");
+    }
+  };
+  self.postMessage("ready");
+}
+
 /** Validates the optional author-supplied result controls before hiding steps. */
 function validateProcedureStep(step) {
   if (!step.querySelector("h3"))
@@ -101,8 +127,11 @@ function validateProcedureStep(step) {
     const file = step.querySelector("[data-result-file]");
     const pattern = step.getAttribute("data-result-pattern");
     const flags = step.getAttribute("data-result-flags");
+    const timeout = step.getAttribute("data-result-timeout-seconds");
     if (!file || file.type !== "file" || pattern === null || flags === null)
       return "Text-file results require a file input, regular-expression pattern, and flags.";
+    if (timeout !== null && (!/^[0-9]+$/.test(timeout) || Number(timeout) < 1 || Number(timeout) > 2147483))
+      return "Text-file timeout must be a whole number of seconds from 1 to 2147483.";
     return validateProcedureRegex(pattern, flags);
   }
   return `Unknown procedure result type: ${type}.`;
@@ -211,7 +240,11 @@ function updateProcedureControls(steps, position, button, previous, status, comp
       const fileResult = step.getAttribute("data-file-result");
       message.textContent = fileResult === "pass" ? "Required text was found." :
         fileResult === "fail" ? "Required text was not found." :
-        fileResult === "file-error" ? "Could not read the selected file as valid UTF-8 text." :
+        fileResult === "file-error" ? "Could not verify the selected file." :
+        fileResult === "invalid-utf8" ? "The selected file is not valid UTF-8 text." :
+        fileResult === "unsupported" ? "File verification is unavailable: this browser cannot start a local worker." :
+        fileResult === "cancelled" ? "File verification cancelled. Choose a file to retry." :
+        fileResult === "timeout" ? `File verification timed out after ${Number(step.getAttribute("data-result-timeout-seconds") || 60)} seconds. Choose a file to retry.` :
         fileResult === "checking" ? "Checking the selected UTF-8 text file." :
         "Choose a UTF-8 text file to verify.";
     } else {
@@ -311,40 +344,91 @@ function initializeProcedure(procedure) {
     }
     const confirmation = step.querySelector("[data-step-confirm]");
     const fileInput = step.querySelector("[data-result-file]");
-    if (fileInput) {
+    if (fileInput && step.getAttribute("data-step-result") === "file-regex") {
       let selectionVersion = 0;
-      fileInput.addEventListener("change", async () => {
+      let active = null;
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "procedure-file-cancel";
+      cancel.textContent = "Cancel file verification";
+      cancel.hidden = true;
+      step.append(cancel);
+
+      /** Stops the active worker and releases its timer and local script URL. */
+      const stop = () => {
+        if (!active)
+          return;
+        clearTimeout(active.timer);
+        active.worker.terminate();
+        URL.revokeObjectURL(active.url);
+        active = null;
+        cancel.hidden = true;
+      };
+      /** Applies a result only to the selection that started the worker. */
+      const finish = (version, result) => {
+        if (version !== selectionVersion || !active)
+          return;
+        stop();
+        step.setAttribute("data-file-result", result);
+        if (result !== "pass" && result !== "fail")
+          fileInput.value = "";
+        if (!step.hidden)
+          updateProcedureControls(steps, index, button, previous, status, completed);
+      };
+      cancel.addEventListener("click", () => finish(selectionVersion, "cancelled"));
+      fileInput.addEventListener("change", () => {
+        stop();
         const version = ++selectionVersion;
         const file = fileInput.files && fileInput.files[0];
         step.setAttribute("data-file-result", file ? "checking" : "missing");
         if (confirmation)
           confirmation.checked = false;
         completed = false;
-        if (!file) {
+        if (!step.hidden)
+          updateProcedureControls(steps, index, button, previous, status, completed);
+        if (!file)
+          return;
+
+        let url;
+        try {
+          url = URL.createObjectURL(new Blob([`(${procedureFileWorker.toString()})()`], { type: "text/javascript" }));
+          const worker = new Worker(url);
+          active = { worker, url, timer: null };
+          cancel.hidden = false;
+          let ready = false;
+          worker.onmessage = event => {
+            if (version !== selectionVersion || !active || active.worker !== worker)
+              return;
+            if (event.data === "ready" && !ready) {
+              ready = true;
+              try {
+                worker.postMessage({ file, pattern: step.getAttribute("data-result-pattern"), flags: step.getAttribute("data-result-flags") });
+              } catch {
+                finish(version, "file-error");
+              }
+            } else if (ready && ["pass", "fail", "invalid-utf8", "file-error"].includes(event.data)) {
+              finish(version, event.data);
+            } else {
+              finish(version, "file-error");
+            }
+          };
+          worker.onerror = event => {
+            event.preventDefault();
+            finish(version, ready ? "file-error" : "unsupported");
+          };
+          worker.onmessageerror = () => finish(version, "file-error");
+          const seconds = Number(step.getAttribute("data-result-timeout-seconds") || 60);
+          active.timer = setTimeout(() => finish(version, "timeout"), seconds * 1000);
+        } catch (error) {
+          if (active)
+            stop();
+          else if (url)
+            URL.revokeObjectURL(url);
+          step.setAttribute("data-file-result", "unsupported");
+          fileInput.value = "";
           if (!step.hidden)
             updateProcedureControls(steps, index, button, previous, status, completed);
-          return;
         }
-
-        if (!step.hidden)
-          updateProcedureControls(steps, index, button, previous, status, completed);
-        try {
-          const bytes = await file.arrayBuffer();
-          const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-          const pattern = step.getAttribute("data-result-pattern");
-          const flags = step.getAttribute("data-result-flags");
-          const matched = new RegExp(pattern, flags).test(text);
-          if (version !== selectionVersion)
-            return;
-          step.setAttribute("data-file-result", matched ? "pass" : "fail");
-        } catch (error) {
-          if (version !== selectionVersion)
-            return;
-          step.setAttribute("data-file-result", "file-error");
-          console.error("Could not verify the selected text file.", error);
-        }
-        if (!step.hidden)
-          updateProcedureControls(steps, index, button, previous, status, completed);
       });
     }
     if (confirmation !== null)

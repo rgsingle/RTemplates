@@ -17,7 +17,7 @@ Supported `kind` values are:
 - `text`: adds a labeled text field using `fieldLabel` and `fieldName`.
 - `manual`: adds expected-result text and pass/fail/not-applicable radio choices using `expected`, `resultLabel`, and `resultName`.
 - `numeric`: adds a reading and not-applicable control using `min`, `max`, `readingLabel`, `readingName`, `notApplicableName`, and `notApplicableLabel`.
-- `file-regex`: adds a file selector using `fileLabel` and `fileName`, and the author-supplied `pattern` and `flags`.
+- `file-regex`: adds a file selector using `fileLabel` and `fileName`, and the author-supplied `pattern`, `flags`, and optional `timeoutSeconds`.
 
 Keep IDs and result-field names unique on the page. Numeric units and inclusive limits must also be stated in the visible description. Procedure text, data, and regex criteria are trusted author inputs; emitted values are HTML-encoded but not semantically validated by the template definition.
 
