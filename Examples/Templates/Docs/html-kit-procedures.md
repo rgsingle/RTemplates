@@ -1,9 +1,15 @@
 {% INCLUDE "partials/page-header.md" %}
 The procedure definitions render a data-driven ordered checklist. `html_procedure` is the author-facing entry point; `html_procedure_step` is an internal helper called once for each step. For the complete schema, state transitions, file-verification behavior, CSV limitations, and browser checklist, see [Sequential procedures](html-sites.md#sequential-procedures).
 
+Screenshots are captured from the example site with the local stylesheet and JavaScript disabled.
+
 ## `html_procedure(procedure)`
 
-Renders a section with a heading, instructions, and ordered step list. The `procedure` object requires:
+Renders a section with a heading, instructions, and ordered step list.
+
+![Complete example procedure with all steps visible without JavaScript](images/html-kit/procedure.png)
+
+The `procedure` object requires:
 
 - `id`: page-unique heading ID.
 - `title` and `instructions`: visible procedure text.
@@ -14,7 +20,7 @@ Supported `kind` values are:
 - `text`: adds a labeled text field using `fieldLabel` and `fieldName`.
 - `manual`: adds expected-result text and pass/fail/not-applicable radio choices using `expected`, `resultLabel`, and `resultName`.
 - `numeric`: adds a reading and not-applicable control using `min`, `max`, `readingLabel`, `readingName`, `notApplicableName`, and `notApplicableLabel`.
-- `file-regex`: adds a file selector using `fileLabel` and `fileName`, and the author-supplied `pattern` and `flags`.
+- `file-regex`: adds a file selector using `fileLabel` and `fileName`, and the author-supplied `pattern`, `flags`, and optional `timeoutSeconds`.
 
 Keep IDs and result-field names unique on the page. Numeric units and inclusive limits must also be stated in the visible description. Procedure text, data, and regex criteria are trusted author inputs; emitted values are HTML-encoded but not semantically validated by the template definition.
 
@@ -27,6 +33,8 @@ The optional behavior in `site.js` provides step gating, result checks, focus/st
 ## `html_procedure_step(step, position, kind, details)` — internal
 
 This helper renders one `<li data-procedure-step>` from the parent procedure's step data. The parent supplies the current zero-based `position`, `kind`, and `details` along with the step object; the rendered heading displays a one-based step number and the component emits the kind-specific controls. Page authors should call `html_procedure`, not this helper directly. Its signature is an implementation detail and may change with the parent definition.
+
+![Text step rendered by the internal procedure-step helper](images/html-kit/procedure-step.png)
 
 ## Detailed procedure behavior
 

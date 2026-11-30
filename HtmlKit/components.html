@@ -127,6 +127,64 @@
   </table>
 </div>
 {% ENDDEFINE %}
+{# Renders one explicitly identified requirement. #}
+{% DEFINE "html_requirement" WITH requirement %}
+<article class="requirement" aria-labelledby="{% EMIT HTML VALUE requirement["id"] %}">
+  <h3 id="{% EMIT HTML VALUE requirement["id"] %}">{% EMIT HTML VALUE requirement["identifier"] %}: {% EMIT HTML VALUE requirement["title"] %}</h3>
+  <p>{% EMIT HTML VALUE requirement["statement"] %}</p>
+</article>
+{% ENDDEFINE %}
+{# Renders caller-supplied requirement-to-test links. #}
+{% DEFINE "html_traceability" WITH caption, links %}
+<div class="table-scroll" role="region" aria-label="Table: {% EMIT HTML VALUE caption %}" tabindex="0">
+  <table class="reference-table">
+    <caption>{% EMIT HTML VALUE caption %}</caption>
+    <thead><tr><th scope="col">Requirement</th><th scope="col">Test or procedure</th></tr></thead>
+    <tbody>
+{% FOREACH link IN links INDEX linkIndex %}
+      <tr>
+        <th scope="row"><a href="{% EMIT HTML VALUE link["requirementHref"] %}">{% EMIT HTML VALUE link["requirementLabel"] %}</a></th>
+        <td><a href="{% EMIT HTML VALUE link["testHref"] %}">{% EMIT HTML VALUE link["testLabel"] %}</a></td>
+      </tr>
+{% ENDFOREACH %}
+    </tbody>
+  </table>
+</div>
+{% ENDDEFINE %}
+{# Renders authored verification observations and evidence links. #}
+{% DEFINE "html_verification_summary" WITH caption, results %}
+<div class="table-scroll" role="region" aria-label="Table: {% EMIT HTML VALUE caption %}" tabindex="0">
+  <table class="reference-table">
+    <caption>{% EMIT HTML VALUE caption %}</caption>
+    <thead><tr><th scope="col">Item</th><th scope="col">Result</th><th scope="col">Evidence</th></tr></thead>
+    <tbody>
+{% FOREACH result IN results INDEX resultIndex %}
+      <tr>
+        <th scope="row">{% EMIT HTML VALUE result["item"] %}</th>
+        <td>{% EMIT HTML VALUE result["result"] %}</td>
+        <td><a href="{% EMIT HTML VALUE result["evidenceHref"] %}">{% EMIT HTML VALUE result["evidenceLabel"] %}</a></td>
+      </tr>
+{% ENDFOREACH %}
+    </tbody>
+  </table>
+</div>
+{% ENDDEFINE %}
+{# Renders a glossary or abbreviation list. #}
+{% DEFINE "html_glossary" WITH entries %}
+<dl class="glossary">
+{% FOREACH entry IN entries INDEX entryIndex %}
+  <dt>{% EMIT HTML VALUE entry["term"] %}</dt>
+  <dd>{% EMIT HTML VALUE entry["definition"] %}</dd>
+{% ENDFOREACH %}
+</dl>
+{% ENDDEFINE %}
+{# Renders an image with its authored caption and alternative text. #}
+{% DEFINE "html_figure" WITH figure %}
+<figure class="engineering-figure" id="{% EMIT HTML VALUE figure["id"] %}">
+  <img src="{% EMIT HTML VALUE figure["src"] %}" alt="{% EMIT HTML VALUE figure["alt"] %}">
+  <figcaption>{% EMIT HTML VALUE figure["caption"] %}</figcaption>
+</figure>
+{% ENDDEFINE %}
 {# Renders an escaped code sample with a progressive copy control. #}
 {% DEFINE "html_code_block" WITH language, code, copy_label %}
 <div class="code-block">
@@ -137,7 +195,7 @@
 {% ENDDEFINE %}
 {# Render one data-driven procedure step. #}
 {% DEFINE "html_procedure_step" WITH step, position, kind, details %}
-    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ELSEIF kind == "file-regex" %} data-result-pattern="{% EMIT HTML VALUE step["pattern"] %}" data-result-flags="{% EMIT HTML VALUE step["flags"] %}"{% ENDIF %}>
+    <li class="procedure-step" data-procedure-step{% IF kind != "text" %} data-step-result="{% EMIT HTML VALUE kind %}"{% ENDIF %}{% IF kind == "numeric" %} data-result-min="{% EMIT HTML VALUE step["min"] %}" data-result-max="{% EMIT HTML VALUE step["max"] %}"{% ELSEIF kind == "file-regex" %} data-result-pattern="{% EMIT HTML VALUE step["pattern"] %}" data-result-flags="{% EMIT HTML VALUE step["flags"] %}"{% IF step.ContainsKey("timeoutSeconds") %} data-result-timeout-seconds="{% EMIT HTML VALUE step["timeoutSeconds"] %}"{% ENDIF %}{% ENDIF %}>
       <h3 tabindex="-1">Step {{ position + 1 }}: {% EMIT HTML VALUE step["title"] %}</h3>
       <p>{% EMIT HTML VALUE step["description"] %}</p>
 {% IF details.Length > 0 %}

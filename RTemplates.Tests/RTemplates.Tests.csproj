@@ -17,7 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RTemplates.Core\RTemplates.Core.csproj" />
     <ProjectReference Include="..\RTemplates.Dynamic\RTemplates.Dynamic.csproj" />
-    <ProjectReference Include="..\RTemplates\RTemplates.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\RTemplates\RTemplates.csproj" />
   </ItemGroup>
 
   <ItemGroup>

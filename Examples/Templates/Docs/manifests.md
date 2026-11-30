@@ -3,7 +3,7 @@
 
 A manifest contains an ordered `documents` array and optional `imports` and `files` arrays. Each document has a `template`, `data`, and relative `output` path. Document-specific `imports` and `parameters` are optional. Each `files` entry has a `source` path and an `output` path for verbatim file copies.
 
-Manifest files remain JSON. Each document's `data` path can point to a `.json` file or a `.yaml`/`.yml` file; the extension selects the data format. Other extensions are rejected. YAML data must have a top-level mapping and may use indented block mappings and sequences, empty sequences written as `[]`, and common string, quoted-string, boolean, null, and numeric scalars. Anchors, aliases, tags, other flow collections, and multiline block scalars are not supported.
+Manifest files remain JSON. Each document's `data` path can point to a `.json` file or a `.yaml`/`.yml` file; the extension selects the data format. Other extensions are rejected. YAML data must have a top-level mapping and may use indented block mappings and sequences, empty sequences written as `[]`, common string, quoted-string, boolean, null, and numeric scalars, and literal (`|`) and folded (`>`) block scalars. Block scalars support indentation indicators `1`–`9` and strip (`-`), clip (default), or keep (`+`) chomping; line endings normalize to LF. Anchors, aliases, tags, and other flow collections are not supported. This is a YAML subset, not a full YAML parser.
 
 ## Behavior
 
@@ -47,8 +47,16 @@ person:
 tasks:
   - draft
   - publish
+instructions: >-
+  Confirm the work order before
+  starting the inspection.
+record: |-
+  Asset: example-123
+  Result: pass
 active: true
 ```
+
+Literal blocks preserve line breaks; folded blocks join ordinary adjacent lines with spaces while preserving paragraph breaks and more-indented lines. A `-` suffix removes trailing line breaks, the default keeps one when present, and `+` keeps all. An optional digit specifies content indentation relative to the containing mapping or sequence; it can appear before or after the chomping indicator. Indentation uses spaces, and malformed headers or indentation report their source location.
 
 `files` is optional and may contain any number of entries. The source must exist; the destination is relative to `--output` and cannot escape it. A manifest check validates copied-file entries without creating output files or directories.
 
