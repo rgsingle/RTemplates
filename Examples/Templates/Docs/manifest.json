@@ -1,4 +1,8 @@
 {
+  "files": [
+    { "source": "../../MarkdownKit/screenshots/headings.png", "output": "images/markdown-kit-headings.png" },
+    { "source": "../../MarkdownKit/screenshots/content.png", "output": "images/markdown-kit-content.png" }
+  ],
   "documents": [
     {
       "template": "index.md",

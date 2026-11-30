@@ -1977,7 +1977,7 @@ public class RTemplatesCliTests
     private static CliResult RunCli(params string[] arguments) => RunCliFromDirectory(Path.GetTempPath(), arguments);
 
     /// <summary>
-    /// Compares file sets and UTF-8 text content between checked-in and generated documentation.
+    /// Compares file sets and bytes between checked-in and generated documentation.
     /// </summary>
     private static void AssertDirectoriesMatch(string expectedDirectory, string actualDirectory)
     {
@@ -1993,9 +1993,9 @@ public class RTemplatesCliTests
         CollectionAssert.AreEqual(expectedFiles, actualFiles, "Generated documentation file sets differ.");
         foreach (var relativePath in expectedFiles)
         {
-            Assert.AreEqual(
-                File.ReadAllText(Path.Combine(expectedDirectory, relativePath)),
-                File.ReadAllText(Path.Combine(actualDirectory, relativePath)),
+            CollectionAssert.AreEqual(
+                File.ReadAllBytes(Path.Combine(expectedDirectory, relativePath)),
+                File.ReadAllBytes(Path.Combine(actualDirectory, relativePath)),
                 $"Generated documentation differs for '{relativePath}'.");
         }
     }

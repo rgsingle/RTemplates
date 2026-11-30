@@ -5,6 +5,18 @@ The definition-only [Markdown Kit](../MarkdownKit/components.md) provides reusab
 
 The components target CommonMark and GitHub Flavored Markdown (GFM). Notes and cautions are ordinary blockquotes rather than renderer-specific alert extensions. Heading levels are fixed: `markdown_title` is level one and `markdown_section` is level two.
 
+## Rendered example
+
+These screenshots show the YAML example rendered with cmark-gfm 2025.10.22 and displayed in Microsoft Edge with a simple documentation stylesheet. Other renderers and styles may produce a different appearance.
+
+The title, document ID, and section components:
+
+![Rendered title, document ID, and section heading](images/markdown-kit-headings.png)
+
+The note, caution, link, and fenced-code components:
+
+![Rendered note, caution, reference link, and code block](images/markdown-kit-content.png)
+
 ## Use
 
 Import `MarkdownKit/components.md` with `IMPORT` or a document's manifest `imports` array. The [example manifest](../Examples/MarkdownKit/manifest.json) loads [YAML data](../Examples/MarkdownKit/procedure.yaml) and renders the [procedure template](../Examples/MarkdownKit/procedure.md):
