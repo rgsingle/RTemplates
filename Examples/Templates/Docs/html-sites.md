@@ -15,34 +15,27 @@ The [complete page](../Examples/HtmlSite/single.html) includes a [partial](../Ex
 rtemplates build Examples/HtmlSite/manifest.json --output Examples/Output
 ```
 
-Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) mixes HTML fragments, Markdown converted to HTML, and Markdown output, and includes every project documentation page:
+Open `Examples/Output/index.html` directly in a browser. The [example manifest](../Examples/HtmlSite/manifest.json) renders complete HTML templates and a Markdown document, and copies assets:
 
 ```json
 {
   "files": [
-    { "source": "../../HtmlKit/shell.html", "output": "HtmlKit/shell.html" },
-    { "source": "../../HtmlKit/site.css", "output": "HtmlKit/site.css" },
-    { "source": "../../HtmlKit/site.js", "output": "HtmlKit/site.js" },
-    { "source": "../../HtmlKit/partials/head.html", "output": "HtmlKit/partials/head.html" },
-    { "source": "../../HtmlKit/partials/body.html", "output": "HtmlKit/partials/body.html" }
+    { "source": "../../HtmlKit/site.css", "output": "assets/site.css" },
+    { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "pages/intro.html", "data": "data.json", "output": "intro.html", "format": "html" },
-    { "template": "pages/guide.md", "data": "data.json", "output": "guide.html", "format": "markdown-to-html" },
-    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md", "format": "markdown" }
+    { "template": "index.html", "data": "data.json", "output": "index.html" },
+    { "template": "procedure.html", "data": "data.json", "output": "procedures/inspection.html" },
+    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md" }
   ]
 }
 ```
 
-The top-level [HTML Kit](../HtmlKit/README.md) is a reusable subproject. Its `files` entries copy the kit byte-for-byte into the output and supply the shell, CSS, and JavaScript embedded in each generated HTML page. HTML manifests use the reserved destinations `HtmlKit/shell.html`, `HtmlKit/site.css`, and `HtmlKit/site.js`; `files` accepts any other existing source file as well. Copy the shell's partials to preserve the complete reusable kit. Manifests previously using an `htmlKit` object must move those sources into `files` entries at the reserved destinations.
+The [HTML Kit](../HtmlKit/README.md) provides reusable assets. The example's templates link the copied CSS and JavaScript and explicitly supply their own document structure and navigation.
 
-Source paths in the manifest are relative to the manifest; output paths are relative to the output directory. The `html` template renders a body fragment, not a complete document. The `markdown-to-html` template is rendered first and then converted, with raw HTML disabled. An omitted format retains legacy Markdown navigation, even for an output with another extension. A specified `markdown` format requires `.md`; the HTML formats require `.html`.
+Source paths in the manifest are relative to the manifest; output paths are relative to the output directory. The builder writes rendered text unchanged regardless of file extension. It does not convert Markdown, add a shell, or generate navigation or indexes.
 
-The kit compiles its [shell](../HtmlKit/shell.html) with the built-in `INCLUDE` and `DEFINE`/`CALL` statements, then embeds the [CSS](../HtmlKit/site.css) and [JavaScript](../HtmlKit/site.js) directly in every HTML file, including the HTML index. The shell receives `title`, `style`, `script`, `top`, `toc`, `content`, and `bottom` values from the builder. Included shell files are template dependencies and are protected from output collisions. CSS and JavaScript are read as text; closing `style` and `script` tags are rejected.
-
-The HTML table of contents lists nonempty headings in source order as a flat list. Valid unique heading IDs are retained except `main`, which is reserved for the shell; missing, invalid or duplicate IDs receive deterministic unique IDs. Empty headings are omitted from the table. Give explicitly linked headings unique IDs: links to duplicate IDs cannot unambiguously identify a target. Both indexes and previous/next links include all documents in manifest order; browsers may display linked Markdown as plain text. Links are relative to each output file.
-
-The shell and styles include semantic navigation, keyboard focus, a skip link, and print styling. Content and navigation work without JavaScript. The kit makes no network requests; authors are responsible for any links, images, fonts, scripts, or styles they add.
+The example includes semantic navigation, keyboard focus, a skip link, and print styling. Content and navigation work without JavaScript. The kit makes no network requests; authors are responsible for any links, images, fonts, scripts, or styles they add.
 
 ## Sequential procedures
 
@@ -69,15 +62,15 @@ The kit adds a progress announcement and a **Next step** button, disables it unt
 
 ## Trust and template delimiters
 
-Templates, data, HTML fragments, shell and assets are trusted inputs. Ordinary expressions interpolate values without HTML escaping or sanitization. Use `{{ statementOpen }} EMIT HTML VALUE value {{ statementEnd }}` for untrusted text or quoted HTML attribute values, as shown in the HTML example; this does not validate URLs or sanitize markup. Do not treat disabling Markdown raw HTML as a general sanitizer. Authors remain responsible for safe URLs and content.
+Templates, data, HTML fragments, shell and assets are trusted inputs. Ordinary expressions interpolate values without HTML escaping or sanitization. Use `{{ statementOpen }} EMIT HTML VALUE value {{ statementEnd }}` for untrusted text or quoted HTML attribute values, as shown in the HTML example; this does not validate URLs or sanitize markup. Authors remain responsible for safe URLs and content.
 
 Template delimiters in source code snippets are parsed as template syntax, including inside HTML code blocks. Store literal delimiters in JSON data and interpolate them instead, as in the [example fragment](../Examples/HtmlSite/pages/intro.html); inserted data is not parsed again as a template.
 
-For manifests producing HTML, output/dependency conflict checks compare normalized paths case-insensitively on every platform. This conservatively rejects case-only differences even on case-sensitive filesystems. Legacy Markdown-only manifests retain their existing platform case rules. These checks do not resolve symbolic links, junctions, hard links or every filesystem-specific alias; avoid aliases between sources and output. A write failure can leave some output files updated.
+Output/dependency conflict checks compare normalized paths case-insensitively on every platform. These checks do not resolve symbolic links, junctions, hard links or every filesystem-specific alias; avoid aliases between sources and output. A write failure can leave some output files updated.
 
 ## Example sources
 
-- [Complete HTML site and documentation example](../Examples/HtmlSite)
+- [HTML site example](../Examples/HtmlSite)
 - [Standalone HTML Kit](../HtmlKit/README.md)
 - [Manifest reference](manifests.md)
 - [This page's source template](../Examples/Templates/Docs/html-sites.md)

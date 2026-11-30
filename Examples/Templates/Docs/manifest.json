@@ -1,6 +1,11 @@
 {
   "documents": [
     {
+      "template": "index.md",
+      "data": "data.json",
+      "output": "index.md"
+    },
+    {
       "template": "getting-started.md",
       "data": "data.json",
       "parameters": {
@@ -77,7 +82,7 @@
       "data": "data.json",
       "parameters": {
         "title": "Manifests",
-        "summary": "Build ordered document sets with shared data, imports, and format-aware navigation."
+        "summary": "Build document sets with shared data, imports, and explicit outputs."
       },
       "output": "manifests.md"
     },

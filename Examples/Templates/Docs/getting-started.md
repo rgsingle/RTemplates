@@ -23,7 +23,7 @@ The same command renders Markdown and other text: the template engine does not r
 rtemplates build Examples/manifest.json --output Examples/Output
 ```
 
-The manifest validates and renders all documents before writing output. The example creates Markdown documents plus a generated `index.md`. See [HTML sites](html-sites.md) for standalone HTML and mixed-format builds.
+The manifest validates and renders all documents before writing output. The example creates the Markdown documents listed in the manifest. See [HTML sites](html-sites.md) for a standalone HTML example.
 
 ## Run from source
 

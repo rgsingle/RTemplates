@@ -1,5 +1,3 @@
-[index.md](index.md) / comments\-and\-whitespace
-
 # Comments and whitespace
 
 Control non-rendered comments while preserving all significant text and line endings.
@@ -29,6 +27,3 @@ line break.
 - [A text-and-partial composition](../Examples/Templates/index.md)
 - [A mapped partial with literal Markdown](../Examples/Templates/partials/header.md)
 - [This page's source template](../Examples/Templates/Docs/comments-and-whitespace.md)
-
-
-[← Previous: expressions](expressions.md) · [Back to index.md](index.md) · [Next: conditionals →](conditionals.md)

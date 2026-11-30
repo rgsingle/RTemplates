@@ -1,99 +1,11 @@
 {
   "files": [
-    { "source": "../../HtmlKit/shell.html", "output": "HtmlKit/shell.html" },
-    { "source": "../../HtmlKit/site.css", "output": "HtmlKit/site.css" },
-    { "source": "../../HtmlKit/site.js", "output": "HtmlKit/site.js" },
-    { "source": "../../HtmlKit/partials/head.html", "output": "HtmlKit/partials/head.html" },
-    { "source": "../../HtmlKit/partials/body.html", "output": "HtmlKit/partials/body.html" }
+    { "source": "../../HtmlKit/site.css", "output": "assets/site.css" },
+    { "source": "../../HtmlKit/site.js", "output": "assets/site.js" }
   ],
   "documents": [
-    { "template": "pages/intro.html", "data": "data.json", "output": "intro.html", "format": "html" },
-    { "template": "pages/procedure.html", "data": "data.json", "output": "procedures/inspection.html", "format": "html" },
-    { "template": "pages/guide.md", "data": "data.json", "output": "guides/guide.html", "format": "markdown-to-html" },
-    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md", "format": "markdown" },
-    {
-      "template": "../Templates/Docs/getting-started.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Getting started", "summary": "Install or build RTemplates, render one template, and generate a documentation set." },
-      "output": "docs/getting-started.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/expressions.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Expressions", "summary": "Insert values into text and evaluate the supported expression language." },
-      "output": "docs/expressions.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/comments-and-whitespace.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Comments and whitespace", "summary": "Control non-rendered comments while preserving all significant text and line endings." },
-      "output": "docs/comments-and-whitespace.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/conditionals.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Conditionals", "summary": "Render the first matching IF, ELSEIF, or ELSE branch." },
-      "output": "docs/conditionals.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/for-loops.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Integer FOR loops", "summary": "Repeat a body for a zero-based range determined by an integer bound." },
-      "output": "docs/for-loops.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/foreach-loops.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "FOREACH loops", "summary": "Render one body iteration for every element in an array." },
-      "output": "docs/foreach-loops.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/includes.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Includes", "summary": "Compose file-based partials with inherited or explicitly mapped render context." },
-      "output": "docs/includes.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/reusable-procedures.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Reusable procedures", "summary": "Declare parameterized definition bodies, import libraries, and invoke them with CALL." },
-      "output": "docs/reusable-procedures.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/manifests.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Manifests", "summary": "Build ordered document sets with shared data, imports, and format-aware navigation." },
-      "output": "docs/manifests.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/cli.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Command-line reference", "summary": "Render a single template or build a manifest-driven document set." },
-      "output": "docs/cli.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/errors.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "Errors and troubleshooting", "summary": "Diagnose source, expression, context, dependency, and publication failures." },
-      "output": "docs/errors.html",
-      "format": "markdown-to-html"
-    },
-    {
-      "template": "../Templates/Docs/html-sites.md",
-      "data": "../Templates/Docs/data.json",
-      "parameters": { "title": "HTML sites", "summary": "Render HTML templates and build standalone offline documentation sites." },
-      "output": "docs/html-sites.html",
-      "format": "markdown-to-html"
-    }
+    { "template": "index.html", "data": "data.json", "output": "index.html" },
+    { "template": "procedure.html", "data": "data.json", "output": "procedures/inspection.html" },
+    { "template": "pages/notes.md", "data": "data.json", "output": "notes.md" }
   ]
 }
