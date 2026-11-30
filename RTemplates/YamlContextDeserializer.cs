@@ -100,7 +100,7 @@ internal static class YamlContextDeserializer
         /// <summary>
         /// Parses sequence entries and mapping items nested in a sequence.
         /// </summary>
-        private List<object?> ParseSequence(int indent)
+        private object?[] ParseSequence(int indent)
         {
             var sequence = new List<object?>();
             while (_index < _lines.Count)
@@ -132,7 +132,7 @@ internal static class YamlContextDeserializer
                 sequence.Add(ParseScalar(item, line, line.Indent + 3));
             }
 
-            return sequence;
+            return sequence.ToArray();
         }
 
         /// <summary>
@@ -258,6 +258,8 @@ internal static class YamlContextDeserializer
 
             if (text[0] == '"' || text[0] == '\'')
                 return ParseQuotedScalar(text, line, column);
+            if (text == "[]")
+                return Array.Empty<object?>();
             if (text[0] is '[' or '{')
                 throw Error("Flow collections are not supported.", line, column);
             if (text[0] is '!' or '&' or '*' or '|' or '>')
