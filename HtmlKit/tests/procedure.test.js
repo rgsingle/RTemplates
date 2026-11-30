@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const os = require("node:os");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 
 /** Provides the DOM operations used by the procedure controls. */
@@ -75,9 +75,25 @@ function loadKit() {
     createElement() { return new Element(); }
   };
   const errors = [];
-  const context = vm.createContext({ document, Blob, TextDecoder, URL: { createObjectURL() { return "blob:test"; }, revokeObjectURL() {} }, setTimeout(callback) { callback(); }, console: { error(...args) { errors.push(args); } } });
+  const workers = [];
+  const timers = new Map();
+  let nextTimer = 0;
+  /** Represents a controllable worker for testing the UI lifecycle. */
+  class TestWorker {
+    constructor(url) { this.url = url; workers.push(this); }
+    postMessage(data) { this.data = data; }
+    terminate() { this.terminated = true; }
+    send(data) { this.onmessage({ data }); }
+  }
+  const context = vm.createContext({
+    document, Blob, TextDecoder, Worker: TestWorker,
+    URL: { createObjectURL() { return "blob:test"; }, revokeObjectURL() {} },
+    setTimeout(callback, delay) { const id = ++nextTimer; timers.set(id, { callback, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    console: { error(...args) { errors.push(args); } }
+  });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "site.js"), "utf8"), context);
-  return { context, document, errors };
+  return { context, document, errors, workers, timers };
 }
 
 /** Builds a numeric result step with a confirmation checkbox. */
@@ -360,8 +376,8 @@ test("author regex validation rejects malformed and high-risk expressions", () =
   assert.match(context.validateProcedureRegex("pass", "g"), /flags may use/);
 });
 
-test("text-file verification gates on a local UTF-8 regex match and exports only the result", async () => {
-  const { context } = loadKit();
+test("text-file verification gates on the worker result and exports only the result", () => {
+  const { context, workers } = loadKit();
   const { step, file, confirmation } = fileRegexStep();
   const { next } = initialize(context, [step]);
   assert.equal(next.disabled, true);
@@ -372,7 +388,10 @@ test("text-file verification gates on a local UTF-8 regex match and exports only
       return new TextEncoder().encode("header\nSTATUS: PASS\nfooter").buffer;
     }
   }];
-  await Promise.all(file.dispatch("change"));
+  file.dispatch("change");
+  workers[0].send("ready");
+  assert.equal(workers[0].data.file.name, "private-report.txt");
+  workers[0].send("pass");
   assert.equal(context.readProcedureResult(step), "pass");
   assert.equal(next.disabled, true);
   confirmation.checked = true;
@@ -385,7 +404,9 @@ test("text-file verification gates on a local UTF-8 regex match and exports only
       return new TextEncoder().encode("STATUS: FAIL").buffer;
     }
   }];
-  await Promise.all(file.dispatch("change"));
+  file.dispatch("change");
+  workers[1].send("ready");
+  workers[1].send("fail");
   assert.equal(confirmation.checked, false);
   assert.equal(context.readProcedureResult(step), "fail");
   assert.equal(next.disabled, true);
@@ -394,22 +415,119 @@ test("text-file verification gates on a local UTF-8 regex match and exports only
   assert.doesNotMatch(csv, /private-report|STATUS: FAIL/);
 });
 
-test("missing and invalid UTF-8 files stay incomplete and report an explicit message", async () => {
-  const { context, errors } = loadKit();
+test("missing and invalid UTF-8 files stay incomplete and report an explicit message", () => {
+  const { context, workers } = loadKit();
   const { step, file } = fileRegexStep();
   const { next } = initialize(context, [step]);
 
   file.files = [{ async arrayBuffer() { return new Uint8Array([0xc3, 0x28]).buffer; } }];
-  await Promise.all(file.dispatch("change"));
+  file.dispatch("change");
+  workers[0].send("ready");
+  workers[0].send("invalid-utf8");
   assert.equal(context.readProcedureResult(step), "incomplete");
   assert.equal(next.disabled, true);
   assert.match(step.children[0].textContent, /valid UTF-8 text/);
-  assert.equal(errors.length, 1);
-
   file.files = [];
-  await Promise.all(file.dispatch("change"));
+  file.dispatch("change");
   assert.equal(context.readProcedureResult(step), "incomplete");
   assert.match(step.children[0].textContent, /Choose a UTF-8 text file/);
+});
+
+test("worker reads complete UTF-8 files and distinguishes invalid data and read errors", async () => {
+  const { context } = loadKit();
+  const messages = [];
+  const self = { postMessage(message) { messages.push(message); } };
+  const workerContext = vm.createContext({ self, TextDecoder });
+  vm.runInContext(`(${context.procedureFileWorker.toString()})()`, workerContext);
+  assert.deepEqual(messages, ["ready"]);
+  const verify = async (file, pattern = "^STATUS:\\s*PASS$", flags = "im") => {
+    await self.onmessage({ data: { file, pattern, flags } });
+    return messages.pop();
+  };
+  const file = text => ({ async arrayBuffer() { return new TextEncoder().encode(text).buffer; } });
+  assert.equal(await verify(file("header\nSTATUS: PASS\nfooter")), "pass");
+  assert.equal(await verify(file("STATUS: FAIL")), "fail");
+  assert.equal(await verify({ async arrayBuffer() { return new Uint8Array([0xc3, 0x28]).buffer; } }), "invalid-utf8");
+  assert.equal(await verify({ async arrayBuffer() { throw new Error("read failure"); } }), "file-error");
+  assert.equal(await verify(file("anything"), "*", ""), "file-error");
+});
+
+test("cancellation, stale messages, timeout and worker errors cannot produce a pass", () => {
+  const { context, workers, timers } = loadKit();
+  const { step, file, confirmation } = fileRegexStep();
+  step.setAttribute("data-result-timeout-seconds", "2");
+  const { next } = initialize(context, [step]);
+  const cancel = step.children.find(child => child.className === "procedure-file-cancel");
+  file.files = [{}];
+  file.dispatch("change");
+  assert.equal([...timers.values()][0].delay, 2000);
+  assert.equal(cancel.hidden, false);
+  workers[0].send("ready");
+  cancel.click();
+  assert.equal(workers[0].terminated, true);
+  assert.equal(cancel.hidden, true);
+  assert.match(step.children[0].textContent, /cancelled/);
+  workers[0].send("pass");
+  assert.equal(context.readProcedureResult(step), "incomplete");
+  assert.equal(next.disabled, true);
+
+  file.dispatch("change");
+  const stale = workers[1];
+  file.dispatch("change");
+  assert.equal(stale.terminated, true);
+  stale.send("ready");
+  workers[2].send("ready");
+  stale.send("pass");
+  assert.equal(context.readProcedureResult(step), "incomplete");
+  [...timers.values()][0].callback();
+  assert.match(step.children[0].textContent, /timed out after 2 seconds/);
+  assert.equal(workers[2].terminated, true);
+  workers[2].send("pass");
+  assert.equal(context.readProcedureResult(step), "incomplete");
+  assert.equal(confirmation.checked, false);
+
+  file.dispatch("change");
+  workers[3].onerror({ preventDefault() {} });
+  assert.match(step.children[0].textContent, /cannot start a local worker/);
+  file.dispatch("change");
+  workers[4].send("ready");
+  workers[4].onmessageerror();
+  assert.match(step.children[0].textContent, /Could not verify/);
+  assert.equal(next.disabled, true);
+});
+
+test("worker unavailability and invalid timeout configuration are explicit", () => {
+  const { context, timers } = loadKit();
+  const item = fileRegexStep();
+  const { next, procedure } = initialize(context, [item.step]);
+  context.Worker = undefined;
+  item.file.files = [{}];
+  item.file.dispatch("change");
+  assert.match(item.step.children[0].textContent, /cannot start a local worker/);
+  assert.equal(next.disabled, true);
+  assert.equal(timers.size, 0);
+  assert.ok(procedure);
+  for (const value of ["", "0", "-1", "1.5", "2147484", "1e2"]) {
+    const invalid = fileRegexStep();
+    invalid.step.setAttribute("data-result-timeout-seconds", value);
+    const result = initialize(context, [invalid.step]);
+    assert.equal(result.controls, undefined);
+    assert.match(result.procedure.children[0].textContent, /timeout must be/);
+  }
+});
+
+test("the default timeout is 60 seconds and a late worker result is ignored", () => {
+  const { context, workers, timers } = loadKit();
+  const { step, file } = fileRegexStep();
+  initialize(context, [step]);
+  file.files = [{}];
+  file.dispatch("change");
+  assert.equal([...timers.values()][0].delay, 60000);
+  [...timers.values()][0].callback();
+  workers[0].send("ready");
+  workers[0].send("pass");
+  assert.equal(context.readProcedureResult(step), "incomplete");
+  assert.match(step.children[0].textContent, /60 seconds/);
 });
 
 test("invalid text-file regex configuration leaves all steps visible", () => {
@@ -457,6 +575,129 @@ const edge = process.platform === "win32" && [
   .find(candidate => fs.existsSync(candidate));
 const pdfTextAvailable = !spawnSync("pdftotext", ["-v"]).error;
 
+test("offline Edge verifies files and remains responsive during a timed-out regex", { skip: !edge || typeof WebSocket === "undefined", timeout: 30000 }, async () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-offline-"));
+  const source = path.join(directory, "fixture.html");
+  const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
+  fs.writeFileSync(source, `<!doctype html><script defer src="${script}"></script>
+<section data-procedure><ol><li data-procedure-step data-step-result="file-regex"
+data-result-pattern="^STATUS: PASS$" data-result-flags="m" data-result-timeout-seconds="1">
+<h3>Verify</h3><input type="file" data-result-file><input type="checkbox" data-step-confirm></li></ol></section>`);
+  const browser = spawn(edge, [
+    "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run",
+    "--remote-debugging-port=0", `--user-data-dir=${path.join(directory, "profile")}`, "about:blank"
+  ], { stdio: "ignore" });
+  let socket;
+  try {
+    const portFile = path.join(directory, "profile", "DevToolsActivePort");
+    for (let count = 0; count < 100 && !fs.existsSync(portFile); count++)
+      await new Promise(resolve => setTimeout(resolve, 50));
+    assert.ok(fs.existsSync(portFile), "Edge debugging endpoint did not start");
+    const port = fs.readFileSync(portFile, "utf8").split(/\r?\n/)[0];
+    const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
+    socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener("open", resolve, { once: true });
+      socket.addEventListener("error", reject, { once: true });
+    });
+    let id = 0;
+    const pending = new Map();
+    socket.addEventListener("message", event => {
+      const message = JSON.parse(event.data);
+      if (!pending.has(message.id)) return;
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    });
+    /** Sends a command to the isolated browser target. */
+    const command = (method, params = {}) => new Promise((resolve, reject) => {
+      const requestId = ++id;
+      pending.set(requestId, { resolve, reject });
+      socket.send(JSON.stringify({ id: requestId, method, params }));
+    });
+    await command("Network.enable");
+    await command("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await command("Page.enable");
+    await command("Page.navigate", { url: pathToFileURL(source).href });
+    await command("Runtime.evaluate", {
+      expression: `new Promise(resolve => document.readyState === "complete" && location.protocol === "file:" ? resolve() : window.addEventListener("load", resolve, {once:true}))`,
+      awaitPromise: true
+    });
+    const result = await command("Runtime.evaluate", {
+      awaitPromise: true, returnByValue: true,
+      expression: `(async () => {
+        const step = document.querySelector("[data-procedure-step]");
+        const input = step.querySelector("[data-result-file]");
+        const confirmation = step.querySelector("[data-step-confirm]");
+        const next = document.querySelector(".procedure-next");
+        const cancel = step.querySelector(".procedure-file-cancel");
+        const ensure = (condition, message) => { if (!condition) throw new Error(message); };
+        const choose = bytes => {
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([bytes], "private.txt", {type:"text/plain"}));
+          input.files = transfer.files;
+          input.dispatchEvent(new Event("change", {bubbles:true}));
+        };
+        const wait = async () => {
+          for (let i = 0; i < 500 && step.getAttribute("data-file-result") === "checking"; i++)
+            await new Promise(resolve => setTimeout(resolve, 10));
+          return step.getAttribute("data-file-result");
+        };
+        choose("STATUS: PASS");
+        ensure(await wait() === "pass", "matching file");
+        confirmation.checked = true; confirmation.dispatchEvent(new Event("change", {bubbles:true}));
+        ensure(!next.disabled, "pass gate");
+        choose("STATUS: FAIL");
+        ensure(!confirmation.checked && next.disabled, "reconfirmation");
+        ensure(await wait() === "fail", "nonmatching file");
+        choose(new Uint8Array([0xc3, 0x28]));
+        ensure(await wait() === "invalid-utf8", "invalid UTF-8");
+        choose("STATUS: PASS");
+        cancel.click();
+        ensure(step.getAttribute("data-file-result") === "cancelled" && next.disabled, "cancellation");
+        choose("STATUS: FAIL"); choose("STATUS: PASS");
+        ensure(await wait() === "pass", "stale selection");
+        step.setAttribute("data-result-pattern", "^a+a+$");
+        let heartbeat = false;
+        choose("a".repeat(100000) + "!");
+        setTimeout(() => { heartbeat = true; }, 25);
+        ensure(await wait() === "timeout", "timeout");
+        ensure(heartbeat && next.disabled, "main thread responsiveness");
+        ensure(!procedureCsv([step]).includes("private.txt"), "filename privacy");
+        return "ok";
+      })()`
+    });
+    assert.equal(result.exceptionDetails, undefined, JSON.stringify(result.exceptionDetails));
+    assert.equal(result.result.value, "ok");
+    await command("Emulation.setScriptExecutionDisabled", { value: true });
+    const loaded = new Promise(resolve => {
+      const onMessage = event => {
+        if (JSON.parse(event.data).method === "Page.loadEventFired") {
+          socket.removeEventListener("message", onMessage);
+          resolve();
+        }
+      };
+      socket.addEventListener("message", onMessage);
+    });
+    await command("Page.reload");
+    await loaded;
+    const fallback = await command("Runtime.evaluate", {
+      expression: `!document.querySelector(".procedure-controls") && !document.querySelector("[data-procedure-step]").hidden`,
+      returnByValue: true
+    });
+    assert.equal(fallback.result.value, true, "no-JavaScript fallback");
+  } finally {
+    if (socket) socket.close();
+    if (browser.exitCode === null) {
+      const exited = new Promise(resolve => browser.once("exit", resolve));
+      browser.kill();
+      await exited;
+    }
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
 test("print output reveals authored and generated steps without controls", { skip: !edge || !pdfTextAvailable }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-print-"));
   try {
@@ -466,7 +707,7 @@ test("print output reveals authored and generated steps without controls", { ski
     const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
     fs.writeFileSync(source, `<!doctype html><html><head><link rel="stylesheet" href="${css}">
 <script defer src="${script}"></script></head><body>
-<section data-procedure><ol><li data-procedure-step><h3>Authored first</h3></li>
+<section data-procedure><ol><li data-procedure-step><h3>Authored first</h3><button class="procedure-file-cancel">Cancel file verification</button></li>
 <li data-procedure-step><h3>Authored second</h3></li></ol></section>
 <section data-procedure><ol><li class="procedure-step" data-procedure-step><h3>Generated first</h3></li>
 <li class="procedure-step" data-procedure-step><h3>Generated second</h3></li></ol></section>
@@ -485,7 +726,7 @@ test("print output reveals authored and generated steps without controls", { ski
     assert.equal(text.status, 0, text.stderr || String(text.error));
     for (const expected of ["Enhancement initialized", "Authored first", "Authored second", "Generated first", "Generated second"])
       assert.ok(text.stdout.includes(expected), `Missing printed text: ${expected}`);
-    assert.doesNotMatch(text.stdout, /Previous step|Next step|Download CSV record/);
+    assert.doesNotMatch(text.stdout, /Previous step|Next step|Download CSV record|Cancel file verification/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
