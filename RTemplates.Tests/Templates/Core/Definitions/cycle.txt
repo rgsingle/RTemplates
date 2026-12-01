@@ -1,0 +1,1 @@
+{% DEFINE "a" %}{% CALL "b" %}{% ENDDEFINE %}{% DEFINE "b" %}{% CALL "a" %}{% ENDDEFINE %}{% CALL "a" %}

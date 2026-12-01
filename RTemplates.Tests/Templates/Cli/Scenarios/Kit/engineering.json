@@ -1,0 +1,49 @@
+{
+  "documents": [
+    {
+      "template": "engineering.html",
+      "data": "kit-empty.json",
+      "imports": [
+        "html-components.html"
+      ],
+      "parameters": {
+        "requirement": {
+          "id": "req\"x",
+          "identifier": "R<1",
+          "title": "A & B",
+          "statement": "<required>"
+        },
+        "links": [
+          {
+            "requirementHref": "#req\"x",
+            "requirementLabel": "R<1",
+            "testHref": "test.html?a=1&b=2",
+            "testLabel": "Test <1>"
+          }
+        ],
+        "empty": [],
+        "results": [
+          {
+            "item": "R<1",
+            "result": "Not & verified",
+            "evidenceHref": "evidence.html?x=1&y=2",
+            "evidenceLabel": "Evidence <draft>"
+          }
+        ],
+        "entries": [
+          {
+            "term": "A&B",
+            "definition": "<definition>"
+          }
+        ],
+        "figure": {
+          "id": "fig\"1",
+          "src": "image.svg?x=1&y=2",
+          "alt": "<setup>",
+          "caption": "Figure & one"
+        }
+      },
+      "output": "engineering.html"
+    }
+  ]
+}

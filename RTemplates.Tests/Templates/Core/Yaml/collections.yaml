@@ -1,0 +1,21 @@
+# comment
+person:
+  name: "Ada: # café" # comment
+  quote: 'it''s ready'
+  escaped: "line\n\u03a9"
+  note: plain # comment
+  count: 7
+  large: 2147483648
+  amount: 1.25
+  enormous: 1e100
+  active: TRUE
+  inactive: false
+  missing: null
+  other: ~
+  empty:
+  emptyMapping: {}
+steps:
+  - draft
+  - name: publish
+    done: true
+  - []

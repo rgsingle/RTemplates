@@ -1,0 +1,1 @@
+{% FOREACH group IN groups %}{% FOREACH item IN probe.GetSteps(group) INDEX n %}{{ n }}={{ item }};{% ENDFOREACH %}{% ENDFOREACH %}{% IF false %}{% FOREACH item IN probe.GetSteps(item) %}x{% ENDFOREACH %}{% ENDIF %}

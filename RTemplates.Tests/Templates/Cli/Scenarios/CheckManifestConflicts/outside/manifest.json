@@ -1,0 +1,1 @@
+{"documents": [{"template": "first.md", "data": "empty.json", "output": "../outside.md"}, {"template": "second.md", "data": "empty.json", "output": "other.md"}]}

@@ -1,0 +1,1 @@
+{{ person["name"] }}|{{ steps[0] }}|{{ records[0]["name"] }}|{% IF active %}enabled{% ELSE %}disabled{% ENDIF %}|{% EMIT FORMAT "N2" VALUE amount %}

@@ -11,19 +11,11 @@ public class BasicExpressionTests
     [TestMethod]
     public void RenderExecutesContextMethods()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"RTemplates.Expression.{Guid.NewGuid():N}.txt");
-        try
-        {
-            File.WriteAllText(path, "{{ counter.Increment() }}");
-            var counter = new Counter();
-            var rendered = new Template(path).Render(new Dictionary<string, object?> { ["counter"] = counter });
-            Assert.AreEqual("1", rendered);
-            Assert.AreEqual(1, counter.Value);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        var template = CoreTemplateFixture.Load("Expressions", "Counter.txt");
+        var counter = new Counter();
+        var rendered = template.Render(new Dictionary<string, object?> { ["counter"] = counter });
+        Assert.AreEqual("1", rendered);
+        Assert.AreEqual(1, counter.Value);
     }
 
     /// <summary>

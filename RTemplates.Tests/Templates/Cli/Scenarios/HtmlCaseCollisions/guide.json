@@ -1,0 +1,1 @@
+{"documents": [{"template": "page.html", "data": "data.json", "output": "guide.html"}, {"template": "page.md", "data": "data.json", "output": "GUIDE.html"}, {"template": "page.md", "data": "data.json", "output": "notes.md"}]}

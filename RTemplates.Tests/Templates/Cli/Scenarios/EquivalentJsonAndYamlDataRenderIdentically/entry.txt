@@ -1,0 +1,1 @@
+{{ title }}|{% IF active %}active{% ELSE %}inactive{% ENDIF %}|{% FOREACH step IN steps %}{{ step["name"] }}:{% EMIT FORMAT "N2" VALUE step["limit"] %};{% ENDFOREACH %}|{{ large }}|{{ text }}

@@ -12,11 +12,7 @@ public class YamlContextDeserializerTests
     [TestMethod]
     public void LoadConvertsNestedCollectionsAndScalarTypes()
     {
-        var result = Load(
-            "# comment\nperson:\n  name: \"Ada: # café\" # comment\n  quote: 'it''s ready'\n  escaped: \"line\\n\\u03a9\"\n" +
-            "  note: plain # comment\n  count: 7\n  large: 2147483648\n  amount: 1.25\n" +
-            "  enormous: 1e100\n  active: TRUE\n  inactive: false\n  missing: null\n  other: ~\n" +
-            "  empty:\n  emptyMapping: {}\nsteps:\n  - draft\n  - name: publish\n    done: true\n  - []\n");
+        var result = Load("collections.yaml");
 
         var person = (Dictionary<string, object?>)result["person"]!;
         Assert.AreEqual("Ada: # café", person["name"]);
@@ -48,32 +44,32 @@ public class YamlContextDeserializerTests
     [TestMethod]
     public void LoadAcceptsEmptyRootMapping()
     {
-        Assert.AreEqual(0, Load("{}\n").Count);
+        Assert.AreEqual(0, Load("empty-root.yaml").Count);
     }
 
     /// <summary>
     /// Verifies block scalar folding, indentation, chomping, and end-of-file handling.
     /// </summary>
     [TestMethod]
-    [DataRow("|", "  alpha\n  beta\n", "alpha\nbeta\n")]
-    [DataRow("|-", "  alpha\n  beta\n\n", "alpha\nbeta")]
-    [DataRow("|+", "  alpha\n  beta\n\n", "alpha\nbeta\n\n")]
-    [DataRow("|", "  alpha", "alpha")]
-    [DataRow("|-", "  alpha", "alpha")]
-    [DataRow("|+", "  alpha", "alpha")]
-    [DataRow("|", "", "")]
-    [DataRow("|+", "\n\n", "\n\n")]
-    [DataRow("|+", "  \n    \n", "\n\n")]
-    [DataRow(">", "  alpha\n  beta\n\n  gamma\n", "alpha beta\ngamma\n")]
-    [DataRow(">+", "  alpha\n\n\n  beta\n\n", "alpha\n\nbeta\n\n")]
-    [DataRow(">-", "  alpha\n    indented\n  beta\n", "alpha\n  indented\nbeta")]
-    [DataRow(">", "  alpha\n\n    indented\n  beta\n", "alpha\n\n  indented\nbeta\n")]
-    [DataRow("|2-", "    indented\n  plain\n", "  indented\nplain")]
-    [DataRow("|-2", "  # literal: text  \n  café\n", "# literal: text  \ncafé")]
-    [DataRow("|2-", "  \tindented with a tab\n", "\tindented with a tab")]
-    public void LoadParsesBlockScalars(string header, string body, string expected)
+    [DataRow("block-01.yaml", "alpha\nbeta\n")]
+    [DataRow("block-02.yaml", "alpha\nbeta")]
+    [DataRow("block-03.yaml", "alpha\nbeta\n\n")]
+    [DataRow("block-04.yaml", "alpha")]
+    [DataRow("block-05.yaml", "alpha")]
+    [DataRow("block-06.yaml", "alpha")]
+    [DataRow("block-07.yaml", "")]
+    [DataRow("block-08.yaml", "\n\n")]
+    [DataRow("block-09.yaml", "\n\n")]
+    [DataRow("block-10.yaml", "alpha beta\ngamma\n")]
+    [DataRow("block-11.yaml", "alpha\n\nbeta\n\n")]
+    [DataRow("block-12.yaml", "alpha\n  indented\nbeta")]
+    [DataRow("block-13.yaml", "alpha\n\n  indented\nbeta\n")]
+    [DataRow("block-14.yaml", "  indented\nplain")]
+    [DataRow("block-15.yaml", "# literal: text  \ncafé")]
+    [DataRow("block-16.yaml", "\tindented with a tab")]
+    public void LoadParsesBlockScalars(string fileName, string expected)
     {
-        var result = Load($"value: {header} # header comment\n{body}");
+        var result = Load(fileName);
 
         Assert.AreEqual(expected, result["value"]);
     }
@@ -84,10 +80,7 @@ public class YamlContextDeserializerTests
     [TestMethod]
     public void LoadParsesNestedBlockScalars()
     {
-        var result = Load(
-            "section:\r\n  text: >-\r\n    first\r\n    second\r\n" +
-            "steps:\r\n  - |-\r\n    one\r\n    two\r\n  - note: |2-\r\n      café: # intact\r\n" +
-            "quoted: \"a: # b\" # comment\r\nafter: 'it''s: # fine'\r\n");
+        var result = Load("nested-crlf.yaml");
 
         var section = (Dictionary<string, object?>)result["section"]!;
         var steps = (object?[])result["steps"]!;
@@ -103,32 +96,32 @@ public class YamlContextDeserializerTests
     /// Verifies malformed and unsupported YAML reports its source location.
     /// </summary>
     [TestMethod]
-    [DataRow("value: |0\n  text\n", "line 1, column 9", "Invalid block scalar header")]
-    [DataRow("value: |++\n  text\n", "line 1, column 10", "Invalid block scalar header")]
-    [DataRow("value: >2x\n  text\n", "line 1, column 10", "Invalid block scalar header")]
-    [DataRow("value: |2\n text\n", "line 2, column 2", "Block scalar content")]
-    [DataRow("value: |\n    first\n  second\n", "line 3, column 3", "Block scalar content")]
-    [DataRow("value: |\n    \n  text\n", "line 2, column 1", "leading blank line")]
-    [DataRow("value: |2\n \ttext\n", "line 2, column 2", "Block scalar content")]
-    [DataRow("items:\n  -   |0\n", "line 2, column 8", "Invalid block scalar header")]
-    [DataRow("items: [one, two]\n", "line 1, column 8", "Flow collections")]
-    [DataRow("items: {a: b}\n", "line 1, column 8", "Flow collections")]
-    [DataRow("value: 1e9999\n", "line 1, column 8", "Non-finite numbers")]
-    [DataRow("items: []extra\n", "line 1, column 8", "Flow collections")]
-    [DataRow("value: !custom value\n", "line 1, column 8", "Tags, anchors, aliases")]
-    [DataRow("value: &anchor value\n", "line 1, column 8", "Tags, anchors, aliases")]
-    [DataRow("value: *anchor\n", "line 1, column 8", "Tags, anchors, aliases")]
-    [DataRow("name: Ada\n  extra: wrong\n", "line 2, column 1", "Unexpected indentation")]
-    [DataRow("value: one\nvalue: two\n", "line 2, column 1", "Duplicate mapping key")]
-    [DataRow("value: \"unfinished\n", "line 1, column 8", "Unterminated quoted scalar")]
-    [DataRow("value: 'one' invalid 'two'\n", "line 1, column 12", "Invalid single-quoted scalar")]
-    [DataRow("true: value\n", "line 1, column 1", "Mapping keys must be strings")]
-    [DataRow("\tvalue: wrong\n", "line 1, column 1", "Tabs cannot be used")]
-    [DataRow("- item\n", "line 1, column 1", "top-level YAML value")]
-    [DataRow("# empty\n", "line 1, column 1", "document is empty")]
-    public void LoadRejectsInvalidYamlWithSourceLocation(string yaml, string location, string message)
+    [DataRow("invalid-01.yaml", "line 1, column 9", "Invalid block scalar header")]
+    [DataRow("invalid-02.yaml", "line 1, column 10", "Invalid block scalar header")]
+    [DataRow("invalid-03.yaml", "line 1, column 10", "Invalid block scalar header")]
+    [DataRow("invalid-04.yaml", "line 2, column 2", "Block scalar content")]
+    [DataRow("invalid-05.yaml", "line 3, column 3", "Block scalar content")]
+    [DataRow("invalid-06.yaml", "line 2, column 1", "leading blank line")]
+    [DataRow("invalid-07.yaml", "line 2, column 2", "Block scalar content")]
+    [DataRow("invalid-08.yaml", "line 2, column 8", "Invalid block scalar header")]
+    [DataRow("invalid-09.yaml", "line 1, column 8", "Flow collections")]
+    [DataRow("invalid-10.yaml", "line 1, column 8", "Flow collections")]
+    [DataRow("invalid-11.yaml", "line 1, column 8", "Flow collections")]
+    [DataRow("invalid-12.yaml", "line 1, column 8", "Tags, anchors, aliases")]
+    [DataRow("invalid-13.yaml", "line 1, column 8", "Tags, anchors, aliases")]
+    [DataRow("invalid-14.yaml", "line 1, column 8", "Tags, anchors, aliases")]
+    [DataRow("invalid-15.yaml", "line 2, column 1", "Unexpected indentation")]
+    [DataRow("invalid-16.yaml", "line 2, column 1", "Duplicate mapping key")]
+    [DataRow("invalid-17.yaml", "line 1, column 8", "Unterminated quoted scalar")]
+    [DataRow("invalid-18.yaml", "line 1, column 1", "Mapping keys must be strings")]
+    [DataRow("invalid-19.yaml", "line 1, column 1", "Tabs cannot be used")]
+    [DataRow("invalid-20.yaml", "line 1, column 1", "top-level YAML value")]
+    [DataRow("invalid-21.yaml", "line 1, column 1", "document is empty")]
+    [DataRow("invalid-22.yaml", "line 1, column 8", "Non-finite numbers")]
+    [DataRow("invalid-23.yaml", "line 1, column 12", "Invalid single-quoted scalar")]
+    public void LoadRejectsInvalidYamlWithSourceLocation(string fileName, string location, string message)
     {
-        var error = Assert.ThrowsExactly<FormatException>(() => Load(yaml));
+        var error = Assert.ThrowsExactly<FormatException>(() => Load(fileName));
 
         StringAssert.Contains(error.Message, "YAML data file");
         StringAssert.Contains(error.Message, ".yaml");
@@ -136,20 +129,7 @@ public class YamlContextDeserializerTests
         StringAssert.Contains(error.Message, message);
     }
 
-    /// <summary>
-    /// Loads a temporary YAML file and removes it after parsing.
-    /// </summary>
-    private static Dictionary<string, object?> Load(string yaml)
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"rtemplates-yaml-{Guid.NewGuid():N}.yaml");
-        try
-        {
-            File.WriteAllText(path, yaml);
-            return YamlContextDeserializer.Load(path);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
+    /// <summary>Loads a checked-in YAML input.</summary>
+    private static Dictionary<string, object?> Load(string fileName) =>
+        YamlContextDeserializer.Load(CoreTemplateFixture.GetTemplatePath("Yaml", fileName));
 }

@@ -1,0 +1,1 @@
+{"documents":[{"template":"0.md","data":"empty.json","output":"nested/page.html"},{"template":"1.html","data":"empty.json","output":"page.md"},{"template":"2.md","data":"empty.json","output":"page.bin"}]}

@@ -22,11 +22,7 @@ public class ForEachExpressionTests
         };
         var root = new Dictionary<string, object?> { ["groups"] = groups };
         var values = new Dictionary<string, object?> { ["root"] = root, ["index"] = 42 };
-        const string source = "{% FOREACH group IN root[\"groups\"] INDEX outer %}" +
-            "{% FOREACH step IN root[\"groups\"][outer][\"steps\"] %}" +
-            "{{ outer }}:{{ index }}={{ step }};{% ENDFOREACH %}{% ENDFOREACH %}{{ index }}";
-
-        WithTemplate(source, path =>
+        WithTemplate("nested.txt", path =>
             Assert.AreEqual("0:0=A;0:1=B;1:0=C;42", new Template(path).Render(values)));
         Assert.AreEqual(42, values["index"]);
         Assert.IsFalse(values.ContainsKey("group"));
@@ -45,15 +41,11 @@ public class ForEachExpressionTests
             ["groups"] = new[] { 1, 2 },
             ["item"] = 7
         };
-        const string source = "{% FOREACH group IN groups %}" +
-            "{% FOREACH item IN probe.GetSteps(group) INDEX n %}{{ n }}={{ item }};{% ENDFOREACH %}" +
-            "{% ENDFOREACH %}{% IF false %}{% FOREACH item IN probe.GetSteps(item) %}x{% ENDFOREACH %}{% ENDIF %}";
-
-        WithTemplate(source, path =>
+        WithTemplate("evaluation.txt", path =>
             Assert.AreEqual("0=1;0=2;", new Template(path).Render(values)));
         Assert.AreEqual(2, probe.Calls);
         Assert.AreEqual(7, values["item"]);
-        WithTemplate("{% FOREACH item IN probe.GetSteps(item) %}{{ item }}{% ENDFOREACH %}", path =>
+        WithTemplate("inline-01.txt", path =>
             Assert.AreEqual("7", new Template(path).Render(values)));
         Assert.AreEqual(3, probe.Calls);
     }
@@ -73,12 +65,7 @@ public class ForEachExpressionTests
             ["procedure"] = procedure,
             ["probe"] = new CollectionProbe()
         };
-        const string source = "{% DEFINE \"run\" WITH data %}" +
-            "{% FOREACH step IN data[\"details\"][\"steps\"] %}{{ step }}{% ENDFOREACH %}" +
-            "{% ENDDEFINE %}{% CALL \"run\" WITH procedure AS data %}" +
-            "{% FOREACH step IN probe.Steps %}{{ step }}{% ENDFOREACH %}";
-
-        WithTemplate(source, path => Assert.AreEqual("buildship", new Template(path).Render(values)));
+        WithTemplate("definition.txt", path => Assert.AreEqual("buildship", new Template(path).Render(values)));
     }
 
     /// <summary>
@@ -97,13 +84,9 @@ public class ForEachExpressionTests
             ["INDEX"] = new[] { "y" },
             ["INDEXED"] = new[] { "z" }
         };
-        const string source = "{% FOREACH v IN (root[\"INDEX\"][\"a\\\" INDEX b\"]) INDEX n %}{{ n }}{{ v }}{% ENDFOREACH %}" +
-            "{% FOREACH v IN INDEX %}{{ v }}{% ENDFOREACH %}" +
-            "{% FOREACH v IN INDEXED INDEX INDEX %}{{ INDEX }}{{ v }}{% ENDFOREACH %}";
+        WithTemplate("index.txt", path => Assert.AreEqual("0xy0z", new Template(path).Render(values)));
 
-        WithTemplate(source, path => Assert.AreEqual("0xy0z", new Template(path).Render(values)));
-
-        WithTemplate("{% FOREACH v IN \"a\" + INDEX %}x{% ENDFOREACH %}", path =>
+        WithTemplate("inline-02.txt", path =>
             AssertRenderFailure<InvalidOperationException>(() =>
                 new Template(path).Render(new Dictionary<string, object?> { ["INDEX"] = "b" })));
     }
@@ -112,17 +95,17 @@ public class ForEachExpressionTests
     /// Rejects malformed statement clauses and delimiters at template load time.
     /// </summary>
     [TestMethod]
-    [DataRow("{% FOREACH x IN items INDEX %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH x IN items INDEX 12 %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH x IN items INDEX y INDEX z %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH x IN items INDEX x %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH index IN items %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH x IN items[\"a\" %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH x IN items[(0] %}{% ENDFOREACH %}")]
-    [DataRow("{% FOREACH x IN items[\"a] %}{% ENDFOREACH %}")]
-    public void InvalidHeadersFailAtTemplateLoad(string source)
+    [DataRow("invalid-01.txt")]
+    [DataRow("invalid-02.txt")]
+    [DataRow("invalid-03.txt")]
+    [DataRow("invalid-04.txt")]
+    [DataRow("invalid-05.txt")]
+    [DataRow("invalid-06.txt")]
+    [DataRow("invalid-07.txt")]
+    [DataRow("invalid-08.txt")]
+    public void InvalidHeadersFailAtTemplateLoad(string fileName)
     {
-        WithTemplate(source, path => Assert.ThrowsExactly<TemplateParseException>(() => new Template(path)));
+        WithTemplate(fileName, path => Assert.ThrowsExactly<TemplateParseException>(() => new Template(path)));
     }
 
     /// <summary>
@@ -139,17 +122,17 @@ public class ForEachExpressionTests
             ["entries"] = new object?[] { new Dictionary<string, object?>() }
         };
         var values = new Dictionary<string, object?> { ["root"] = root };
-        WithTemplate("{% FOREACH v IN missing %}x{% ENDFOREACH %}", path =>
+        WithTemplate("inline-03.txt", path =>
             AssertRenderFailure<KeyNotFoundException>(() => new Template(path).Render(values)));
-        WithTemplate("{% FOREACH v IN missing[0] %}x{% ENDFOREACH %}", path =>
+        WithTemplate("inline-04.txt", path =>
             AssertRenderFailure<ExpressionParseException>(() => new Template(path).Render(values)));
-        WithTemplate("{% FOREACH v IN root[\"null\"] %}x{% ENDFOREACH %}", path =>
+        WithTemplate("inline-05.txt", path =>
             AssertRenderFailure<InvalidOperationException>(() => new Template(path).Render(values)));
-        WithTemplate("{% FOREACH v IN root[\"scalar\"] %}x{% ENDFOREACH %}", path =>
+        WithTemplate("inline-06.txt", path =>
             AssertRenderFailure<InvalidOperationException>(() => new Template(path).Render(values)));
-        WithTemplate("{% FOREACH v IN root[\"entries\"][0][\"missing\"] %}x{% ENDFOREACH %}", path =>
+        WithTemplate("inline-07.txt", path =>
             AssertRenderFailure<KeyNotFoundException>(() => new Template(path).Render(values)));
-        WithTemplate("a{% FOREACH v IN root[\"empty\"] %}x{% ENDFOREACH %}b", path =>
+        WithTemplate("inline-08.txt", path =>
             Assert.AreEqual("ab", new Template(path).Render(values)));
     }
 
@@ -162,7 +145,7 @@ public class ForEachExpressionTests
     [DataRow("null")]
     public void LiteralSourcesPreserveVariablePrecedence(string name)
     {
-        WithTemplate($"{{% FOREACH item IN {name} %}}{{{{ item }}}}{{% ENDFOREACH %}}", path =>
+        WithTemplate("literal-" + name + ".txt", path =>
         {
             var template = new Template(path);
             var error = AssertRenderFailure<InvalidOperationException>(() => template.Render(null));
@@ -181,22 +164,9 @@ public class ForEachExpressionTests
         return (T)exception.InnerException!;
     }
 
-    /// <summary>
-    /// Creates a temporary template for a single test and removes it afterward.
-    /// </summary>
-    private static void WithTemplate(string source, Action<string> action)
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"rtemplates-foreach-{Guid.NewGuid():N}.txt");
-        try
-        {
-            File.WriteAllText(path, source);
-            action(path);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
+    /// <summary>Runs an assertion against a checked-in template.</summary>
+    private static void WithTemplate(string name, Action<string> action) =>
+        action(CoreTemplateFixture.GetTemplatePath("ForEachExpressions", name));
 
     /// <summary>
     /// Counts collection evaluations and returns values derived from the caller scope.

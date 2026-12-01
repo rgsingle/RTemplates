@@ -1,0 +1,1 @@
+start{% FOREACH item IN nested["items"] %}unexpected{% ENDFOREACH %}|{% FOREACH item IN lists[0] %}unexpected{% ENDFOREACH %}|{% FOREACH item IN words %}{{ item }}{% ENDFOREACH %}end

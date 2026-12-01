@@ -2,6 +2,13 @@
 # Set default behavior to automatically normalize line endings.
 ###############################################################################
 * text=auto
+RTemplates.Tests/Templates/Core/Emit/** text eol=lf
+RTemplates.Tests/Templates/Core/Yaml/** -text -whitespace
+RTemplates.Tests/Templates/Core/Diagnostics/** -text -whitespace
+RTemplates.Tests/Templates/Cli/Scenarios/** -text
+RTemplates.Tests/Templates/Cli/Scenarios/RenderLoadsNestedYamlBlockScalarsAndQuotedValues/data.yml -whitespace
+RTemplates.Tests/Templates/Cli/Scenarios/MixedOutputs/2.md -whitespace
+HtmlKit/tests/fixtures/*.txt -text
 
 ###############################################################################
 # Set default behavior for command prompt diff.

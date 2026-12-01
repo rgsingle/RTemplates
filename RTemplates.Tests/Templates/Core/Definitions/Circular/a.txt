@@ -1,0 +1,1 @@
+{% IMPORT "b.txt" %}{% DEFINE "a" %}A{% ENDDEFINE %}

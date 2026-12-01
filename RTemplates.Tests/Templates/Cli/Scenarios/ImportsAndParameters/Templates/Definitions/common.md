@@ -1,0 +1,1 @@
+{% DEFINE "setup" WITH equipment %}Setup {{ equipment }};{% ENDDEFINE %}

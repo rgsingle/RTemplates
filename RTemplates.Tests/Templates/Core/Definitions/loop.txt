@@ -1,0 +1,1 @@
+{% DEFINE "step" WITH item, sequence %}{{ sequence + 1 }}={{ item }};{% ENDDEFINE %}{% IF enabled %}{% FOREACH value IN values INDEX sequence %}{% CALL "step" WITH value AS item, sequence %}{% ENDFOREACH %}{% ENDIF %}

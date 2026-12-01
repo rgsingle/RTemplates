@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace RTemplates.Tests.Core;
@@ -20,16 +18,16 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var templatePath = Path.Combine(directory, "entry.txt");
-            var dataPath = Path.Combine(directory, "data.json");
+            var templatePath = CliFixture("EmitFormatsJsonNumbersButRejectsDateStrings", "entry.txt");
+            var dataPath = CliFixture("EmitFormatsJsonNumbersButRejectsDateStrings", "data.json");
             var outputPath = Path.Combine(directory, "result.txt");
-            File.WriteAllText(dataPath, "{\"amount\":1234.5,\"date\":\"2024-01-02\"}");
-            File.WriteAllText(templatePath, "{% EMIT FORMAT \"N2\" VALUE amount %}");
+
+
             var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.AreEqual("1,234.50", File.ReadAllText(outputPath));
 
-            File.WriteAllText(templatePath, "{% EMIT FORMAT \"O\" VALUE date %}");
+            templatePath = CliFixture("EmitFormatsJsonNumbersButRejectsDateStrings", "entry-2.txt");
             result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "does not support type");
@@ -121,16 +119,11 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var templatePath = Path.Combine(directory, "yaml.txt");
-            var dataPath = Path.Combine(directory, "data.yml");
+            var templatePath = CliFixture("RenderLoadsNestedYamlAndConvertsScalarTypes", "yaml.txt");
+            var dataPath = CliFixture("RenderLoadsNestedYamlAndConvertsScalarTypes", "data.yml");
             var outputPath = Path.Combine(directory, "yaml-output.txt");
-            File.WriteAllText(templatePath,
-                "{{ person[\"name\"] }}|{{ steps[0] }}|{{ records[0][\"name\"] }}|" +
-                "{% IF active %}enabled{% ELSE %}disabled{% ENDIF %}|" +
-                "{% EMIT FORMAT \"N2\" VALUE amount %}");
-            File.WriteAllText(dataPath,
-                "person:\n  name: \"Ada Lovelace\"\nsteps:\n  - build\n  - ship\n" +
-                "records:\n  - name: compile\n    complete: true\nactive: true\namount: 12.5\n");
+
+
 
             var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
 
@@ -153,14 +146,11 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var template = Path.Combine(directory, "entry.txt");
-            var data = Path.Combine(directory, "data.yml");
+            var template = CliFixture("RenderLoadsNestedYamlBlockScalarsAndQuotedValues", "entry.txt");
+            var data = CliFixture("RenderLoadsNestedYamlBlockScalarsAndQuotedValues", "data.yml");
             var output = Path.Combine(directory, "output.txt");
-            File.WriteAllText(template, "{{ section[\"text\"] }}|{{ steps[0] }}|{{ steps[1][\"note\"] }}|{{ quoted }}|{{ after }}");
-            File.WriteAllText(data,
-                "section:\r\n  text: >-\r\n    first\r\n    second\r\n" +
-                "steps:\r\n  - |-\r\n    one\r\n    two\r\n  - note: |2-\r\n      café: # intact\r\n" +
-                "quoted: \"a: # b\" # comment\r\nafter: 'it''s: # fine'\r\n");
+
+
 
             var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
 
@@ -182,17 +172,12 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var template = Path.Combine(directory, "entry.txt");
-            var json = Path.Combine(directory, "data.json");
-            var yaml = Path.Combine(directory, "data.yaml");
-            File.WriteAllText(template,
-                "{{ title }}|{% IF active %}active{% ELSE %}inactive{% ENDIF %}|" +
-                "{% FOREACH step IN steps %}{{ step[\"name\"] }}:{% EMIT FORMAT \"N2\" VALUE step[\"limit\"] %};{% ENDFOREACH %}|" +
-                "{{ large }}|{{ text }}");
-            File.WriteAllText(json,
-                "{\"title\":\"Calibration\",\"active\":true,\"steps\":[{\"name\":\"voltage\",\"limit\":12.5},{\"name\":\"current\",\"limit\":0.25}],\"large\":2147483648,\"text\":\"007\"}");
-            File.WriteAllText(yaml,
-                "title: Calibration\nactive: true\nsteps:\n  - name: voltage\n    limit: 12.5\n  - name: current\n    limit: 0.25\nlarge: 2147483648\ntext: \"007\"\n");
+            var template = CliFixture("EquivalentJsonAndYamlDataRenderIdentically", "entry.txt");
+            var json = CliFixture("EquivalentJsonAndYamlDataRenderIdentically", "data.json");
+            var yaml = CliFixture("EquivalentJsonAndYamlDataRenderIdentically", "data.yaml");
+
+
+
 
             foreach (var data in new[] { json, yaml })
             {
@@ -217,13 +202,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("{{ person[\"name\"] }}|{{ steps[1] }}", "page.md"));
-            File.WriteAllText(Path.Combine(directory, "Data", "content.yaml"),
-                "person:\n  name: Grace\nsteps:\n  - draft\n  - >-\n    publish\n    safely\n");
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["documents"]![0]!["data"] = "Data/content.yaml";
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("ManifestYaml", "manifest.json");
 
             var check = RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", "published");
             Assert.AreEqual(0, check.ExitCode, check.StandardError);
@@ -250,19 +229,9 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var json = CreateManifest(directory, new ManifestEntry(
-                "{% CALL \"global\" %}|{% CALL \"local\" %}|{{ title }}|{{ nested[\"name\"] }}|{{ values[0] }}", "page.txt"));
-            File.WriteAllText(Path.Combine(directory, "global.md"), "{% DEFINE \"global\" %}global{% ENDDEFINE %}");
-            File.WriteAllText(Path.Combine(directory, "local.md"), "{% DEFINE \"local\" %}local{% ENDDEFINE %}");
-            File.WriteAllText(Path.Combine(directory, "Data", "0.json"), "{\"title\":\"original\",\"nested\":{\"name\":\"original\"},\"values\":[\"original\"]}");
+            var json = CliFixture("YamlManifests", "manifest.json");
+            var yaml = CliFixture("YamlManifests", "manifest" + extension);
             var bytes = new byte[] { 0, 128, 255 };
-            File.WriteAllBytes(Path.Combine(directory, "asset.bin"), bytes);
-            File.WriteAllText(json, "{\"imports\":[\"global.md\"],\"files\":[{\"source\":\"asset.bin\",\"output\":\"assets/asset.bin\"}],\"documents\":[{\"template\":\"Templates/0.md\",\"data\":\"Data/0.json\",\"output\":\"page.txt\",\"imports\":[\"local.md\"],\"parameters\":{\"title\":\"replacement\",\"nested\":{\"name\":\"new\"},\"values\":[\"first\"],\"empty\":{}}}]}");
-            var yaml = Path.Combine(directory, "manifest" + extension);
-            File.WriteAllText(yaml,
-                "imports:\n  - global.md\nfiles:\n  - source: asset.bin\n    output: assets/asset.bin\n" +
-                "documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\n" +
-                "    imports:\n      - local.md\n    parameters:\n      title: replacement\n      nested:\n        name: new\n      values:\n        - first\n      empty: {}\n");
             foreach (var manifest in new[] { json, yaml })
             {
                 var output = Path.Combine(directory, Path.GetFileName(manifest) + "-out");
@@ -285,24 +254,22 @@ public class RTemplatesCliTests
     /// Verifies YAML syntax and manifest validation failures happen before any output is written.
     /// </summary>
     [TestMethod]
-    [DataRow("documents:\n  - template: x\n    template: y\n", "Duplicate mapping key")]
-    [DataRow("documents: [one, two]\n", "Flow collections")]
-    [DataRow("- item\n", "top-level YAML value")]
-    [DataRow("{}\n", "missing the required 'documents'")]
-    [DataRow("documents: []\n", "at least one document")]
-    [DataRow("documents:\n  - template: 42\n    data: Data/0.json\n    output: page.txt\n", "wrong type")]
-    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\n    extra: true\n", "Unrecognized manifest document property")]
-    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: ../outside.txt\n", "must stay inside")]
-    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\nfiles:\n  - source: Data/0.json\n    output: page.txt\n", "Duplicate output path")]
-    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\n    parameters: []\n", "parameters")]
-    public void YamlManifestRejectsInvalidInputWithoutPublishing(string contents, string expected)
+    [DataRow("invalid-01.yaml", "Duplicate mapping key")]
+    [DataRow("invalid-02.yaml", "Flow collections")]
+    [DataRow("invalid-03.yaml", "top-level YAML value")]
+    [DataRow("invalid-04.yaml", "missing the required 'documents'")]
+    [DataRow("invalid-05.yaml", "at least one document")]
+    [DataRow("invalid-06.yaml", "wrong type")]
+    [DataRow("invalid-07.yaml", "Unrecognized manifest document property")]
+    [DataRow("invalid-08.yaml", "must stay inside")]
+    [DataRow("invalid-09.yaml", "Duplicate output path")]
+    [DataRow("invalid-10.yaml", "parameters")]
+    public void YamlManifestRejectsInvalidInputWithoutPublishing(string fileName, string expected)
     {
         var directory = CreateTestDirectory();
         try
         {
-            CreateManifest(directory, new ManifestEntry("Document", "page.txt"));
-            var manifest = Path.Combine(directory, "manifest.yaml");
-            File.WriteAllText(manifest, contents);
+            var manifest = CliFixture("InvalidYamlManifests", fileName);
             foreach (var check in new[] { true, false })
             {
                 var result = check
@@ -328,8 +295,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = Path.Combine(directory, "bad.yml");
-            File.WriteAllText(manifest, "documents:\n  - template: one\n    template: two\n");
+            var manifest = CliFixture("InvalidYamlManifests", "invalid-01.yaml");
             var result = RunManifestBuild(directory, manifest);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, $"YAML manifest file '{manifest}'");
@@ -380,14 +346,11 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var templatePath = Path.Combine(directory, "empty.txt");
-            var dataPath = Path.Combine(directory, "empty.yaml");
+            var templatePath = CliFixture("RenderLoadsEmptyYamlSequences", "empty.txt");
+            var dataPath = CliFixture("RenderLoadsEmptyYamlSequences", "empty.yaml");
             var outputPath = Path.Combine(directory, "result.txt");
-            File.WriteAllText(templatePath,
-                "start{% FOREACH item IN nested[\"items\"] %}unexpected{% ENDFOREACH %}|" +
-                "{% FOREACH item IN lists[0] %}unexpected{% ENDFOREACH %}|" +
-                "{% FOREACH item IN words %}{{ item }}{% ENDFOREACH %}end");
-            File.WriteAllText(dataPath, "nested:\n  items: []\nlists:\n  - []\nwords:\n  - hello\n  - world\n");
+
+
 
             var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
 
@@ -410,8 +373,8 @@ public class RTemplatesCliTests
         try
         {
             var templatePath = TestFile("Simple.txt");
-            var dataPath = Path.Combine(directory, "malformed.yaml");
-            File.WriteAllText(dataPath, "name: Ada\n  extra: wrong\n");
+            var dataPath = CliFixture("RenderRejectsMalformedYamlWithSourceLocation", "malformed.yaml");
+
 
             var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath);
 
@@ -434,8 +397,8 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var dataPath = Path.Combine(directory, "data.txt");
-            File.WriteAllText(dataPath, "{}");
+            var dataPath = CliFixture("RenderRejectsUnsupportedDataFileExtensions", "data.txt");
+
 
             var result = RunCliFromDirectory(directory, TestFile("Simple.txt"), "--data", dataPath);
 
@@ -457,14 +420,11 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var templatePath = Path.Combine(directory, "nested-foreach.txt");
-            var dataPath = Path.Combine(directory, "nested-foreach.json");
+            var templatePath = CliFixture("RenderForEachReadsChainedNestedJson", "nested-foreach.txt");
+            var dataPath = CliFixture("RenderForEachReadsChainedNestedJson", "nested-foreach.json");
             var outputPath = Path.Combine(directory, "nested-output.txt");
-            File.WriteAllText(templatePath,
-                "{% FOREACH step IN procedure[\"details\"][\"groups\"][0][\"steps\"] INDEX n %}" +
-                "{{ n }}={{ step }};{% ENDFOREACH %}");
-            File.WriteAllText(dataPath,
-                "{\"procedure\":{\"details\":{\"groups\":[{\"steps\":[\"build\",\"ship\"]}]}}}");
+
+
 
             var result = RunCliFromDirectory(directory, templatePath, "--data", dataPath, "--output", outputPath);
 
@@ -487,6 +447,7 @@ public class RTemplatesCliTests
         try
         {
             var templatePath = Path.Combine(directory, "page.txt");
+            // The default output is created beside the source, so this test needs an isolated copy.
             File.Copy(TestFile("Simple.txt"), templatePath);
             var expectedOutputPath = Path.Combine(directory, "page-rendered.txt");
 
@@ -597,16 +558,12 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var entrySource = "{% INCLUDE \"child.md\" %}";
-            string entry;
-            string child;
+            var entry = CliFixture("SourceDiagnostics", "entry.md");
+            var child = CliFixture("SourceDiagnostics", "child.md");
             CliResult result;
             if (manifest)
             {
-                var manifestPath = CreateManifest(directory, new ManifestEntry(entrySource, "page.md"));
-                entry = Path.Combine(directory, "Templates", "0.md");
-                child = Path.Combine(directory, "Templates", "child.md");
-                File.WriteAllText(child, "\n{{ @ }}");
+                var manifestPath = CliFixture("SourceDiagnostics", "manifest.json");
                 result = check
                     ? RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", "published")
                     : RunManifestBuild(directory, manifestPath);
@@ -616,14 +573,10 @@ public class RTemplatesCliTests
             }
             else
             {
-                entry = Path.Combine(directory, "entry.md");
-                child = Path.Combine(directory, "child.md");
-                File.WriteAllText(entry, entrySource);
-                File.WriteAllText(child, "\n{{ @ }}");
                 result = check
                     ? RunCliFromDirectory(directory, "check", "template", entry)
                     : RunCliFromDirectory(directory, entry);
-                Assert.IsFalse(File.Exists(Path.Combine(directory, "entry-rendered.md")));
+                Assert.IsFalse(File.Exists(Path.Combine(Path.GetDirectoryName(entry)!, "entry-rendered.md")));
             }
 
             Assert.AreEqual(1, result.ExitCode);
@@ -775,6 +728,7 @@ public class RTemplatesCliTests
         try
         {
             var templatePath = Path.Combine(directory, "page.txt");
+            // Exercise source-overwrite protection without risking the checked-in fixture.
             File.Copy(TestFile("Simple.txt"), templatePath);
             var originalContent = File.ReadAllText(templatePath);
             var result = RunCliFromDirectory(directory, templatePath, "--output", templatePath);
@@ -798,14 +752,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateManifest(directory,
-                new ManifestEntry("# Markdown\n\n<script>x & y</script>\n", "nested/page.html"),
-                new ManifestEntry("<h1>HTML & text</h1>\n", "page.md"),
-                new ManifestEntry("  plain text\n\n", "page.bin"));
-            File.Move(Path.Combine(directory, "Templates", "1.md"), Path.Combine(directory, "Templates", "1.html"));
-            var definition = JsonNode.Parse(File.ReadAllText(manifest))!;
-            definition["documents"]![1]!["template"] = "Templates/1.html";
-            File.WriteAllText(manifest, definition.ToJsonString());
+            var manifest = CliFixture("MixedOutputs", "manifest.json");
             var check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "published");
             Assert.AreEqual(0, check.ExitCode, check.StandardError);
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
@@ -831,9 +778,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateManifest(directory,
-                new ManifestEntry("# Index", "index.md"),
-                new ManifestEntry("<title>Index</title>", "index.html"));
+            var manifest = CliFixture("ManifestAllowsExplicitIndexDocuments", "manifest.json");
             var result = RunManifestBuild(directory, manifest);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.AreEqual("# Index", File.ReadAllText(Path.Combine(directory, "published", "index.md")));
@@ -851,12 +796,9 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var path = CreateManifest(directory, new ManifestEntry("text", "page.html"));
-            foreach (var value in new string?[] { "markdown", "html", "markdown-to-html", null })
+            foreach (var value in new[] { "markdown", "html", "markdown-to-html", "null" })
             {
-                var manifest = JsonNode.Parse(File.ReadAllText(path))!;
-                manifest["documents"]![0]!["format"] = value;
-                File.WriteAllText(path, manifest.ToJsonString());
+                var path = CliFixture("ManifestValidation", $"format-{value}.json");
                 var result = RunManifestBuild(directory, path);
                 Assert.AreEqual(1, result.ExitCode);
                 StringAssert.Contains(result.StandardError, "format");
@@ -1032,6 +974,7 @@ public class RTemplatesCliTests
             var site = Path.Combine(directory, "Examples", "TutorialSite");
             var files = new[] { "manifest.json", "index.html", "pages/intro.html", "partials/site-intro.html",
                 "pages/notes.md", "data.yaml", "procedure.html", "procedure.yaml", "reference.yaml" };
+            // Rebuilding the tutorial's authored blocks is the behavior under test.
             foreach (var file in files)
             {
                 var heading = $"Create `Examples/TutorialSite/{file}`:";
@@ -1077,38 +1020,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var root = FindRepositoryRoot();
-            var template = Path.Combine(directory, "engineering.html");
-            File.WriteAllText(template,
-                "{% CALL \"html_requirement\" WITH requirement %}" +
-                "{% CALL \"html_traceability\" WITH \"Trace & links\" AS caption, links %}" +
-                "{% CALL \"html_traceability\" WITH \"Empty\" AS caption, empty AS links %}" +
-                "{% CALL \"html_verification_summary\" WITH \"Summary\" AS caption, results %}" +
-                "{% CALL \"html_glossary\" WITH entries %}" +
-                "{% CALL \"html_figure\" WITH figure %}");
-            var parameters = JsonNode.Parse("""
-                {
-                  "requirement": {"id":"req\"x","identifier":"R<1","title":"A & B","statement":"<required>"},
-                  "links":[{"requirementHref":"#req\"x","requirementLabel":"R<1","testHref":"test.html?a=1&b=2","testLabel":"Test <1>"}],
-                  "empty":[],
-                  "results":[{"item":"R<1","result":"Not & verified","evidenceHref":"evidence.html?x=1&y=2","evidenceLabel":"Evidence <draft>"}],
-                  "entries":[{"term":"A&B","definition":"<definition>"}],
-                  "figure":{"id":"fig\"1","src":"image.svg?x=1&y=2","alt":"<setup>","caption":"Figure & one"}
-                }
-                """)!.AsObject();
-            var manifest = new JsonObject
-            {
-                ["documents"] = new JsonArray(new JsonObject
-                {
-                    ["template"] = template,
-                    ["data"] = Path.Combine(root, "RTemplates.Tests", "Templates", "Cli", "EmptyData.json"),
-                    ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "components.html")),
-                    ["parameters"] = parameters,
-                    ["output"] = "engineering.html"
-                })
-            };
-            var manifestPath = Path.Combine(directory, "manifest.json");
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("Kit", "engineering.json");
             var result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var html = File.ReadAllText(Path.Combine(directory, "published", "engineering.html"));
@@ -1140,43 +1052,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var root = FindRepositoryRoot();
-            var first = JsonNode.Parse(
-                "{\"id\":\"inspection-title\",\"title\":\"Inspection\",\"instructions\":\"Follow each step.\",\"steps\":[" +
-                "{\"kind\":\"text\",\"title\":\"Identify\",\"description\":\"Identify it.\",\"details\":[],\"fieldLabel\":\"Asset\",\"fieldName\":\"asset\",\"confirmation\":\"Confirmed\"}," +
-                "{\"kind\":\"manual\",\"title\":\"Inspect the setup\",\"description\":\"Inspect it.\",\"details\":[],\"expected\":\"Intact\",\"resultLabel\":\"Result\",\"resultName\":\"setup-result\",\"confirmation\":\"Confirmed\"}," +
-                "{\"kind\":\"file-regex\",\"title\":\"Verify report\",\"description\":\"Verify it.\",\"details\":[],\"fileLabel\":\"Report\",\"fileName\":\"report\",\"pattern\":\"^STATUS:\\\\s*PASS$\",\"flags\":\"im\",\"timeoutSeconds\":120,\"confirmation\":\"Confirmed\"}," +
-                "{\"kind\":\"numeric\",\"title\":\"Reading\",\"description\":\"Read it.\",\"details\":[],\"min\":\"4.9\",\"max\":\"5.1\",\"readingLabel\":\"Reading\",\"readingName\":\"reading\",\"notApplicableName\":\"reading-na\",\"notApplicableLabel\":\"Not applicable\",\"confirmation\":\"Confirmed\"}," +
-                "{\"kind\":\"text\",\"title\":\"Disposition\",\"description\":\"Record it.\",\"details\":[],\"fieldLabel\":\"Reference\",\"fieldName\":\"disposition\",\"confirmation\":\"Confirmed\"}]}")!;
-            var second = JsonNode.Parse(first.ToJsonString())!;
-            second["id"] = "second-title";
-            second["title"] = "Second <inspection>";
-            var steps = second["steps"]!.AsArray();
-            steps.RemoveAt(0);
-            steps.RemoveAt(1);
-            steps[0]!["title"] = "Custom <setup>";
-            steps[0]!["resultName"] = "second-result";
-            steps[1]!["readingName"] = "second-reading";
-            steps[1]!["notApplicableName"] = "second-na";
-            steps[2]!["fieldName"] = "ref\" autofocus=\"bad";
-
-            var template = Path.Combine(directory, "two-procedures.html");
-            File.WriteAllText(template,
-                "{% CALL \"html_procedure\" WITH first AS procedure %}" +
-                "{% CALL \"html_procedure\" WITH second AS procedure %}");
-            var manifest = new JsonObject
-            {
-                ["documents"] = new JsonArray(new JsonObject
-                {
-                    ["template"] = template,
-                    ["data"] = Path.Combine(root, "Examples", "HtmlSite", "data.yaml"),
-                    ["imports"] = new JsonArray(Path.Combine(root, "HtmlKit", "components.html")),
-                    ["parameters"] = new JsonObject { ["first"] = first, ["second"] = second },
-                    ["output"] = "procedures.html"
-                })
-            };
-            var manifestPath = Path.Combine(directory, "manifest.json");
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("Kit", "procedures.json");
 
             var result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -1204,14 +1080,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var root = FindRepositoryRoot();
-            var template = Path.Combine(directory, "components.html");
-            var library = Path.Combine(root, "HtmlKit", "components.html").Replace("\\", "/");
-            File.WriteAllText(template,
-                "{% IMPORT \"" + library + "\" %}" +
-                "{% CALL \"html_skip_link\" %}|{% CALL \"html_metadata\" WITH \"A < B\" AS title %}|" +
-                "{% CALL \"html_site_assets\" WITH \"a&b.css\" AS stylesheet, \"s\\\"x.js\" AS script %}|" +
-                "{% CALL \"html_metadata\" WITH \"Again\" AS title %}{% CALL \"html_skip_link\" %}");
+            var template = CliFixture("Kit", "html-order.html");
 
             var output = Path.Combine(directory, "result.html");
             var result = RunCliFromDirectory(directory, template, "--output", output);
@@ -1261,22 +1130,8 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var library = Path.Combine(FindRepositoryRoot(), "MarkdownKit", "components.md").Replace("\\", "/");
-            var template = Path.Combine(directory, "page.md");
-            File.WriteAllText(template,
-                "{% IMPORT \"" + library + "\" %}" +
-                "{% CALL \"markdown_title\" WITH title %}" +
-                "{% CALL \"markdown_document_id\" WITH title AS document_id %}" +
-                "{% CALL \"markdown_section\" WITH title %}" +
-                "{% CALL \"markdown_note\" WITH title AS content %}" +
-                "{% CALL \"markdown_caution\" WITH title AS content %}" +
-                "Link: {% CALL \"markdown_link\" WITH title AS label, destination %}");
-            var data = Path.Combine(directory, "data.json");
-            File.WriteAllText(data, JsonSerializer.Serialize(new
-            {
-                title = "    1. [x](bad) <tag> & *",
-                destination = "a b/(x)<y>&z\\q"
-            }));
+            var template = CliFixture("Kit", "markdown-escapes.md");
+            var data = CliFixture("Kit", "markdown-escapes.json");
             var output = Path.Combine(directory, "output.md");
             var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -1296,21 +1151,18 @@ public class RTemplatesCliTests
     /// Verifies arbitrary backtick runs and line endings cannot close a code fence.
     /// </summary>
     [TestMethod]
-    [DataRow("")]
-    [DataRow("```")]
-    [DataRow("line\n``````\nlast")]
-    [DataRow("line\r\n```\r\n")]
-    [DataRow("line\r")]
-    public void MarkdownKitCodeFenceContainsLiteralInput(string code)
+    [DataRow("fence-empty.json", "")]
+    [DataRow("fence-ticks.json", "```")]
+    [DataRow("fence-lines.json", "line\n``````\nlast")]
+    [DataRow("fence-crlf.json", "line\r\n```\r\n")]
+    [DataRow("fence-cr.json", "line\r")]
+    public void MarkdownKitCodeFenceContainsLiteralInput(string fileName, string code)
     {
         var directory = CreateTestDirectory();
         try
         {
-            var library = Path.Combine(FindRepositoryRoot(), "MarkdownKit", "components.md").Replace("\\", "/");
-            var template = Path.Combine(directory, "page.md");
-            File.WriteAllText(template, "{% IMPORT \"" + library + "\" %}{% CALL \"markdown_code_block\" WITH code %}");
-            var data = Path.Combine(directory, "data.json");
-            File.WriteAllText(data, JsonSerializer.Serialize(new { code }));
+            var template = CliFixture("Kit", "markdown-code.md");
+            var data = CliFixture("Kit", fileName);
             var output = Path.Combine(directory, "output.md");
             var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -1333,31 +1185,27 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var library = Path.Combine(FindRepositoryRoot(), "MarkdownKit", "components.md").Replace("\\", "/");
-            var template = Path.Combine(directory, "page.md");
-            var data = Path.Combine(directory, "data.json");
+            var data = CliFixture("Kit", "invalid-line.json");
             var output = Path.Combine(directory, "output.md");
-            foreach (var call in new[]
+            foreach (var fileName in new[]
             {
-                "{% CALL \"markdown_title\" WITH value AS title %}",
-                "{% CALL \"markdown_document_id\" WITH value AS document_id %}",
-                "{% CALL \"markdown_section\" WITH value AS title %}",
-                "{% CALL \"markdown_note\" WITH value AS content %}",
-                "{% CALL \"markdown_caution\" WITH value AS content %}",
-                "{% CALL \"markdown_link\" WITH value AS label, \"safe\" AS destination %}",
-                "{% CALL \"markdown_link\" WITH \"safe\" AS label, value AS destination %}"
+                "invalid-title.md",
+                "invalid-document-id.md",
+                "invalid-section.md",
+                "invalid-note.md",
+                "invalid-caution.md",
+                "invalid-link-label.md",
+                "invalid-link-destination.md"
             })
             {
-                File.WriteAllText(template, "{% IMPORT \"" + library + "\" %}" + call);
-                File.WriteAllText(data, JsonSerializer.Serialize(new { value = "bad\nline" }));
+                var template = CliFixture("Kit", fileName);
                 var result = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
                 Assert.AreEqual(1, result.ExitCode, result.StandardError);
                 StringAssert.Contains(result.StandardError, "control or line separator");
             }
 
-            File.WriteAllText(template, "{% IMPORT \"" + library + "\" %}{% CALL \"markdown_code_block\" WITH value AS code %}");
-            File.WriteAllText(data, "{\"value\":null}");
-            var nullResult = RunCliFromDirectory(directory, template, "--data", data, "--output", output);
+            var nullResult = RunCliFromDirectory(directory, CliFixture("Kit", "invalid-code.md"),
+                "--data", CliFixture("Kit", "invalid-null.json"), "--output", output);
             Assert.AreEqual(1, nullResult.ExitCode, nullResult.StandardError);
         }
         finally { DeleteTestDirectory(directory); }
@@ -1372,8 +1220,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("First", "nested/first.md"));
+            var manifestPath = CliFixture("BuildWritesToTheOutputDirectoryPassedOnTheCommandLine", "manifest.json");
             var result = RunCliFromDirectory(directory, "build", manifestPath, "--output", "custom-output");
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -1395,8 +1242,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("First", "first.md"));
+            var manifestPath = CliFixture("BuildAcceptsOutputOptionBeforeManifestArgument", "manifest.json");
             var result = RunCliFromDirectory(directory, "build", "--output", "custom-output", manifestPath);
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
@@ -1417,9 +1263,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("Rendered", "first.md"),
-                new ManifestEntry("{{ missing }}", "second.md"));
+            var manifestPath = CliFixture("BuildDoesNotWriteAnyOutputWhenARenderFails", "manifest.json");
 
             var result = RunManifestBuild(directory, manifestPath);
 
@@ -1442,9 +1286,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateManifest(directory,
-                new ManifestEntry("Replacement", "first.md"),
-                new ManifestEntry("{{ missing }}", "second.md"));
+            var manifest = CliFixture("FailedRebuildPreservesExistingPublishedDocuments", "manifest.json");
             var published = Path.Combine(directory, "published");
             Directory.CreateDirectory(published);
             var existing = Path.Combine(published, "first.md");
@@ -1472,7 +1314,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
+            var manifest = CliFixture("BuildReportsAnUnwritableOutputAfterSuccessfulCheck", "manifest.json");
             var outputDirectory = Path.Combine(directory, "published");
             Directory.CreateDirectory(Path.Combine(outputDirectory, "page.md"));
 
@@ -1500,9 +1342,7 @@ public class RTemplatesCliTests
         var duplicateOutputDirectory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(duplicateOutputDirectory,
-                new ManifestEntry("First", "same.md"),
-                new ManifestEntry("Second", "same.md"));
+            var manifestPath = CliFixture("BuildRejectsDuplicateOutputPaths", "manifest.json");
             var result = RunManifestBuild(duplicateOutputDirectory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
@@ -1523,9 +1363,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("Parent", "docs"),
-                new ManifestEntry("Child", "docs/chapter.md"));
+            var manifestPath = CliFixture("BuildRejectsOutputPathsThatConflictAsFileAndDirectory", "manifest.json");
             var result = RunManifestBuild(directory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
@@ -1547,16 +1385,8 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
-            var sourcePath = Path.Combine(directory, "asset.bin");
+            var manifestPath = CliFixture("BinaryAsset", "manifest.json");
             var originalBytes = new byte[] { 0, 1, 0x7f, 0x80, 0xff };
-            File.WriteAllBytes(sourcePath, originalBytes);
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["files"] = new JsonArray
-            {
-                new JsonObject { ["source"] = "asset.bin", ["output"] = "assets/asset.bin" }
-            };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
 
             var outputDirectory = Path.Combine(directory, "published");
             var check = RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", outputDirectory);
@@ -1582,35 +1412,20 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
-            File.WriteAllText(Path.Combine(directory, "asset.txt"), "asset");
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-
-            manifest["files"] = new JsonArray
-            {
-                new JsonObject { ["source"] = "asset.txt", ["output"] = "../outside.txt" }
-            };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("FileProtection", "unsafe.json");
             var result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "must stay inside the output directory");
             Assert.IsFalse(File.Exists(Path.Combine(directory, "outside.txt")));
 
-            manifest["files"] = new JsonArray
-            {
-                new JsonObject { ["source"] = "asset.txt", ["output"] = "page.md" }
-            };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            manifestPath = CliFixture("FileProtection", "collision.json");
             result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Duplicate output path");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            manifest["files"] = new JsonArray
-            {
-                new JsonObject { ["source"] = "asset.txt", ["output"] = "Templates/0.md" }
-            };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            CopyMutableScenario("FileProtection", directory);
+            manifestPath = Path.Combine(directory, "protection.json");
             result = RunCliFromDirectory(directory, "build", manifestPath, "--output", directory);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "manifest source files");
@@ -1631,30 +1446,19 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory, new ManifestEntry("Document", "page.md"));
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
+            var manifestPath = CliFixture("ManifestValidation", "files-wrong-type.json");
             var outputDirectory = Path.Combine(directory, "published");
 
-            manifest["files"] = JsonValue.Create("not an array");
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
             var result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "property 'files' must be an array");
 
-            manifest["files"] = new JsonArray
-            {
-                new JsonObject { ["source"] = "asset.txt", ["output"] = "asset.txt", ["unknown"] = true }
-            };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            manifestPath = CliFixture("ManifestValidation", "files-unknown.json");
             result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Unrecognized manifest file at position 0 property 'unknown'");
 
-            manifest["files"] = new JsonArray
-            {
-                new JsonObject { ["source"] = "missing.txt", ["output"] = "asset.txt" }
-            };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            manifestPath = CliFixture("ManifestValidation", "files-missing.json");
             result = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Source file for manifest file at position 0 was not found");
@@ -1675,14 +1479,11 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("{% INCLUDE \"partials/shared.md\" %}", "partials/nested/deeper.md"));
+            CopyMutableScenario("IncludeProtection", directory);
+            var manifestPath = Path.Combine(directory, "manifest.json");
             var templateDirectory = Path.Combine(directory, "Templates");
             var includePath = Path.Combine(templateDirectory, "partials", "nested", "deeper.md");
             var parentIncludePath = Path.Combine(templateDirectory, "partials", "shared.md");
-            Directory.CreateDirectory(Path.GetDirectoryName(includePath)!);
-            File.WriteAllText(parentIncludePath, "{% INCLUDE \"nested/deeper.md\" %}");
-            File.WriteAllText(includePath, "nested partial");
 
             var result = RunCliFromDirectory(directory, "build", manifestPath, "--output", "Templates");
 
@@ -1706,11 +1507,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("First", "first.md"));
-            var data = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            data["documents"]![0]!["data"] = "Data/missing.json";
-            File.WriteAllText(manifestPath, data.ToJsonString());
+            var manifestPath = CliFixture("ManifestValidation", "missing-data.json");
 
             var result = RunManifestBuild(directory, manifestPath);
 
@@ -1718,9 +1515,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(result.StandardError, "Data file for manifest document at position 0 was not found");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            data["documents"]![0]!["data"] = "Data/0.json";
-            data["documents"]![0]!["template"] = "Templates/missing.md";
-            File.WriteAllText(manifestPath, data.ToJsonString());
+            manifestPath = CliFixture("ManifestValidation", "missing-template.json");
 
             result = RunManifestBuild(directory, manifestPath);
 
@@ -1743,9 +1538,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("First", "first.md"));
-            File.WriteAllText(manifestPath, "{");
+            var manifestPath = CliFixture("ManifestValidation", "malformed.json");
 
             var result = RunManifestBuild(directory, manifestPath);
 
@@ -1753,10 +1546,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(result.StandardError, "contains invalid JSON or a value with the wrong type");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            manifestPath = CreateManifest(directory, new ManifestEntry("First", "first.md"));
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["documents"]![0]!.AsObject().Remove("data");
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            manifestPath = CliFixture("ManifestValidation", "missing-data-property.json");
 
             result = RunManifestBuild(directory, manifestPath);
 
@@ -1764,8 +1554,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(result.StandardError, "property 'data' must be a non-empty string");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            manifest["documents"]![0]!["data"] = 42;
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            manifestPath = CliFixture("ManifestValidation", "numeric-data.json");
 
             result = RunManifestBuild(directory, manifestPath);
 
@@ -1773,7 +1562,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(result.StandardError, "contains invalid JSON or a value with the wrong type");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            File.WriteAllText(manifestPath, "{\"documents\":[null]}");
+            manifestPath = CliFixture("ManifestValidation", "null-document.json");
 
             result = RunManifestBuild(directory, manifestPath);
 
@@ -1796,10 +1585,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("First", "first.md"));
-            File.WriteAllText(manifestPath,
-                "{\"documents\":[{\"template\":\"Templates/0.md\",\"data\":\"Data/0.json\",\"output\":\"first.md\",\"extra\":true}]}");
+            var manifestPath = CliFixture("ManifestValidation", "unknown-property.json");
 
             var result = RunManifestBuild(directory, manifestPath);
 
@@ -1807,8 +1593,7 @@ public class RTemplatesCliTests
             StringAssert.Contains(result.StandardError, "extra");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
-            File.WriteAllText(manifestPath,
-                "{\"documents\":[{\"template\":\"Templates/0.md\",\"data\":\"Data/0.json\",\"output\":\"first.md\",\"output\":\"second.md\"}]}");
+            manifestPath = CliFixture("ManifestValidation", "duplicate-property.json");
 
             result = RunManifestBuild(directory, manifestPath);
 
@@ -1831,8 +1616,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("First", "../outside.md"));
+            var manifestPath = CliFixture("BuildRejectsOutputPathsOutsideTheManifestOutputDirectory", "manifest.json");
             var result = RunManifestBuild(directory, manifestPath);
 
             Assert.AreEqual(1, result.ExitCode);
@@ -1855,44 +1639,8 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            Directory.CreateDirectory(Path.Combine(directory, "Templates", "Definitions"));
-            Directory.CreateDirectory(Path.Combine(directory, "Data"));
-            File.WriteAllText(
-                Path.Combine(directory, "Templates", "Definitions", "common.md"),
-                "{% DEFINE \"setup\" WITH equipment %}Setup {{ equipment }};{% ENDDEFINE %}");
-            File.WriteAllText(
-                Path.Combine(directory, "Templates", "Definitions", "procedure.md"),
-                "{% DEFINE \"procedure\" WITH equipment, limit %}" +
-                "{% CALL \"setup\" WITH equipment %}Verify {{ limit }};{% ENDDEFINE %}");
-            File.WriteAllText(
-                Path.Combine(directory, "Templates", "run.md"),
-                "{% CALL \"procedure\" WITH equipment, limit %}");
-            File.WriteAllText(
-                Path.Combine(directory, "Data", "base.json"),
-                "{\"equipment\":\"base\",\"limit\":1}");
-            File.WriteAllText(
-                Path.Combine(directory, "manifest.json"),
-                @"{
-  ""imports"": [""Templates/Definitions/common.md""],
-  ""documents"": [
-    {
-      ""template"": ""Templates/run.md"",
-      ""imports"": [""Templates/Definitions/procedure.md""],
-      ""data"": ""Data/base.json"",
-      ""parameters"": { ""equipment"": ""scope"", ""limit"": 0.25 },
-      ""output"": ""scope.md""
-    },
-    {
-      ""template"": ""Templates/run.md"",
-      ""imports"": [""Templates/Definitions/procedure.md""],
-      ""data"": ""Data/base.json"",
-      ""parameters"": { ""equipment"": ""meter"", ""limit"": 2 },
-      ""output"": ""meter.md""
-    }
-  ]
-}");
-
-            var result = RunManifestBuild(directory, Path.Combine(directory, "manifest.json"));
+            var manifest = CliFixture("ImportsAndParameters", "manifest.json");
+            var result = RunManifestBuild(directory, manifest);
 
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             var first = File.ReadAllText(Path.Combine(directory, "published", "scope.md"));
@@ -1915,10 +1663,7 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory, new ManifestEntry("Body", "body.md"));
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["documents"]![0]!["parameters"] = new JsonArray("not an object");
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("ManifestValidation", "nonobject-parameters.json");
 
             var result = RunManifestBuild(directory, manifestPath);
 
@@ -1936,19 +1681,16 @@ public class RTemplatesCliTests
     /// Verifies malformed or wrong-typed definition import arrays are rejected.
     /// </summary>
     [TestMethod]
-    [DataRow("null", "array")]
-    [DataRow("\"Definitions/common.md\"", "array")]
-    [DataRow("[42]", "non-empty string")]
-    [DataRow("[\"\"]", "non-empty string")]
-    public void BuildRejectsInvalidDefinitionImportArrays(string importsJson, string error)
+    [DataRow("imports-null.json", "array")]
+    [DataRow("imports-string.json", "array")]
+    [DataRow("imports-number.json", "non-empty string")]
+    [DataRow("imports-empty.json", "non-empty string")]
+    public void BuildRejectsInvalidDefinitionImportArrays(string fileName, string error)
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory, new ManifestEntry("Body", "body.md"));
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["imports"] = JsonNode.Parse(importsJson);
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("ManifestValidation", fileName);
 
             var result = RunManifestBuild(directory, manifestPath);
 
@@ -1971,13 +1713,9 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory, new ManifestEntry("Body", "definitions/common.md"));
+            CopyMutableScenario("DefinitionProtection", directory);
+            var manifestPath = Path.Combine(directory, "manifest.json");
             var definitionPath = Path.Combine(directory, "Definitions", "common.md");
-            Directory.CreateDirectory(Path.GetDirectoryName(definitionPath)!);
-            File.WriteAllText(definitionPath, "{% DEFINE \"common\" %}Common{% ENDDEFINE %}");
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["imports"] = new JsonArray("Definitions/common.md");
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
 
             var result = RunCliFromDirectory(directory, "build", manifestPath, "--output", directory);
 
@@ -2030,12 +1768,9 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var oldPath = CreateHtmlManifest(directory);
+            CopyMutableScenario("HtmlManifestProtection", directory);
             var path = Path.Combine(directory, "manifest.html");
-            var manifest = JsonNode.Parse(File.ReadAllText(oldPath))!;
-            manifest["documents"]![0]!["output"] = "manifest.html";
-            var original = manifest.ToJsonString();
-            File.WriteAllText(path, original);
+            var original = File.ReadAllText(path);
             var result = RunCliFromDirectory(directory, "build", path, "--output", directory);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "manifest source files");
@@ -2048,19 +1783,15 @@ public class RTemplatesCliTests
     /// Rejects case-only collisions between outputs and output directories.
     /// </summary>
     [TestMethod]
-    [DataRow("guide.html", "GUIDE.html", "Duplicate output path")]
-    [DataRow("INDEX.html", "index.HTML", "Duplicate output path")]
-    [DataRow("folder.html", "FOLDER.HTML/guide.html", "overlap as files and directories")]
-    public void HtmlManifestRejectsCaseOnlyOutputCollisions(string first, string second, string error)
+    [DataRow("guide.json", "Duplicate output path")]
+    [DataRow("index.json", "Duplicate output path")]
+    [DataRow("folder.json", "overlap as files and directories")]
+    public void HtmlManifestRejectsCaseOnlyOutputCollisions(string fileName, string error)
     {
         var directory = CreateTestDirectory();
         try
         {
-            var path = CreateHtmlManifest(directory);
-            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
-            manifest["documents"]![0]!["output"] = first;
-            manifest["documents"]![1]!["output"] = second;
-            File.WriteAllText(path, manifest.ToJsonString());
+            var path = CliFixture("HtmlCaseCollisions", fileName);
 
             var result = RunManifestBuild(directory, path);
 
@@ -2080,15 +1811,10 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var path = CreateHtmlManifest(directory);
-            var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            CopyMutableScenario("HtmlIncludeProtection", directory);
+            var path = Path.Combine(directory, "manifest.json");
             var partialDirectory = Path.Combine(directory, "parts");
-            Directory.CreateDirectory(partialDirectory);
             var partial = Path.Combine(partialDirectory, "fragment.html");
-            File.WriteAllText(partial, "<h1>Included</h1>");
-            File.WriteAllText(Path.Combine(directory, "page.html"), "{% INCLUDE \"parts/fragment.html\" %}");
-            manifest["documents"]![0]!["output"] = "PARTS/FRAGMENT.html";
-            File.WriteAllText(path, manifest.ToJsonString());
 
             var result = RunCliFromDirectory(directory, "build", path, "--output", directory);
 
@@ -2109,13 +1835,10 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateHtmlManifest(directory);
-            var template = Path.Combine(directory, "page.html");
+            CopyMutableScenario("HtmlCheckMutation", directory);
+            var manifest = Path.Combine(directory, "manifest.json");
             var partial = Path.Combine(directory, "partial.html");
             var output = Path.Combine(directory, "published");
-            File.WriteAllText(Path.Combine(directory, "data.json"), "{\"value\":\"<tag>&\"}");
-            File.WriteAllText(template, "{% INCLUDE \"partial.html\" %}");
-            File.WriteAllText(partial, "<h1>{% EMIT HTML VALUE value %}</h1>");
 
             var check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", output);
             Assert.AreEqual(0, check.ExitCode, check.StandardError);
@@ -2136,28 +1859,6 @@ public class RTemplatesCliTests
             Assert.AreEqual(original, File.ReadAllText(page));
         }
         finally { DeleteTestDirectory(directory); }
-    }
-
-    /// <summary>
-    /// Creates a mixed-output manifest with isolated source files.
-    /// </summary>
-    private static string CreateHtmlManifest(string directory)
-    {
-        File.WriteAllText(Path.Combine(directory, "page.html"), "<h1>HTML</h1>");
-        File.WriteAllText(Path.Combine(directory, "page.md"), "# Markdown");
-        File.WriteAllText(Path.Combine(directory, "data.json"), "{}");
-        var manifest = new JsonObject
-        {
-            ["documents"] = new JsonArray
-            {
-                new JsonObject { ["template"] = "page.html", ["data"] = "data.json", ["output"] = "sub/A & B.html" },
-                new JsonObject { ["template"] = "page.md", ["data"] = "data.json", ["output"] = "guide.html" },
-                new JsonObject { ["template"] = "page.md", ["data"] = "data.json", ["output"] = "notes.md" }
-            }
-        };
-        var path = Path.Combine(directory, "manifest.json");
-        File.WriteAllText(path, manifest.ToJsonString());
-        return path;
     }
 
     /// <summary>
@@ -2182,11 +1883,11 @@ public class RTemplatesCliTests
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "absent")));
 
-            var source = Path.Combine(directory, "page.txt");
-            File.WriteAllText(source, "body");
-            result = RunCliFromDirectory(directory, "check", "template", "page.txt");
+            var source = CliFixture("CheckedTemplate", "page.txt");
+            var sourceDirectory = Path.GetDirectoryName(source)!;
+            result = RunCliFromDirectory(sourceDirectory, "check", "template", "page.txt");
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
-            Assert.IsFalse(File.Exists(Path.Combine(directory, "page-rendered.txt")));
+            Assert.IsFalse(File.Exists(Path.Combine(sourceDirectory, "page-rendered.txt")));
         }
         finally
         {
@@ -2203,25 +1904,24 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var template = Path.Combine(directory, "page.txt");
+            var template = CliFixture(Path.Combine("CheckTemplateFailures", "missing"), "page.txt");
             var output = Path.Combine(directory, "out", "page.txt");
-            File.WriteAllText(template, "{{ missing }}");
             var result = RunCliFromDirectory(directory, "check", "template", template, "--output", output);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "missing");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "out")));
 
-            File.WriteAllText(template, "{% INCLUDE \"missing.md\" %}");
+            template = CliFixture(Path.Combine("CheckTemplateFailures", "include"), "page.txt");
             result = RunCliFromDirectory(directory, "check", "template", template, "--output", output);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "missing.md");
 
-            File.WriteAllText(template, "{% INCLUDE \"page.txt\" %}");
+            template = CliFixture(Path.Combine("CheckTemplateFailures", "circular"), "page.txt");
             result = RunCliFromDirectory(directory, "check", "template", template, "--output", output);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError.ToLowerInvariant(), "circular");
 
-            File.WriteAllText(template, "body");
+            template = CliFixture(Path.Combine("CheckTemplateFailures", "body"), "page.txt");
             result = RunCliFromDirectory(directory, "check", "template", template, "--data", TestFile("Malformed.json"), "--output", output);
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "Error:");
@@ -2247,27 +1947,19 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifestPath = CreateManifest(directory,
-                new ManifestEntry("{% CALL \"show\" WITH name %}", "page.md"));
-            File.WriteAllText(Path.Combine(directory, "library.md"),
-                "{% DEFINE \"show\" WITH name %}{{ name }}{% ENDDEFINE %}");
-            File.WriteAllText(Path.Combine(directory, "Data", "0.json"), "{\"name\":null}");
-            var manifest = JsonNode.Parse(File.ReadAllText(manifestPath))!;
-            manifest["imports"] = new JsonArray("library.md");
-            manifest["documents"]![0]!["parameters"] = new JsonObject { ["name"] = "Ada" };
-            File.WriteAllText(manifestPath, manifest.ToJsonString());
+            var manifestPath = CliFixture("CheckImports", "manifest.json");
 
             var outputDirectory = Path.Combine(directory, "published");
             Directory.CreateDirectory(outputDirectory);
             File.WriteAllText(Path.Combine(outputDirectory, "page.md"), "keep page");
             File.WriteAllText(Path.Combine(outputDirectory, "index.md"), "keep index");
-            var result = RunCliFromDirectory(directory, "check", "manifest", "--output", "published", "manifest.json");
+            var result = RunCliFromDirectory(directory, "check", "manifest", "--output", "published", manifestPath);
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             StringAssert.Contains(result.StandardOutput, "Checked manifest");
             Assert.AreEqual("keep page", File.ReadAllText(Path.Combine(outputDirectory, "page.md")));
             Assert.AreEqual("keep index", File.ReadAllText(Path.Combine(outputDirectory, "index.md")));
 
-            result = RunCliFromDirectory(directory, "check", "manifest", "manifest.json", "--output", "absent");
+            result = RunCliFromDirectory(directory, "check", "manifest", manifestPath, "--output", "absent");
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "absent")));
         }
@@ -2281,15 +1973,15 @@ public class RTemplatesCliTests
     /// Checks reject the same manifest output conflicts as builds.
     /// </summary>
     [TestMethod]
-    [DataRow("same.md", "same.md", "Duplicate output path")]
-    [DataRow("docs", "docs/page.md", "overlap as files and directories")]
-    [DataRow("../outside.md", "other.md", "must stay inside")]
-    public void CheckManifestRejectsOutputConflicts(string first, string second, string error)
+    [DataRow("duplicate", "Duplicate output path")]
+    [DataRow("overlap", "overlap as files and directories")]
+    [DataRow("outside", "must stay inside")]
+    public void CheckManifestRejectsOutputConflicts(string scenario, string error)
     {
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateManifest(directory, new ManifestEntry("First", first), new ManifestEntry("Second", second));
+            var manifest = CliFixture(Path.Combine("CheckManifestConflicts", scenario), "manifest.json");
             var result = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "published");
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, error);
@@ -2310,20 +2002,16 @@ public class RTemplatesCliTests
         var directory = CreateTestDirectory();
         try
         {
-            var manifest = CreateManifest(directory, new ManifestEntry("first", "first.md"),
-                new ManifestEntry("{{ missing }}", "second.md"));
+            var manifest = CliFixture("CheckDependency", "failure.json");
             var result = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "published");
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "missing");
             StringAssert.Contains(result.StandardError, "document at position 1");
             Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
 
+            CopyMutableScenario("CheckDependency", directory);
+            manifest = Path.Combine(directory, "manifest.json");
             var dependency = Path.Combine(directory, "Templates", "partial.md");
-            File.WriteAllText(Path.Combine(directory, "Templates", "1.md"), "{% INCLUDE \"partial.md\" %}");
-            File.WriteAllText(dependency, "keep partial");
-            var data = JsonNode.Parse(File.ReadAllText(manifest))!;
-            data["documents"]![1]!["output"] = "partial.md";
-            File.WriteAllText(manifest, data.ToJsonString());
             result = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "Templates");
             Assert.AreEqual(1, result.ExitCode);
             StringAssert.Contains(result.StandardError, "template dependencies");
@@ -2357,8 +2045,8 @@ public class RTemplatesCliTests
             Assert.AreEqual(0, result.ExitCode);
             StringAssert.Contains(result.StandardOutput, "rtemplates check manifest");
 
-            File.WriteAllText(Path.Combine(directory, "check"), "legacy");
-            result = RunCliFromDirectory(directory, "check", "--output", "legacy.txt");
+            var fixtureDirectory = Path.GetDirectoryName(CliFixture("LegacyCommand", "check"))!;
+            result = RunCliFromDirectory(fixtureDirectory, "check", "--output", Path.Combine(directory, "legacy.txt"));
             Assert.AreEqual(0, result.ExitCode, result.StandardError);
             Assert.AreEqual("legacy", File.ReadAllText(Path.Combine(directory, "legacy.txt")));
         }
@@ -2414,11 +2102,10 @@ public class RTemplatesCliTests
             var checkedIn = Path.Combine(directory, "checked-in");
             var generated = Path.Combine(directory, "generated");
             var images = Path.Combine(checkedIn, "images", "html-kit");
+            // The comparison deliberately mutates both trees to exercise successive failure states.
+            CopyMutableScenario("DocumentationComparison", directory);
             Directory.CreateDirectory(images);
-            Directory.CreateDirectory(generated);
             var text = "![Example](images/html-kit/example.png)";
-            File.WriteAllText(Path.Combine(checkedIn, "example.md"), text);
-            File.WriteAllText(Path.Combine(generated, "example.md"), text);
             var image = Path.Combine(images, "example.png");
 
             Assert.ThrowsExactly<AssertFailedException>(() => AssertDirectoriesMatch(checkedIn, generated));
@@ -2614,42 +2301,23 @@ public class RTemplatesCliTests
     private static string TestFile(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "Templates", "Cli", fileName);
 
+    /// <summary>Resolves an immutable CLI scenario input.</summary>
+    private static string CliFixture(string scenario, string fileName) =>
+        Path.Combine(AppContext.BaseDirectory, "Templates", "Cli", "Scenarios", scenario, fileName);
+
     /// <summary>
-    /// Creates a minimal manifest, source templates, and empty JSON data files for a scenario.
+    /// Isolates fixtures for tests that deliberately mutate or attempt to overwrite sources.
     /// </summary>
-    private static string CreateManifest(string directory, params ManifestEntry[] documents)
+    private static void CopyMutableScenario(string scenario, string directory)
     {
-        var templatesDirectory = Path.Combine(directory, "Templates");
-        var dataDirectory = Path.Combine(directory, "Data");
-        Directory.CreateDirectory(templatesDirectory);
-        Directory.CreateDirectory(dataDirectory);
-        var manifestDocuments = documents.Select((document, index) =>
+        var source = Path.GetDirectoryName(CliFixture(scenario, "manifest.json"))!;
+        foreach (var path in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
         {
-            var templatePath = $"Templates/{index}.md";
-            var dataPath = $"Data/{index}.json";
-            File.WriteAllText(Path.Combine(directory, templatePath), document.Template);
-            File.WriteAllText(Path.Combine(directory, dataPath), "{}");
-            return new
-            {
-                template = templatePath,
-                data = dataPath,
-                output = document.Output
-            };
-        }).ToArray();
-
-        var manifestPath = Path.Combine(directory, "manifest.json");
-        var manifest = new
-        {
-            documents = manifestDocuments
-        };
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
-        return manifestPath;
+            var destination = Path.Combine(directory, Path.GetRelativePath(source, path));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(path, destination);
+        }
     }
-
-    /// <summary>
-    /// Describes template text and its desired manifest output path.
-    /// </summary>
-    private sealed record ManifestEntry(string Template, string Output);
 
     /// <summary>
     /// Captures the exit code and standard streams from one CLI process.

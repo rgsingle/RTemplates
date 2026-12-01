@@ -1,0 +1,2 @@
+
+{% EMIT FORMAT "\q" VALUE value %}

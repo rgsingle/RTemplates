@@ -1,0 +1,1 @@
+a{% FOREACH v IN root["empty"] %}x{% ENDFOREACH %}b

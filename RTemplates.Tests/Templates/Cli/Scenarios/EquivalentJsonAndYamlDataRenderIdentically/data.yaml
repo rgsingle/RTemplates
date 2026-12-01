@@ -1,0 +1,9 @@
+title: Calibration
+active: true
+steps:
+  - name: voltage
+    limit: 12.5
+  - name: current
+    limit: 0.25
+large: 2147483648
+text: "007"

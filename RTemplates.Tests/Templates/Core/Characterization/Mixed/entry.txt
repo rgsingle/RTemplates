@@ -1,0 +1,3 @@
+{% IMPORT "library.txt" %}{# hidden #}Start
+{% IF enabled %}{% FOR offset IN 2 %}{{ offset }}={% FOREACH name IN names INDEX position %}{% INCLUDE "item.txt" %}{% CALL "label" WITH name AS value, position + offset AS suffix %}{% ENDFOREACH %};
+{% ENDFOR %}{% ELSE %}disabled{% ENDIF %}End

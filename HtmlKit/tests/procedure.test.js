@@ -7,6 +7,11 @@ const os = require("node:os");
 const { spawn, spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 
+/** Reads the exact bytes of a checked-in file for the simulated file API. */
+function fixtureBuffer(name) {
+  return Uint8Array.from(fs.readFileSync(path.join(__dirname, "fixtures", name))).buffer;
+}
+
 /** Provides the DOM operations used by the procedure controls. */
 class Element {
   constructor(type = "") {
@@ -385,7 +390,7 @@ test("text-file verification gates on the worker result and exports only the res
   file.files = [{
     name: "private-report.txt",
     async arrayBuffer() {
-      return new TextEncoder().encode("header\nSTATUS: PASS\nfooter").buffer;
+      return fixtureBuffer("pass-multiline.txt");
     }
   }];
   file.dispatch("change");
@@ -401,7 +406,7 @@ test("text-file verification gates on the worker result and exports only the res
   file.files = [{
     name: "private-report.txt",
     async arrayBuffer() {
-      return new TextEncoder().encode("STATUS: FAIL").buffer;
+      return fixtureBuffer("fail.txt");
     }
   }];
   file.dispatch("change");
@@ -420,7 +425,7 @@ test("missing and invalid UTF-8 files stay incomplete and report an explicit mes
   const { step, file } = fileRegexStep();
   const { next } = initialize(context, [step]);
 
-  file.files = [{ async arrayBuffer() { return new Uint8Array([0xc3, 0x28]).buffer; } }];
+  file.files = [{ async arrayBuffer() { return fixtureBuffer("invalid.bin"); } }];
   file.dispatch("change");
   workers[0].send("ready");
   workers[0].send("invalid-utf8");
@@ -444,12 +449,12 @@ test("worker reads complete UTF-8 files and distinguishes invalid data and read 
     await self.onmessage({ data: { file, pattern, flags } });
     return messages.pop();
   };
-  const file = text => ({ async arrayBuffer() { return new TextEncoder().encode(text).buffer; } });
-  assert.equal(await verify(file("header\nSTATUS: PASS\nfooter")), "pass");
-  assert.equal(await verify(file("STATUS: FAIL")), "fail");
-  assert.equal(await verify({ async arrayBuffer() { return new Uint8Array([0xc3, 0x28]).buffer; } }), "invalid-utf8");
+  const file = name => ({ async arrayBuffer() { return fixtureBuffer(name); } });
+  assert.equal(await verify(file("pass-multiline.txt")), "pass");
+  assert.equal(await verify(file("fail.txt")), "fail");
+  assert.equal(await verify(file("invalid.bin")), "invalid-utf8");
   assert.equal(await verify({ async arrayBuffer() { throw new Error("read failure"); } }), "file-error");
-  assert.equal(await verify(file("anything"), "*", ""), "file-error");
+  assert.equal(await verify(file("fail.txt"), "*", ""), "file-error");
 });
 
 test("cancellation, stale messages, timeout and worker errors cannot produce a pass", () => {
@@ -577,12 +582,7 @@ const pdfTextAvailable = !spawnSync("pdftotext", ["-v"]).error;
 
 test("offline Edge verifies files and remains responsive during a timed-out regex", { skip: !edge || typeof WebSocket === "undefined", timeout: 30000 }, async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-offline-"));
-  const source = path.join(directory, "fixture.html");
-  const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
-  fs.writeFileSync(source, `<!doctype html><script defer src="${script}"></script>
-<section data-procedure><ol><li data-procedure-step data-step-result="file-regex"
-data-result-pattern="^STATUS: PASS$" data-result-flags="m" data-result-timeout-seconds="1">
-<h3>Verify</h3><input type="file" data-result-file><input type="checkbox" data-step-confirm></li></ol></section>`);
+  const source = path.join(__dirname, "fixtures", "offline.html");
   const browser = spawn(edge, [
     "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run",
     "--remote-debugging-port=0", `--user-data-dir=${path.join(directory, "profile")}`, "about:blank"
@@ -624,52 +624,70 @@ data-result-pattern="^STATUS: PASS$" data-result-flags="m" data-result-timeout-s
       expression: `new Promise(resolve => document.readyState === "complete" && location.protocol === "file:" ? resolve() : window.addEventListener("load", resolve, {once:true}))`,
       awaitPromise: true
     });
-    const result = await command("Runtime.evaluate", {
-      awaitPromise: true, returnByValue: true,
-      expression: `(async () => {
-        const step = document.querySelector("[data-procedure-step]");
-        const input = step.querySelector("[data-result-file]");
-        const confirmation = step.querySelector("[data-step-confirm]");
-        const next = document.querySelector(".procedure-next");
-        const cancel = step.querySelector(".procedure-file-cancel");
-        const ensure = (condition, message) => { if (!condition) throw new Error(message); };
-        const choose = bytes => {
-          const transfer = new DataTransfer();
-          transfer.items.add(new File([bytes], "private.txt", {type:"text/plain"}));
-          input.files = transfer.files;
-          input.dispatchEvent(new Event("change", {bubbles:true}));
-        };
-        const wait = async () => {
-          for (let i = 0; i < 500 && step.getAttribute("data-file-result") === "checking"; i++)
-            await new Promise(resolve => setTimeout(resolve, 10));
-          return step.getAttribute("data-file-result");
-        };
-        choose("STATUS: PASS");
-        ensure(await wait() === "pass", "matching file");
-        confirmation.checked = true; confirmation.dispatchEvent(new Event("change", {bubbles:true}));
-        ensure(!next.disabled, "pass gate");
-        choose("STATUS: FAIL");
-        ensure(!confirmation.checked && next.disabled, "reconfirmation");
-        ensure(await wait() === "fail", "nonmatching file");
-        choose(new Uint8Array([0xc3, 0x28]));
-        ensure(await wait() === "invalid-utf8", "invalid UTF-8");
-        choose("STATUS: PASS");
-        cancel.click();
-        ensure(step.getAttribute("data-file-result") === "cancelled" && next.disabled, "cancellation");
-        choose("STATUS: FAIL"); choose("STATUS: PASS");
-        ensure(await wait() === "pass", "stale selection");
-        step.setAttribute("data-result-pattern", "^a+a+$");
-        let heartbeat = false;
-        choose("a".repeat(100000) + "!");
-        setTimeout(() => { heartbeat = true; }, 25);
-        ensure(await wait() === "timeout", "timeout");
-        ensure(heartbeat && next.disabled, "main thread responsiveness");
-        ensure(!procedureCsv([step]).includes("private.txt"), "filename privacy");
-        return "ok";
-      })()`
+    /** Evaluates a browser expression and surfaces any exception. */
+    const evaluate = async (expression, awaitPromise = false) => {
+      const result = await command("Runtime.evaluate", { expression, awaitPromise, returnByValue: true });
+      assert.equal(result.exceptionDetails, undefined, JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    };
+    const { root } = await command("DOM.getDocument");
+    const { nodeId } = await command("DOM.querySelector", { nodeId: root.nodeId, selector: "[data-result-file]" });
+    /** Selects a real checked-in file through the browser's file input. */
+    const choose = name => command("DOM.setFileInputFiles", {
+      nodeId, files: [path.join(__dirname, "fixtures", name)]
     });
-    assert.equal(result.exceptionDetails, undefined, JSON.stringify(result.exceptionDetails));
-    assert.equal(result.result.value, "ok");
+    /** Waits for the worker result without blocking the browser. */
+    const wait = () => evaluate(`(async () => {
+      const step = document.querySelector("[data-procedure-step]");
+      for (let i = 0; i < 500 && step.getAttribute("data-file-result") === "checking"; i++)
+        await new Promise(resolve => setTimeout(resolve, 10));
+      return step.getAttribute("data-file-result");
+    })()`, true);
+
+    await choose("private.txt");
+    assert.equal(await wait(), "pass", "matching file");
+    assert.equal(await evaluate(`(() => {
+      const input = document.querySelector("[data-result-file]");
+      window.passingFile = input.files[0];
+      const confirmation = document.querySelector("[data-step-confirm]");
+      confirmation.checked = true;
+      confirmation.dispatchEvent(new Event("change", {bubbles:true}));
+      return !document.querySelector(".procedure-next").disabled;
+    })()`), true, "pass gate");
+    await choose("fail.txt");
+    assert.equal(await evaluate(`!document.querySelector("[data-step-confirm]").checked &&
+      document.querySelector(".procedure-next").disabled`), true, "reconfirmation");
+    assert.equal(await wait(), "fail", "nonmatching file");
+    await choose("invalid.bin");
+    assert.equal(await wait(), "invalid-utf8", "invalid UTF-8");
+
+    await evaluate(`document.querySelector("[data-result-file]").addEventListener("change", () =>
+      document.querySelector(".procedure-file-cancel").click(), {once:true})`);
+    await choose("private.txt");
+    assert.equal(await wait(), "cancelled", "cancellation");
+    assert.equal(await evaluate(`document.querySelector(".procedure-next").disabled`), true);
+
+    await evaluate(`document.querySelector("[data-result-file]").addEventListener("change", () => {
+      const input = document.querySelector("[data-result-file]");
+      const transfer = new DataTransfer();
+      transfer.items.add(window.passingFile);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", {bubbles:true}));
+    }, {once:true})`);
+    await choose("fail.txt");
+    assert.equal(await wait(), "pass", "stale selection");
+
+    await evaluate(`(() => {
+      document.querySelector("[data-procedure-step]").setAttribute("data-result-pattern", "^a+a+$");
+      window.heartbeat = false;
+      setTimeout(() => { window.heartbeat = true; }, 25);
+    })()`);
+    await choose("timeout.txt");
+    assert.equal(await wait(), "timeout", "timeout");
+    assert.equal(await evaluate(`window.heartbeat && document.querySelector(".procedure-next").disabled`), true,
+      "main thread responsiveness");
+    assert.equal(await evaluate(`!procedureCsv([document.querySelector("[data-procedure-step]")]).includes("private.txt")`), true,
+      "filename privacy");
     await command("Emulation.setScriptExecutionDisabled", { value: true });
     const loaded = new Promise(resolve => {
       const onMessage = event => {
@@ -701,22 +719,8 @@ data-result-pattern="^STATUS: PASS$" data-result-flags="m" data-result-timeout-s
 test("print output reveals authored and generated steps without controls", { skip: !edge || !pdfTextAvailable }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-print-"));
   try {
-    const source = path.join(directory, "fixture.html");
+    const source = path.join(__dirname, "fixtures", "print.html");
     const output = path.join(directory, "fixture.pdf");
-    const css = pathToFileURL(path.join(__dirname, "..", "site.css")).href;
-    const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
-    fs.writeFileSync(source, `<!doctype html><html><head><link rel="stylesheet" href="${css}">
-<script defer src="${script}"></script></head><body>
-<section data-procedure><ol><li data-procedure-step><h3>Authored first</h3><button class="procedure-file-cancel">Cancel file verification</button></li>
-<li data-procedure-step><h3>Authored second</h3></li></ol></section>
-<section data-procedure><ol><li class="procedure-step" data-procedure-step><h3>Generated first</h3></li>
-<li class="procedure-step" data-procedure-step><h3>Generated second</h3></li></ol></section>
-<script>window.addEventListener("load", () => {
-  document.body.append(document.createTextNode(
-    document.querySelectorAll(".procedure-controls").length === 2 &&
-    document.querySelectorAll("[data-procedure-step][hidden]").length === 2
-      ? "Enhancement initialized" : "Enhancement failed"));
-});</script></body></html>`);
     const print = spawnSync(edge, [
       "--headless", "--disable-gpu", "--disable-background-networking", "--no-pdf-header-footer",
       `--user-data-dir=${path.join(directory, "profile")}`, `--print-to-pdf=${output}`, pathToFileURL(source).href

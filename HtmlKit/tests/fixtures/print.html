@@ -1,0 +1,12 @@
+<!doctype html><html><head><link rel="stylesheet" href="../../site.css">
+<script defer src="../../site.js"></script></head><body>
+<section data-procedure><ol><li data-procedure-step><h3>Authored first</h3><button class="procedure-file-cancel">Cancel file verification</button></li>
+<li data-procedure-step><h3>Authored second</h3></li></ol></section>
+<section data-procedure><ol><li class="procedure-step" data-procedure-step><h3>Generated first</h3></li>
+<li class="procedure-step" data-procedure-step><h3>Generated second</h3></li></ol></section>
+<script>window.addEventListener("load", () => {
+  document.body.append(document.createTextNode(
+    document.querySelectorAll(".procedure-controls").length === 2 &&
+    document.querySelectorAll("[data-procedure-step][hidden]").length === 2
+      ? "Enhancement initialized" : "Enhancement failed"));
+});</script></body></html>

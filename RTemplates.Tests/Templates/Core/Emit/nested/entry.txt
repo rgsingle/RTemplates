@@ -1,0 +1,1 @@
+{% DEFINE "item" WITH value %}{% EMIT MARKDOWN VALUE value %}{% ENDDEFINE %}{% FOREACH item IN items %}{% INCLUDE "child.txt" %}{% CALL "item" WITH item AS value %}{% ENDFOREACH %}

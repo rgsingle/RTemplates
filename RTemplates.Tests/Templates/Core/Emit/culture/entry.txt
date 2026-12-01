@@ -1,0 +1,1 @@
+{{ value }}|{% EMIT FORMAT "N2" VALUE value %}|{% EMIT FORMAT "O" VALUE date %}

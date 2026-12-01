@@ -1,0 +1,1 @@
+{% FOREACH step IN procedure["details"]["groups"][0]["steps"] INDEX n %}{{ n }}={{ step }};{% ENDFOREACH %}

@@ -1,0 +1,1 @@
+{% DEFINE "local" %}local{% ENDDEFINE %}

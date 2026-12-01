@@ -1,0 +1,1 @@
+{% FOREACH x IN items INDEX x %}{% ENDFOREACH %}

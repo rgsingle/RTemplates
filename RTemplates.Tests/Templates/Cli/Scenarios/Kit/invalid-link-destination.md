@@ -1,0 +1,1 @@
+{% IMPORT "markdown-components.md" %}{% CALL "markdown_link" WITH "safe" AS label, value AS destination %}

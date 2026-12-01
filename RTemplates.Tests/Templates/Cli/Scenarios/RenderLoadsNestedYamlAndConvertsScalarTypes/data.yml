@@ -1,0 +1,10 @@
+person:
+  name: "Ada Lovelace"
+steps:
+  - build
+  - ship
+records:
+  - name: compile
+    complete: true
+active: true
+amount: 12.5
