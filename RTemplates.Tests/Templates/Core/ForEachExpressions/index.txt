@@ -1,0 +1,1 @@
+{% FOREACH v IN (root["INDEX"]["a\" INDEX b"]) INDEX n %}{{ n }}{{ v }}{% ENDFOREACH %}{% FOREACH v IN INDEX %}{{ v }}{% ENDFOREACH %}{% FOREACH v IN INDEXED INDEX INDEX %}{{ INDEX }}{{ v }}{% ENDFOREACH %}

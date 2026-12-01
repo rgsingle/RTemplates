@@ -1,0 +1,1 @@
+{% IMPORT "markdown-components.md" %}{% CALL "markdown_title" WITH title %}{% CALL "markdown_document_id" WITH title AS document_id %}{% CALL "markdown_section" WITH title %}{% CALL "markdown_note" WITH title AS content %}{% CALL "markdown_caution" WITH title AS content %}Link: {% CALL "markdown_link" WITH title AS label, destination %}

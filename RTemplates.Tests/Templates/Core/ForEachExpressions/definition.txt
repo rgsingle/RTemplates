@@ -1,0 +1,1 @@
+{% DEFINE "run" WITH data %}{% FOREACH step IN data["details"]["steps"] %}{{ step }}{% ENDFOREACH %}{% ENDDEFINE %}{% CALL "run" WITH procedure AS data %}{% FOREACH step IN probe.Steps %}{{ step }}{% ENDFOREACH %}

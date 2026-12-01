@@ -1,0 +1,1 @@
+{% DEFINE "p" WITH a = 1, b =   @ %}x{% ENDDEFINE %}{% CALL "p" %}

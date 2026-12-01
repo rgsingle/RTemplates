@@ -1,0 +1,2 @@
+{% IMPORT "library.txt" %}
+{% INCLUDE "child.txt" %}

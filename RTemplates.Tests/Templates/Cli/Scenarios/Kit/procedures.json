@@ -1,0 +1,113 @@
+{
+  "documents": [
+    {
+      "template": "two-procedures.html",
+      "data": "site-data.yaml",
+      "imports": [
+        "html-components.html"
+      ],
+      "parameters": {
+        "first": {
+          "id": "inspection-title",
+          "title": "Inspection",
+          "instructions": "Follow each step.",
+          "steps": [
+            {
+              "kind": "text",
+              "title": "Identify",
+              "description": "Identify it.",
+              "details": [],
+              "fieldLabel": "Asset",
+              "fieldName": "asset",
+              "confirmation": "Confirmed"
+            },
+            {
+              "kind": "manual",
+              "title": "Inspect the setup",
+              "description": "Inspect it.",
+              "details": [],
+              "expected": "Intact",
+              "resultLabel": "Result",
+              "resultName": "setup-result",
+              "confirmation": "Confirmed"
+            },
+            {
+              "kind": "file-regex",
+              "title": "Verify report",
+              "description": "Verify it.",
+              "details": [],
+              "fileLabel": "Report",
+              "fileName": "report",
+              "pattern": "^STATUS:\\s*PASS$",
+              "flags": "im",
+              "timeoutSeconds": 120,
+              "confirmation": "Confirmed"
+            },
+            {
+              "kind": "numeric",
+              "title": "Reading",
+              "description": "Read it.",
+              "details": [],
+              "min": "4.9",
+              "max": "5.1",
+              "readingLabel": "Reading",
+              "readingName": "reading",
+              "notApplicableName": "reading-na",
+              "notApplicableLabel": "Not applicable",
+              "confirmation": "Confirmed"
+            },
+            {
+              "kind": "text",
+              "title": "Disposition",
+              "description": "Record it.",
+              "details": [],
+              "fieldLabel": "Reference",
+              "fieldName": "disposition",
+              "confirmation": "Confirmed"
+            }
+          ]
+        },
+        "second": {
+          "id": "second-title",
+          "title": "Second <inspection>",
+          "instructions": "Follow each step.",
+          "steps": [
+            {
+              "kind": "manual",
+              "title": "Custom <setup>",
+              "description": "Inspect it.",
+              "details": [],
+              "expected": "Intact",
+              "resultLabel": "Result",
+              "resultName": "second-result",
+              "confirmation": "Confirmed"
+            },
+            {
+              "kind": "numeric",
+              "title": "Reading",
+              "description": "Read it.",
+              "details": [],
+              "min": "4.9",
+              "max": "5.1",
+              "readingLabel": "Reading",
+              "readingName": "second-reading",
+              "notApplicableName": "second-na",
+              "notApplicableLabel": "Not applicable",
+              "confirmation": "Confirmed"
+            },
+            {
+              "kind": "text",
+              "title": "Disposition",
+              "description": "Record it.",
+              "details": [],
+              "fieldLabel": "Reference",
+              "fieldName": "ref\" autofocus=\"bad",
+              "confirmation": "Confirmed"
+            }
+          ]
+        }
+      },
+      "output": "procedures.html"
+    }
+  ]
+}

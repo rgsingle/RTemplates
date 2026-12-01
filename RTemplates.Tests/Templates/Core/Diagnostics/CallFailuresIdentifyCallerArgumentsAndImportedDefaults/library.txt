@@ -1,0 +1,1 @@
+{% DEFINE "p" WITH x = @ %}x{% ENDDEFINE %}

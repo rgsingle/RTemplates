@@ -1,0 +1,12 @@
+section:
+  text: >-
+    first
+    second
+steps:
+  - |-
+    one
+    two
+  - note: |2-
+      café: # intact
+quoted: "a: # b" # comment
+after: 'it''s: # fine'

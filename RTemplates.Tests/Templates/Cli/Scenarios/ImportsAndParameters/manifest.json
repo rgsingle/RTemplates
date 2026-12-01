@@ -1,0 +1,19 @@
+{
+  "imports": ["Templates/Definitions/common.md"],
+  "documents": [
+    {
+      "template": "Templates/run.md",
+      "imports": ["Templates/Definitions/procedure.md"],
+      "data": "Data/base.json",
+      "parameters": { "equipment": "scope", "limit": 0.25 },
+      "output": "scope.md"
+    },
+    {
+      "template": "Templates/run.md",
+      "imports": ["Templates/Definitions/procedure.md"],
+      "data": "Data/base.json",
+      "parameters": { "equipment": "meter", "limit": 2 },
+      "output": "meter.md"
+    }
+  ]
+}

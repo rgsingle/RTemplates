@@ -1,0 +1,1 @@
+{% FOREACH group IN root["groups"] INDEX outer %}{% FOREACH step IN root["groups"][outer]["steps"] %}{{ outer }}:{{ index }}={{ step }};{% ENDFOREACH %}{% ENDFOREACH %}{{ index }}
