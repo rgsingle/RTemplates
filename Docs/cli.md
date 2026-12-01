@@ -13,16 +13,16 @@ The template is required and may contain HTML, Markdown, or other text. The data
 ## Manifest builds
 
 ```text
-rtemplates build <manifest.json> --output <output-directory>
+rtemplates build <manifest-file> --output <output-directory>
 ```
 
-`--output` can appear before or after the manifest path. Relative command-line paths are resolved from the working directory.
+`--output` can appear before or after the manifest path. Use `.yaml` or `.yml` for a YAML manifest; other extensions are parsed as JSON. Relative command-line paths are resolved from the working directory.
 
 ## Check without publishing
 
 ```text
 rtemplates check template <template-file> [--data <json-or-yaml-file>] [--output <output-file>]
-rtemplates check manifest <manifest.json> --output <output-directory>
+rtemplates check manifest <manifest-file> --output <output-directory>
 ```
 
 Checks load data, parse templates, resolve dependencies, validate output paths and render in memory without writing output files or creating output directories. A manifest check requires the intended build destination and uses the same path and collision checks as `build`; its `--output` option can precede the manifest path. A template check uses the same default output path and source-overwrite check as single-template rendering.

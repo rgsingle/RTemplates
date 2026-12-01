@@ -78,7 +78,7 @@ public class RTemplatesCliTests
         var extraArgument = RunCli("build", "manifest.json", "--output", "published", "unexpected");
 
         Assert.AreEqual(1, missingManifest.ExitCode);
-        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <manifest.json> --output <output-directory>");
+        StringAssert.Contains(missingManifest.StandardError, "Usage: rtemplates build <manifest-file> --output <output-directory>");
         Assert.AreEqual(1, missingOutput.ExitCode);
         StringAssert.Contains(missingOutput.StandardError, "--output <output-directory>");
         Assert.AreEqual(1, malformedOption.ExitCode);
@@ -232,6 +232,138 @@ public class RTemplatesCliTests
             var build = RunManifestBuild(directory, manifestPath);
             Assert.AreEqual(0, build.ExitCode, build.StandardError);
             Assert.AreEqual("Grace|publish safely", File.ReadAllText(Path.Combine(directory, "published", "page.md")));
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies equivalent manifests share imports, overlays, copying, and non-publishing checks.
+    /// </summary>
+    [TestMethod]
+    [DataRow(".yaml")]
+    [DataRow(".YML")]
+    public void EquivalentYamlAndJsonManifestsBuildAndCheck(string extension)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var json = CreateManifest(directory, new ManifestEntry(
+                "{% CALL \"global\" %}|{% CALL \"local\" %}|{{ title }}|{{ nested[\"name\"] }}|{{ values[0] }}", "page.txt"));
+            File.WriteAllText(Path.Combine(directory, "global.md"), "{% DEFINE \"global\" %}global{% ENDDEFINE %}");
+            File.WriteAllText(Path.Combine(directory, "local.md"), "{% DEFINE \"local\" %}local{% ENDDEFINE %}");
+            File.WriteAllText(Path.Combine(directory, "Data", "0.json"), "{\"title\":\"original\",\"nested\":{\"name\":\"original\"},\"values\":[\"original\"]}");
+            var bytes = new byte[] { 0, 128, 255 };
+            File.WriteAllBytes(Path.Combine(directory, "asset.bin"), bytes);
+            File.WriteAllText(json, "{\"imports\":[\"global.md\"],\"files\":[{\"source\":\"asset.bin\",\"output\":\"assets/asset.bin\"}],\"documents\":[{\"template\":\"Templates/0.md\",\"data\":\"Data/0.json\",\"output\":\"page.txt\",\"imports\":[\"local.md\"],\"parameters\":{\"title\":\"replacement\",\"nested\":{\"name\":\"new\"},\"values\":[\"first\"],\"empty\":{}}}]}");
+            var yaml = Path.Combine(directory, "manifest" + extension);
+            File.WriteAllText(yaml,
+                "imports:\n  - global.md\nfiles:\n  - source: asset.bin\n    output: assets/asset.bin\n" +
+                "documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\n" +
+                "    imports:\n      - local.md\n    parameters:\n      title: replacement\n      nested:\n        name: new\n      values:\n        - first\n      empty: {}\n");
+            foreach (var manifest in new[] { json, yaml })
+            {
+                var output = Path.Combine(directory, Path.GetFileName(manifest) + "-out");
+                var check = RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", output);
+                Assert.AreEqual(0, check.ExitCode, check.StandardError);
+                Assert.IsFalse(Directory.Exists(output));
+                var build = RunCliFromDirectory(directory, "build", manifest, "--output", output);
+                Assert.AreEqual(0, build.ExitCode, build.StandardError);
+                Assert.AreEqual("global|local|replacement|new|first", File.ReadAllText(Path.Combine(output, "page.txt")));
+                CollectionAssert.AreEqual(bytes, File.ReadAllBytes(Path.Combine(output, "assets", "asset.bin")));
+            }
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies YAML syntax and manifest validation failures happen before any output is written.
+    /// </summary>
+    [TestMethod]
+    [DataRow("documents:\n  - template: x\n    template: y\n", "Duplicate mapping key")]
+    [DataRow("documents: [one, two]\n", "Flow collections")]
+    [DataRow("- item\n", "top-level YAML value")]
+    [DataRow("{}\n", "missing the required 'documents'")]
+    [DataRow("documents: []\n", "at least one document")]
+    [DataRow("documents:\n  - template: 42\n    data: Data/0.json\n    output: page.txt\n", "wrong type")]
+    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\n    extra: true\n", "Unrecognized manifest document property")]
+    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: ../outside.txt\n", "must stay inside")]
+    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\nfiles:\n  - source: Data/0.json\n    output: page.txt\n", "Duplicate output path")]
+    [DataRow("documents:\n  - template: Templates/0.md\n    data: Data/0.json\n    output: page.txt\n    parameters: []\n", "parameters")]
+    public void YamlManifestRejectsInvalidInputWithoutPublishing(string contents, string expected)
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            CreateManifest(directory, new ManifestEntry("Document", "page.txt"));
+            var manifest = Path.Combine(directory, "manifest.yaml");
+            File.WriteAllText(manifest, contents);
+            foreach (var check in new[] { true, false })
+            {
+                var result = check
+                    ? RunCliFromDirectory(directory, "check", "manifest", manifest, "--output", "published")
+                    : RunManifestBuild(directory, manifest);
+                Assert.AreEqual(1, result.ExitCode);
+                StringAssert.Contains(result.StandardError, expected);
+                Assert.IsFalse(Directory.Exists(Path.Combine(directory, "published")));
+            }
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies YAML parser errors identify the manifest path and source position.
+    /// </summary>
+    [TestMethod]
+    public void YamlManifestSyntaxErrorsIdentifySource()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var manifest = Path.Combine(directory, "bad.yml");
+            File.WriteAllText(manifest, "documents:\n  - template: one\n    template: two\n");
+            var result = RunManifestBuild(directory, manifest);
+            Assert.AreEqual(1, result.ExitCode);
+            StringAssert.Contains(result.StandardError, $"YAML manifest file '{manifest}'");
+            StringAssert.Contains(result.StandardError, "line 3, column 5");
+        }
+        finally
+        {
+            DeleteTestDirectory(directory);
+        }
+    }
+
+    /// <summary>
+    /// Verifies the checked-in YAML example produces the same files as its JSON counterpart.
+    /// </summary>
+    [TestMethod]
+    public void ExampleYamlManifestMatchesJson()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var examples = Path.Combine(FindRepositoryRoot(), "Examples");
+            foreach (var format in new[] { "json", "yaml" })
+            {
+                var result = RunCliFromDirectory(directory, "build", Path.Combine(examples, "manifest." + format), "--output", format);
+                Assert.AreEqual(0, result.ExitCode, result.StandardError);
+            }
+            var jsonOutput = Path.Combine(directory, "json");
+            var yamlOutput = Path.Combine(directory, "yaml");
+            var files = Directory.GetFiles(jsonOutput, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(jsonOutput, path)).OrderBy(path => path).ToArray();
+            CollectionAssert.AreEqual(files, Directory.GetFiles(yamlOutput, "*", SearchOption.AllDirectories)
+                .Select(path => Path.GetRelativePath(yamlOutput, path)).OrderBy(path => path).ToArray());
+            foreach (var file in files)
+                CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(jsonOutput, file)), File.ReadAllBytes(Path.Combine(yamlOutput, file)));
         }
         finally
         {
