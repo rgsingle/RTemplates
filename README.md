@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/rtemplates-banner-dark.png">
+  <img alt="RTemplates" src=".github/images/rtemplates-banner.png" width="700">
+</picture>
+
 # RTemplates
 
 RTemplates is a .NET command-line template renderer for generating HTML, Markdown, and other text from file-based templates and JSON or YAML data. It preserves literal output, supports nested control flow, and composes relative partials and reusable procedures.
@@ -73,6 +78,11 @@ dotnet test RTemplates.Tests/RTemplates.Tests.csproj
 The test suite runs against the CLI target matching each test framework and includes a freshness check that regenerates `Docs` and compares it with the checked-in output.
 
 ## Project layout
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/images/rtemplates-icon-dark.png">
+  <img align="right" alt="RTemplates icon" src=".github/images/rtemplates-icon.png" width="120">
+</picture>
 
 - `RTemplates` — command-line entry point and manifest builder.
 - `RTemplates.Core` — lexer, typed syntax parser, compilation graph, and renderer.
