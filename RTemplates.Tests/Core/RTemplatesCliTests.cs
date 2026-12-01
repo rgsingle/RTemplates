@@ -754,6 +754,7 @@ public class RTemplatesCliTests
             var index = File.ReadAllText(Path.Combine(output, "index.html"));
             StringAssert.Contains(index, "<h1>Offline documentation</h1>");
             StringAssert.Contains(index, "<title>Offline documentation</title>");
+            StringAssert.Contains(index, "rendered from an HTML template and YAML data");
             StringAssert.Contains(index, "Document ID:</strong> ENG-TRN-001");
             StringAssert.Contains(index, "href=\"procedures/inspection.html\"");
             StringAssert.Contains(index, "aria-label=\"Document index\"");
@@ -880,6 +881,57 @@ public class RTemplatesCliTests
             var css = File.ReadAllText(Path.Combine(output, "assets", "site.css"));
             StringAssert.Contains(css, "@media print");
             StringAssert.Contains(css, "[data-procedure-step][hidden] { display: list-item !important; }");
+        }
+        finally { DeleteTestDirectory(directory); }
+    }
+
+    /// <summary>
+    /// Reconstructs and builds the site from the tutorial's complete code blocks.
+    /// </summary>
+    [TestMethod]
+    public void HtmlSiteTutorialBlocksRebuildExample()
+    {
+        var directory = CreateTestDirectory();
+        try
+        {
+            var root = FindRepositoryRoot();
+            var tutorial = File.ReadAllText(Path.Combine(root, "Docs", "html-site-tutorial.md")).Replace("\r\n", "\n");
+            var example = Path.Combine(root, "Examples", "HtmlSite");
+            var site = Path.Combine(directory, "Examples", "TutorialSite");
+            var files = new[] { "manifest.json", "index.html", "pages/intro.html", "partials/site-intro.html",
+                "pages/notes.md", "data.yaml", "procedure.html", "procedure.yaml", "reference.yaml" };
+            foreach (var file in files)
+            {
+                var heading = $"Create `Examples/TutorialSite/{file}`:";
+                var match = Regex.Match(tutorial, Regex.Escape(heading) + @"\s*```[^\n]*\n(.*?)\n```", RegexOptions.Singleline);
+                Assert.IsTrue(match.Success, $"Missing tutorial block for {file}");
+                var contents = match.Groups[1].Value + "\n";
+                var original = File.ReadAllText(Path.Combine(example, file.Replace('/', Path.DirectorySeparatorChar))).Replace("\r\n", "\n");
+                Assert.AreEqual(original.TrimEnd('\n'), contents.TrimEnd('\n'), $"Tutorial block differs from {file}");
+                var path = Path.Combine(site, file.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, contents);
+            }
+
+            var kit = Path.Combine(directory, "HtmlKit");
+            Directory.CreateDirectory(kit);
+            foreach (var file in new[] { "components.html", "site.css", "site.js" })
+                File.Copy(Path.Combine(root, "HtmlKit", file), Path.Combine(kit, file));
+            var tutorialOutput = Path.Combine(directory, "tutorial-output");
+            var exampleOutput = Path.Combine(directory, "example-output");
+            var check = RunCliFromDirectory(directory, "check", "manifest", Path.Combine(site, "manifest.json"), "--output", tutorialOutput);
+            Assert.AreEqual(0, check.ExitCode, check.StandardError);
+            Assert.IsFalse(Directory.Exists(tutorialOutput));
+            var reconstructed = RunCliFromDirectory(directory, "build", Path.Combine(site, "manifest.json"), "--output", tutorialOutput);
+            Assert.AreEqual(0, reconstructed.ExitCode, reconstructed.StandardError);
+            var expected = RunCliFromDirectory(directory, "build", Path.Combine(example, "manifest.json"), "--output", exampleOutput);
+            Assert.AreEqual(0, expected.ExitCode, expected.StandardError);
+            foreach (var file in new[] { "index.html", "procedures/inspection.html", "procedures/reference.html", "notes.md", "assets/site.css", "assets/site.js" })
+            {
+                var relative = file.Replace('/', Path.DirectorySeparatorChar);
+                Assert.AreEqual(File.ReadAllText(Path.Combine(exampleOutput, relative)).Replace("\r\n", "\n"),
+                    File.ReadAllText(Path.Combine(tutorialOutput, relative)).Replace("\r\n", "\n"), $"Output differs for {file}");
+            }
         }
         finally { DeleteTestDirectory(directory); }
     }
@@ -1827,6 +1879,7 @@ public class RTemplatesCliTests
             var html = File.ReadAllText(output);
             StringAssert.Contains(html, "<h1>Offline documentation</h1>");
             StringAssert.Contains(html, "rendered from an HTML template");
+            StringAssert.Contains(html, "HTML template and YAML data");
             StringAssert.Contains(html, "<title>Offline documentation</title>");
             StringAssert.Contains(html, "<style>body { max-width: 48rem;");
             Assert.IsFalse(html.Contains("<script", StringComparison.Ordinal));

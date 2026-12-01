@@ -73,6 +73,6 @@ revisionHistory:
     date: "2026-11-29"
     change: "Initial training example."
 codeExample: 'Write-Output "<ready> & checked"'
-introduction: "This page was rendered from an HTML template and JSON data."
+introduction: "This page was rendered from an HTML template and YAML data."
 expressionOpen: "{{"
 expressionEnd: "}}"
