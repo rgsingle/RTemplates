@@ -97,16 +97,22 @@ internal static class ManifestBuilder
     private static Manifest LoadManifest(string manifestPath, string outputDirectoryArgument)
     {
         ManifestDefinition? definition;
+        var extension = Path.GetExtension(manifestPath);
+        var isYaml = string.Equals(extension, ".yaml", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(extension, ".yml", StringComparison.OrdinalIgnoreCase);
         try
         {
-            var json = File.ReadAllText(manifestPath);
+            var json = isYaml
+                ? JsonSerializer.Serialize(YamlContextDeserializer.Load(manifestPath, "manifest"))
+                : File.ReadAllText(manifestPath);
             using var jsonDocument = JsonDocument.Parse(json);
             RejectDuplicateProperties(jsonDocument.RootElement);
             definition = JsonSerializer.Deserialize<ManifestDefinition>(json);
         }
         catch (JsonException exception)
         {
-            throw new JsonException($"Manifest '{manifestPath}' contains invalid JSON or a value with the wrong type: {exception.Message}", exception);
+            var format = isYaml ? "YAML" : "JSON";
+            throw new JsonException($"Manifest '{manifestPath}' contains invalid {format} or a value with the wrong type: {exception.Message}", exception);
         }
 
         if (definition == null)

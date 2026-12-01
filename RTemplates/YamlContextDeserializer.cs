@@ -8,11 +8,11 @@ using System.Text.Json;
 internal static class YamlContextDeserializer
 {
     /// <summary>
-    /// Reads a YAML data file and requires its root value to be a mapping.
+    /// Reads a YAML data or manifest file and requires its root value to be a mapping.
     /// </summary>
-    public static Dictionary<string, object?> Load(string path)
+    public static Dictionary<string, object?> Load(string path, string kind = "data")
     {
-        var parser = new Parser(path, File.ReadAllText(path));
+        var parser = new Parser(path, File.ReadAllText(path), kind);
         return parser.Parse();
     }
 
@@ -22,6 +22,7 @@ internal static class YamlContextDeserializer
     private sealed class Parser
     {
         private readonly string _path;
+        private readonly string _kind;
         private readonly List<SourceLine> _lines;
         private readonly string[] _rawLines;
         private int _index;
@@ -29,9 +30,10 @@ internal static class YamlContextDeserializer
         /// <summary>
         /// Prepares meaningful source lines while retaining original line numbers.
         /// </summary>
-        public Parser(string path, string content)
+        public Parser(string path, string content, string kind)
         {
             _path = path;
+            _kind = kind;
             _rawLines = content.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
             _lines = ReadLines();
         }
@@ -63,6 +65,11 @@ internal static class YamlContextDeserializer
 
             var line = _lines[_index];
             ValidateIndent(line);
+            if (line.Content == "{}" || line.Content == "[]")
+            {
+                _index++;
+                return ParseScalar(line.Content, line, indent + 1);
+            }
             if (line.Content.StartsWith("[", StringComparison.Ordinal) ||
                 line.Content.StartsWith("{", StringComparison.Ordinal))
                 throw Error("Flow collections are not supported.", line, indent + 1);
@@ -383,6 +390,8 @@ internal static class YamlContextDeserializer
                 return ParseQuotedScalar(text, line, column);
             if (text == "[]")
                 return Array.Empty<object?>();
+            if (text == "{}")
+                return new Dictionary<string, object?>(StringComparer.Ordinal);
             if (text[0] is '[' or '{')
                 throw Error("Flow collections are not supported.", line, column);
             if (text[0] is '!' or '&' or '*' or '|' or '>')
@@ -402,7 +411,11 @@ internal static class YamlContextDeserializer
             if (decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var decimalNumber))
                 return decimalNumber;
             if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var doubleNumber))
+            {
+                if (double.IsNaN(doubleNumber) || double.IsInfinity(doubleNumber))
+                    throw Error("Non-finite numbers are not supported.", line, column);
                 return doubleNumber;
+            }
 
             return text;
         }
@@ -418,7 +431,17 @@ internal static class YamlContextDeserializer
 
             var inner = text.Substring(1, text.Length - 2);
             if (quote == '\'')
+            {
+                for (var index = 0; index < inner.Length; index++)
+                {
+                    if (inner[index] != '\'')
+                        continue;
+                    if (index + 1 >= inner.Length || inner[index + 1] != '\'')
+                        throw Error("Invalid single-quoted scalar.", line, column + index + 1);
+                    index++;
+                }
                 return inner.Replace("''", "'", StringComparison.Ordinal);
+            }
 
             try
             {
@@ -531,7 +554,7 @@ internal static class YamlContextDeserializer
         /// Creates a source-located YAML syntax error.
         /// </summary>
         private FormatException Error(string message, int line, int column) =>
-            new($"YAML data file '{_path}' at line {line}, column {column}: {message}");
+            new($"YAML {_kind} file '{_path}' at line {line}, column {column}: {message}");
     }
 
     /// <summary>
