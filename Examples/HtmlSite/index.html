@@ -18,6 +18,7 @@
 {% CALL "html_caution" WITH "Training data" AS title, "Example acceptance values are illustrative and are not approved work criteria." AS content %}
 {% CALL "html_data_table" WITH "Requirements example" AS caption, referenceHeaders AS headers, referenceRows AS rows %}
 {% CALL "html_requirement" WITH exampleRequirement AS requirement %}
+{% CALL "html_requirement" WITH referenceRequirement AS requirement %}
       <p>See <a href="#figure-setup">Figure 1</a> for the illustrative setup.</p>
 {% CALL "html_traceability" WITH "Requirement traceability" AS caption, exampleTraceability AS links %}
 {% CALL "html_verification_summary" WITH "Illustrative verification summary" AS caption, exampleVerification AS results %}

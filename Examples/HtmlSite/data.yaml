@@ -5,6 +5,8 @@ documentPages:
     title: "Offline documentation"
   - href: "procedures/inspection.html"
     title: "Inspection procedure"
+  - href: "procedures/reference.html"
+    title: "Reference check procedure"
   - href: "notes.md"
     title: "Notes"
 procedureBreadcrumbs:
@@ -35,15 +37,28 @@ exampleRequirement:
   identifier: "REQ-TRN-003"
   title: "Inspect the setup"
   statement: "Before taking the illustrative reference reading, inspect the instrument and leads for damage."
+referenceRequirement:
+  id: "req-reference"
+  identifier: "REQ-TRN-004"
+  title: "Check the reference"
+  statement: "For training, compare the simulated reference reading with the illustrative range in the reference check procedure."
 exampleTraceability:
   - requirementHref: "#req-inspection"
     requirementLabel: "REQ-TRN-003"
     testHref: "procedures/inspection.html#inspection-title"
     testLabel: "Bench instrument inspection procedure"
+  - requirementHref: "#req-reference"
+    requirementLabel: "REQ-TRN-004"
+    testHref: "procedures/reference.html#reference-title"
+    testLabel: "Reference check procedure"
 exampleVerification:
   - item: "REQ-TRN-003"
     result: "Not performed (training example)"
     evidenceHref: "procedures/inspection.html#inspection-title"
+    evidenceLabel: "Procedure reference (no execution evidence)"
+  - item: "REQ-TRN-004"
+    result: "Not performed (training example)"
+    evidenceHref: "procedures/reference.html#reference-title"
     evidenceLabel: "Procedure reference (no execution evidence)"
 exampleGlossary:
   - term: "V"
@@ -58,6 +73,6 @@ revisionHistory:
     date: "2026-11-29"
     change: "Initial training example."
 codeExample: 'Write-Output "<ready> & checked"'
-introduction: "This page was rendered from an HTML template and JSON data."
+introduction: "This page was rendered from an HTML template and YAML data."
 expressionOpen: "{{"
 expressionEnd: "}}"

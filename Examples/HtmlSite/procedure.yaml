@@ -3,10 +3,15 @@ procedureBreadcrumbs:
   - href: "../index.html"
     title: "Documents"
 procedureCurrentTitle: "Inspection procedure"
+requirementHref: "../index.html#req-inspection"
+requirementLabel: "REQ-TRN-003"
 procedureNavigation:
   - rel: "prev"
     href: "../index.html"
     label: "Previous: Offline documentation"
+  - rel: "next"
+    href: "reference.html"
+    label: "Next: Reference check procedure"
 procedureSections:
   - id: "walkthrough"
     title: "Procedure walkthrough"

@@ -16,6 +16,7 @@ Browse the component references:
 For screenshots and the generated-documentation workflow, see [editing and regeneration](index.md#editing-and-regeneration).
 
 For the site-building workflow, example manifest, trust boundaries, and browser checks, see [HTML sites](html-sites.md).
+For a step-by-step example using every definition, see the [HTML Kit site tutorial](html-site-tutorial.md).
 
 ## Import definitions and copy assets
 

@@ -21,6 +21,7 @@ Start with [Getting started](getting-started.md), then choose a reference below.
 ## HTML and Markdown
 
 - [HTML sites](html-sites.md)
+- [HTML Kit site tutorial](html-site-tutorial.md)
 - [HTML Kit overview](html-kit.md)
 - HTML Kit components: [page and navigation](html-kit-pages.md), [engineering content](html-kit-content.md), [procedures](html-kit-procedures.md), and [assets](html-kit-assets.md)
 - [Markdown Kit](markdown-kit.md)

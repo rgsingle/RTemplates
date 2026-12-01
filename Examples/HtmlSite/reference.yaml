@@ -1,0 +1,43 @@
+documentId: "ENG-TRN-002"
+procedureBreadcrumbs:
+  - href: "../index.html"
+    title: "Documents"
+procedureCurrentTitle: "Reference check procedure"
+requirementHref: "../index.html#req-reference"
+requirementLabel: "REQ-TRN-004"
+procedureNavigation:
+  - rel: "prev"
+    href: "inspection.html"
+    label: "Previous: Inspection procedure"
+  - rel: "next"
+    href: "../index.html"
+    label: "Next: Offline documentation"
+procedureSections:
+  - id: "walkthrough"
+    title: "Procedure walkthrough"
+  - id: "reference-title"
+    title: "Reference check"
+procedure:
+  id: "reference-title"
+  title: "Reference check"
+  instructions: "Use simulated values for this training exercise and confirm each step."
+  steps:
+    - kind: "manual"
+      title: "Check the setup"
+      description: "For this exercise, confirm that the simulated reference and meter are identified."
+      details: []
+      expected: "The simulated setup matches the training work order."
+      resultLabel: "Setup result"
+      resultName: "reference-setup-result"
+      confirmation: "I recorded the setup result."
+    - kind: "numeric"
+      title: "Compare the reading"
+      description: "Record a simulated 5 V reference reading. The illustrative inclusive range is 4.9 to 5.1 V; it is not an approved acceptance criterion."
+      details: []
+      min: "4.9"
+      max: "5.1"
+      readingLabel: "Simulated reading (V)"
+      readingName: "reference-reading"
+      notApplicableName: "reference-not-applicable"
+      notApplicableLabel: "This reading is not applicable."
+      confirmation: "I recorded the reading or marked it not applicable."

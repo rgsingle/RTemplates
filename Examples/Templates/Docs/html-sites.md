@@ -9,7 +9,7 @@ rtemplates Examples/HtmlSite/single.html --data Examples/HtmlSite/data.yaml --ou
 
 The [complete page](../Examples/HtmlSite/single.html) imports the kit definitions and includes a [partial](../Examples/HtmlSite/partials/welcome.html). Its output uses inline styling and can be opened from disk without assets. This command does not convert Markdown.
 
-The sample's introduction retains its original wording about JSON so the rendered output stays unchanged; its data source is now YAML.
+The sample reads its introduction and other values from YAML.
 
 ## Build a standalone documentation site
 

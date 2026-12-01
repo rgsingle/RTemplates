@@ -118,6 +118,15 @@
       "output": "html-sites.md"
     },
     {
+      "template": "html-site-tutorial.md",
+      "data": "data.json",
+      "parameters": {
+        "title": "HTML Kit site tutorial",
+        "summary": "Build an offline introduction and two linked procedures with the HTML Kit."
+      },
+      "output": "html-site-tutorial.md"
+    },
+    {
       "template": "html-kit.md",
       "data": "data.json",
       "parameters": {
