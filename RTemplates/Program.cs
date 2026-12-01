@@ -62,8 +62,8 @@ internal static class Program
     private static int RunBuild(string[] arguments, bool check = false)
     {
         var usage = check
-            ? "Usage: rtemplates check manifest <manifest.json> --output <output-directory>"
-            : "Usage: rtemplates build <manifest.json> --output <output-directory>";
+            ? "Usage: rtemplates check manifest <manifest-file> --output <output-directory>"
+            : "Usage: rtemplates build <manifest-file> --output <output-directory>";
         if (arguments.Length != 4)
             throw new ArgumentException(usage);
 
@@ -172,9 +172,9 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("Usage:");
         Console.WriteLine("  rtemplates <template-file> [--data <json-or-yaml-file>] [--output <output-file>]");
-        Console.WriteLine("  rtemplates build <manifest.json> --output <output-directory>");
+        Console.WriteLine("  rtemplates build <manifest-file> --output <output-directory>");
         Console.WriteLine("  rtemplates check template <template-file> [--data <json-or-yaml-file>] [--output <output-file>]");
-        Console.WriteLine("  rtemplates check manifest <manifest.json> --output <output-directory>");
+        Console.WriteLine("  rtemplates check manifest <manifest-file> --output <output-directory>");
         Console.WriteLine();
         Console.WriteLine("Options:");
         Console.WriteLine("  --data <json-or-yaml-file>  Load variables from JSON or YAML data (may be specified once).");
@@ -185,7 +185,7 @@ internal static class Program
         Console.WriteLine("  -h, --help  Show this help.");
         Console.WriteLine();
         Console.WriteLine("By default, output is written beside the template as <name>-rendered<extension>.");
-        Console.WriteLine("Use 'rtemplates build <manifest.json> --output <directory>' to render related documents.");
+        Console.WriteLine("Use 'rtemplates build <manifest-file> --output <directory>' to render related documents.");
     }
 
     private sealed record SingleTemplateArguments(string TemplateFile, string? DataFile, string? OutputFile);

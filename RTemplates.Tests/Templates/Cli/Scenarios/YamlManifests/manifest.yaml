@@ -1,0 +1,18 @@
+imports:
+  - global.md
+files:
+  - source: asset.bin
+    output: assets/asset.bin
+documents:
+  - template: Templates/0.md
+    data: Data/0.json
+    output: page.txt
+    imports:
+      - local.md
+    parameters:
+      title: replacement
+      nested:
+        name: new
+      values:
+        - first
+      empty: {}

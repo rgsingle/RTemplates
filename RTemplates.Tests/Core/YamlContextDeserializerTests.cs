@@ -28,6 +28,7 @@ public class YamlContextDeserializerTests
         Assert.IsNull(person["missing"]);
         Assert.IsNull(person["other"]);
         Assert.IsNull(person["empty"]);
+        Assert.AreEqual(0, ((Dictionary<string, object?>)person["emptyMapping"]!).Count);
 
         var steps = (object?[])result["steps"]!;
         Assert.AreEqual("draft", steps[0]);
@@ -35,6 +36,15 @@ public class YamlContextDeserializerTests
         Assert.AreEqual("publish", item["name"]);
         Assert.IsTrue((bool)item["done"]!);
         CollectionAssert.AreEqual(Array.Empty<object?>(), (object?[])steps[2]!);
+    }
+
+    /// <summary>
+    /// Verifies an empty mapping is valid at the document root.
+    /// </summary>
+    [TestMethod]
+    public void LoadAcceptsEmptyRootMapping()
+    {
+        Assert.AreEqual(0, Load("empty-root.yaml").Count);
     }
 
     /// <summary>
@@ -107,6 +117,8 @@ public class YamlContextDeserializerTests
     [DataRow("invalid-19.yaml", "line 1, column 1", "Tabs cannot be used")]
     [DataRow("invalid-20.yaml", "line 1, column 1", "top-level YAML value")]
     [DataRow("invalid-21.yaml", "line 1, column 1", "document is empty")]
+    [DataRow("invalid-22.yaml", "line 1, column 8", "Non-finite numbers")]
+    [DataRow("invalid-23.yaml", "line 1, column 12", "Invalid single-quoted scalar")]
     public void LoadRejectsInvalidYamlWithSourceLocation(string fileName, string location, string message)
     {
         var error = Assert.ThrowsExactly<FormatException>(() => Load(fileName));

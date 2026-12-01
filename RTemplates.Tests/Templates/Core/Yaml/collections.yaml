@@ -13,6 +13,7 @@ person:
   missing: null
   other: ~
   empty:
+  emptyMapping: {}
 steps:
   - draft
   - name: publish

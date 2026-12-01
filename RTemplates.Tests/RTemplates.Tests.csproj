@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Templates\**\*.txt;Templates\**\*.md;Templates\**\*.html;Templates\**\*.json;Templates\**\*.yaml;Templates\**\*.yml;Templates\**\*.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Templates\**\*.txt;Templates\**\*.md;Templates\**\*.html;Templates\**\*.json;Templates\**\*.yaml;Templates\**\*.yml;Templates\**\*.YML;Templates\**\*.bin" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Templates\Cli\Scenarios\LegacyCommand\check" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\HtmlKit\components.html" Link="Templates\Cli\Scenarios\Kit\html-components.html" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\MarkdownKit\components.md" Link="Templates\Cli\Scenarios\Kit\markdown-components.md" CopyToOutputDirectory="PreserveNewest" />

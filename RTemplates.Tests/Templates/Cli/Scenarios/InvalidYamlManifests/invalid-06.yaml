@@ -1,0 +1,4 @@
+documents:
+  - template: 42
+    data: Data/0.json
+    output: page.txt
