@@ -1,0 +1,1 @@
+{% EMIT HTML FORMAT "0'<'" VALUE value %}|{% EMIT MARKDOWN FORMAT "0'['" VALUE value %}|{% EMIT FORMAT "0\"x\"" VALUE value %}

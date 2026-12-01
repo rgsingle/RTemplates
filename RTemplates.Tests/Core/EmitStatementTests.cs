@@ -15,8 +15,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void HtmlEncodesSpecialCharactersAndExistingEntities()
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT HTML VALUE value %}");
+        var template = Fixture("html");
         Assert.AreEqual("&lt;tag a=&quot;x&quot;&gt;&#39;&amp;amp;", template.Render(Context("<tag a=\"x\">'&amp;")));
     }
 
@@ -26,8 +25,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void MarkdownEncodesInlineText()
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT MARKDOWN VALUE value %}");
+        var template = Fixture("markdown");
         Assert.AreEqual("\\[x\\]\\(url\\) &lt;b&gt;&amp;amp\\; \\\\ \\* \\\"",
             template.Render(Context("[x](url) <b>&amp; \\ * \"")));
     }
@@ -38,8 +36,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void MarkdownEncodesAllAsciiPunctuation()
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT MARKDOWN VALUE value %}");
+        var template = Fixture("markdown");
         Assert.AreEqual(
             "\\!\\\"\\#\\$\\%&amp;\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;&lt;\\=&gt;\\?\\@\\[\\\\\\]\\^\\_\\`\\{\\|\\}\\~",
             template.Render(Context("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~")));
@@ -57,8 +54,7 @@ public sealed class EmitStatementTests
     [DataRow("\u2029")]
     public void MarkdownRejectsControlsAndLineSeparators(string value)
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT MARKDOWN VALUE value %}");
+        var template = Fixture("markdown");
         var error = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(Context(value)));
         Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
         StringAssert.Contains(error.Message, "control or line separator");
@@ -77,8 +73,7 @@ public sealed class EmitStatementTests
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
-            using var files = new TestFiles();
-            var template = files.Template("{{ value }}|{% EMIT FORMAT \"N2\" VALUE value %}|{% EMIT FORMAT \"O\" VALUE date %}");
+            var template = Fixture("culture");
             var result = template.Render(new Dictionary<string, object?>
             {
                 ["value"] = 1.25m,
@@ -99,8 +94,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void FormatSupportsNumericAndDateTimeTypes()
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT FORMAT \"\" VALUE value %}");
+        var template = Fixture("primitive");
         object[] values =
         {
             (sbyte)-1, (byte)1, (short)-2, (ushort)2, -3, 3u, -4L, 4UL,
@@ -121,8 +115,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void FormatPrecedesEncoding()
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT HTML FORMAT \"0'<'\" VALUE value %}|{% EMIT MARKDOWN FORMAT \"0'['\" VALUE value %}|{% EMIT FORMAT \"0\\\"x\\\"\" VALUE value %}");
+        var template = Fixture("precedence");
         Assert.AreEqual("2&lt;|2\\[|2x", template.Render(Context(2)));
     }
 
@@ -132,8 +125,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void InvalidFormattingAndNullFailWithSource()
     {
-        using var files = new TestFiles();
-        var template = files.Template("{% EMIT FORMAT \"N2\" VALUE value %}");
+        var template = Fixture("numeric");
         foreach (var value in new object[] { "2024-01-02", true, DayOfWeek.Monday, new CustomFormattable() })
         {
             var error = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(Context(value)));
@@ -143,7 +135,7 @@ public sealed class EmitStatementTests
         }
         var nullError = Assert.ThrowsExactly<TemplateRenderException>(() => template.Render(Context(null)));
         Assert.IsInstanceOfType<InvalidOperationException>(nullError.InnerException);
-        var invalid = files.Template("{% EMIT FORMAT \"Q\" VALUE value %}");
+        var invalid = Fixture("invalid-format");
         var formatError = Assert.ThrowsExactly<TemplateRenderException>(() => invalid.Render(Context(2)));
         StringAssert.Contains(formatError.Message, "entry.txt:1:1");
         Assert.IsInstanceOfType<FormatException>(formatError.InnerException);
@@ -154,19 +146,18 @@ public sealed class EmitStatementTests
     /// Verifies invalid modifiers and malformed format strings fail during compilation.
     /// </summary>
     [TestMethod]
-    [DataRow("{% EMIT VALUE value %}")]
-    [DataRow("{% EMIT HTML VALUE %}")]
-    [DataRow("{% EMIT HTML MARKDOWN VALUE value %}")]
-    [DataRow("{% EMIT FORMAT \"N2\" HTML VALUE value %}")]
-    [DataRow("{% EMIT FORMAT \"N2\" FORMAT \"N2\" VALUE value %}")]
-    [DataRow("{% EMIT HTML FORMAT N2 VALUE value %}")]
-    [DataRow("{% EMIT FORMAT \"N2 VALUE value %}")]
-    [DataRow("{% EMIT FORMAT \"\\q\" VALUE value %}")]
-    [DataRow("{% EMIT FORMAT \"N2\"VALUE value %}")]
-    public void InvalidSyntaxHasSourceLocation(string source)
+    [DataRow("missing-modifier")]
+    [DataRow("missing-value")]
+    [DataRow("duplicate-encoding")]
+    [DataRow("wrong-order")]
+    [DataRow("duplicate-format")]
+    [DataRow("unquoted-format")]
+    [DataRow("unterminated-format")]
+    [DataRow("invalid-escape")]
+    [DataRow("missing-space")]
+    public void InvalidSyntaxHasSourceLocation(string name)
     {
-        using var files = new TestFiles();
-        var error = Assert.ThrowsExactly<TemplateParseException>(() => files.Template("\n" + source));
+        var error = Assert.ThrowsExactly<TemplateParseException>(() => Fixture(name));
         Assert.AreEqual(1, error.Position);
         Assert.AreEqual(2, error.Line);
         Assert.AreEqual(1, error.Column);
@@ -179,9 +170,8 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void ExpressionsRemainIntactAndAreEvaluatedOnce()
     {
-        using var files = new TestFiles();
         var counter = new Counter();
-        var template = files.Template("{{ 1 | 2 }}|{% EMIT HTML VALUE flag || other %}|{% EMIT HTML VALUE counter.Next(\"VALUE, |\") %}");
+        var template = Fixture("expressions");
         var result = template.Render(new Dictionary<string, object?>
         {
             ["flag"] = false,
@@ -198,11 +188,7 @@ public sealed class EmitStatementTests
     [TestMethod]
     public void EmitUsesNestedScopes()
     {
-        using var files = new TestFiles();
-        files.Write("child.txt", "{% EMIT HTML VALUE item %}");
-        var template = files.Template(
-            "{% DEFINE \"item\" WITH value %}{% EMIT MARKDOWN VALUE value %}{% ENDDEFINE %}" +
-            "{% FOREACH item IN items %}{% INCLUDE \"child.txt\" %}{% CALL \"item\" WITH item AS value %}{% ENDFOREACH %}");
+        var template = Fixture("nested");
         Assert.AreEqual("&lt;\\&lt;\\\\", template.Render(new Dictionary<string, object?> { ["items"] = new[] { "<\\" } }));
     }
 
@@ -233,28 +219,7 @@ public sealed class EmitStatementTests
     /// <summary>Creates a context for a single value.</summary>
     private static Dictionary<string, object?> Context(object? value) => new() { ["value"] = value };
 
-    /// <summary>
-    /// Owns the temporary source files used by a test.
-    /// </summary>
-    private sealed class TestFiles : IDisposable
-    {
-        private readonly string _directory = Path.Combine(Path.GetTempPath(), $"RTemplates.Emit.{Guid.NewGuid():N}");
-
-        /// <summary>Creates an isolated directory for the template graph.</summary>
-        public TestFiles() => Directory.CreateDirectory(_directory);
-
-        /// <summary>Writes an entry template and compiles it.</summary>
-        public Template Template(string source) => new(Write("entry.txt", source));
-
-        /// <summary>Writes a template source within the isolated directory.</summary>
-        public string Write(string name, string source)
-        {
-            var path = Path.Combine(_directory, name);
-            File.WriteAllText(path, source);
-            return path;
-        }
-
-        /// <summary>Removes the test's isolated directory.</summary>
-        public void Dispose() => Directory.Delete(_directory, recursive: true);
-    }
+    /// <summary>Loads an isolated checked-in template graph.</summary>
+    private static Template Fixture(string name) =>
+        CoreTemplateFixture.Load(Path.Combine("Emit", name), "entry.txt");
 }

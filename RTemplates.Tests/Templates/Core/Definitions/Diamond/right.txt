@@ -1,0 +1,1 @@
+{% IMPORT "./shared.txt" %}{% DEFINE "right" %}R:{% CALL "shared" %}{% ENDDEFINE %}

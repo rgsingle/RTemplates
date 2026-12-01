@@ -1,0 +1,2 @@
+
+{% EMIT FORMAT "N2"VALUE value %}

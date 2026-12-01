@@ -14,39 +14,21 @@ public sealed class TemplateEngineCharacterizationTests
     [TestMethod]
     public void MixedTemplateRetainsRenderingAndScopingBehavior()
     {
-        var directory = CreateDirectory();
-        try
+        var entry = CoreTemplateFixture.GetTemplatePath(Path.Combine("Characterization", "Mixed"), "entry.txt");
+        var context = new Dictionary<string, object?>
         {
-            Write(
-                directory,
-                "library.txt",
-                "{% DEFINE \"label\" WITH value, suffix = \"!\" %}[{{ value }}{{ suffix }}]{% ENDDEFINE %}");
-            Write(directory, "item.txt", "({{ name }})");
-            var entry = Write(
-                directory,
-                "entry.txt",
-                "{% IMPORT \"library.txt\" %}{# hidden #}Start\n" +
-                "{% IF enabled %}{% FOR offset IN 2 %}{{ offset }}={% FOREACH name IN names INDEX position %}{% INCLUDE \"item.txt\" %}{% CALL \"label\" WITH name AS value, position + offset AS suffix %}{% ENDFOREACH %};\n" +
-                "{% ENDFOR %}{% ELSE %}disabled{% ENDIF %}End");
-            var context = new Dictionary<string, object?>
-            {
-                ["enabled"] = true,
-                ["names"] = new[] { "A", "B" }
-            };
+            ["enabled"] = true,
+            ["names"] = new[] { "A", "B" }
+        };
 
-            var rendered = new Template(entry).Render(context);
+        var rendered = new Template(entry).Render(context);
 
-            Assert.AreEqual(
-                "Start\n0=(A)[A0](B)[B1];\n1=(A)[A1](B)[B2];\nEnd",
-                rendered.Replace("\r\n", "\n"));
-            Assert.IsFalse(context.ContainsKey("offset"));
-            Assert.IsFalse(context.ContainsKey("position"));
-            Assert.IsFalse(context.ContainsKey("name"));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.AreEqual(
+            "Start\n0=(A)[A0](B)[B1];\n1=(A)[A1](B)[B2];\nEnd",
+            rendered.Replace("\r\n", "\n"));
+        Assert.IsFalse(context.ContainsKey("offset"));
+        Assert.IsFalse(context.ContainsKey("position"));
+        Assert.IsFalse(context.ContainsKey("name"));
     }
 
     /// <summary>
@@ -55,72 +37,34 @@ public sealed class TemplateEngineCharacterizationTests
     [TestMethod]
     public void IncludedFilesContainsTheCompleteDeduplicatedSourceGraph()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var library = Write(directory, "library.txt", "{% DEFINE \"safe\" %}safe{% ENDDEFINE %}");
-            var child = Write(directory, "child.txt", "{% INCLUDE \"leaf.txt\" %}");
-            var leaf = Write(directory, "leaf.txt", "leaf");
-            var entry = Write(
-                directory,
-                "entry.txt",
-                "{% IMPORT \"library.txt\" %}{% INCLUDE \"child.txt\" %}{% INCLUDE \"leaf.txt\" %}");
+        var category = Path.Combine("Characterization", "Graph");
+        var library = CoreTemplateFixture.GetTemplatePath(category, "library.txt");
+        var child = CoreTemplateFixture.GetTemplatePath(category, "child.txt");
+        var leaf = CoreTemplateFixture.GetTemplatePath(category, "leaf.txt");
+        var entry = CoreTemplateFixture.GetTemplatePath(category, "entry.txt");
 
-            var includedFiles = new Template(entry).IncludedFiles;
+        var includedFiles = new Template(entry).IncludedFiles;
 
-            Assert.HasCount(3, includedFiles);
-            CollectionAssert.AreEquivalent(
-                new[] { Path.GetFullPath(library), Path.GetFullPath(child), Path.GetFullPath(leaf) },
-                includedFiles.ToArray());
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.HasCount(3, includedFiles);
+        CollectionAssert.AreEquivalent(
+            new[] { Path.GetFullPath(library), Path.GetFullPath(child), Path.GetFullPath(leaf) },
+            includedFiles.ToArray());
     }
 
     /// <summary>
     /// Verifies stable position-bearing parse failures for malformed delimiters.
     /// </summary>
     [TestMethod]
-    [DataRow("before {{ value", "'}}' expected", 15)]
-    [DataRow("before {% IF x %}body", "ENDIF expected", 17)]
-    [DataRow("before {# note", "'#}' expected", 14)]
-    public void UnterminatedSyntaxRetainsItsFailureKindAndPosition(string source, string expectedMessage, int expectedPosition)
+    [DataRow("expression.txt", "'}}' expected", 15)]
+    [DataRow("if.txt", "ENDIF expected", 17)]
+    [DataRow("comment.txt", "'#}' expected", 14)]
+    public void UnterminatedSyntaxRetainsItsFailureKindAndPosition(string fileName, string expectedMessage, int expectedPosition)
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var path = Write(directory, "invalid.txt", source);
+        var path = CoreTemplateFixture.GetTemplatePath(Path.Combine("Characterization", "Invalid"), fileName);
 
-            var exception = Assert.ThrowsExactly<TemplateParseException>(() => new Template(path));
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => new Template(path));
 
-            StringAssert.Contains(exception.Message, expectedMessage, StringComparison.Ordinal);
-            Assert.AreEqual(expectedPosition, exception.Position);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    /// <summary>
-    /// Creates a unique directory for characterization inputs.
-    /// </summary>
-    private static string CreateDirectory()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"RTemplates.Characterization.Tests.{Guid.NewGuid():N}");
-        Directory.CreateDirectory(path);
-        return path;
-    }
-
-    /// <summary>
-    /// Writes one template source into a characterization directory.
-    /// </summary>
-    private static string Write(string directory, string name, string content)
-    {
-        var path = Path.Combine(directory, name);
-        File.WriteAllText(path, content);
-        return path;
+        StringAssert.Contains(exception.Message, expectedMessage, StringComparison.Ordinal);
+        Assert.AreEqual(expectedPosition, exception.Position);
     }
 }

@@ -577,12 +577,7 @@ const pdfTextAvailable = !spawnSync("pdftotext", ["-v"]).error;
 
 test("offline Edge verifies files and remains responsive during a timed-out regex", { skip: !edge || typeof WebSocket === "undefined", timeout: 30000 }, async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-offline-"));
-  const source = path.join(directory, "fixture.html");
-  const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
-  fs.writeFileSync(source, `<!doctype html><script defer src="${script}"></script>
-<section data-procedure><ol><li data-procedure-step data-step-result="file-regex"
-data-result-pattern="^STATUS: PASS$" data-result-flags="m" data-result-timeout-seconds="1">
-<h3>Verify</h3><input type="file" data-result-file><input type="checkbox" data-step-confirm></li></ol></section>`);
+  const source = path.join(__dirname, "fixtures", "offline.html");
   const browser = spawn(edge, [
     "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run",
     "--remote-debugging-port=0", `--user-data-dir=${path.join(directory, "profile")}`, "about:blank"
@@ -701,22 +696,8 @@ data-result-pattern="^STATUS: PASS$" data-result-flags="m" data-result-timeout-s
 test("print output reveals authored and generated steps without controls", { skip: !edge || !pdfTextAvailable }, () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "html-kit-print-"));
   try {
-    const source = path.join(directory, "fixture.html");
+    const source = path.join(__dirname, "fixtures", "print.html");
     const output = path.join(directory, "fixture.pdf");
-    const css = pathToFileURL(path.join(__dirname, "..", "site.css")).href;
-    const script = pathToFileURL(path.join(__dirname, "..", "site.js")).href;
-    fs.writeFileSync(source, `<!doctype html><html><head><link rel="stylesheet" href="${css}">
-<script defer src="${script}"></script></head><body>
-<section data-procedure><ol><li data-procedure-step><h3>Authored first</h3><button class="procedure-file-cancel">Cancel file verification</button></li>
-<li data-procedure-step><h3>Authored second</h3></li></ol></section>
-<section data-procedure><ol><li class="procedure-step" data-procedure-step><h3>Generated first</h3></li>
-<li class="procedure-step" data-procedure-step><h3>Generated second</h3></li></ol></section>
-<script>window.addEventListener("load", () => {
-  document.body.append(document.createTextNode(
-    document.querySelectorAll(".procedure-controls").length === 2 &&
-    document.querySelectorAll("[data-procedure-step][hidden]").length === 2
-      ? "Enhancement initialized" : "Enhancement failed"));
-});</script></body></html>`);
     const print = spawnSync(edge, [
       "--headless", "--disable-gpu", "--disable-background-networking", "--no-pdf-header-footer",
       `--user-data-dir=${path.join(directory, "profile")}`, `--print-to-pdf=${output}`, pathToFileURL(source).href

@@ -14,34 +14,16 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void DefinitionsRenderParameterizedSubproceduresWithDefaults()
     {
-        var directory = CreateDirectory();
-        try
+        var context = new Dictionary<string, object?>
         {
-            var path = Write(
-                directory,
-                "procedure.txt",
-                "{% DEFINE \"setup\" WITH equipment, mode = \"standard\" %}Setup {{ equipment }} ({{ mode }});{% ENDDEFINE %}" +
-                "{% DEFINE \"verify\" WITH expected %}Verify {{ expected }};{% ENDDEFINE %}" +
-                "{% DEFINE \"procedure\" WITH equipment, expected, mode = \"safe\" %}" +
-                "{% CALL \"setup\" WITH equipment, mode %}{% CALL \"verify\" WITH expected %}" +
-                "{% ENDDEFINE %}" +
-                "{% CALL \"procedure\" WITH device AS equipment, target AS expected %}");
-            var context = new Dictionary<string, object?>
-            {
-                ["device"] = "scope",
-                ["target"] = "waveform"
-            };
+            ["device"] = "scope",
+            ["target"] = "waveform"
+        };
+        var rendered = new Template(Fixture("procedure.txt")).Render(context);
 
-            var rendered = new Template(path).Render(context);
-
-            Assert.AreEqual("Setup scope (safe);Verify waveform;", rendered);
-            Assert.IsFalse(context.ContainsKey("equipment"));
-            Assert.IsFalse(context.ContainsKey("mode"));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.AreEqual("Setup scope (safe);Verify waveform;", rendered);
+        Assert.IsFalse(context.ContainsKey("equipment"));
+        Assert.IsFalse(context.ContainsKey("mode"));
     }
 
     /// <summary>
@@ -50,24 +32,10 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void ImportLoadsNestedDefinitionLibrariesRelativeToTheirSources()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var libraryDirectory = Path.Combine(directory, "library");
-            Directory.CreateDirectory(libraryDirectory);
-            Write(directory, "entry.txt", "{% IMPORT \"library/procedures.txt\" %}{% CALL \"announce\" WITH title %}");
-            Write(libraryDirectory, "procedures.txt", "{% IMPORT \"shared.txt\" %}{% DEFINE \"announce\" WITH title %}{% CALL \"prefix\" WITH title %}!{% ENDDEFINE %}");
-            Write(libraryDirectory, "shared.txt", "{% DEFINE \"prefix\" WITH title %}Procedure: {{ title }}{% ENDDEFINE %}");
+        var rendered = new Template(Fixture("Nested", "entry.txt")).Render(
+            new Dictionary<string, object?> { ["title"] = "Calibration" });
 
-            var rendered = new Template(Path.Combine(directory, "entry.txt")).Render(
-                new Dictionary<string, object?> { ["title"] = "Calibration" });
-
-            Assert.AreEqual("Procedure: Calibration!", rendered);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.AreEqual("Procedure: Calibration!", rendered);
     }
 
     /// <summary>
@@ -76,28 +44,15 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void SharedTransitiveImportIsDeduplicatedAcrossLibraries()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var shared = Write(directory, "shared.txt", "{% DEFINE \"shared\" %}shared{% ENDDEFINE %}");
-            var left = Write(directory, "left.txt",
-                "{% IMPORT \"shared.txt\" %}{% DEFINE \"left\" %}L:{% CALL \"shared\" %}{% ENDDEFINE %}");
-            var right = Write(directory, "right.txt",
-                "{% IMPORT \"./shared.txt\" %}{% DEFINE \"right\" %}R:{% CALL \"shared\" %}{% ENDDEFINE %}");
-            var entry = Write(directory, "entry.txt",
-                "{% IMPORT \"left.txt\" %}{% IMPORT \"right.txt\" %}{% CALL \"left\" %}|{% CALL \"right\" %}");
+        var shared = Fixture("Diamond", "shared.txt");
+        var left = Fixture("Diamond", "left.txt");
+        var right = Fixture("Diamond", "right.txt");
+        var template = new Template(Fixture("Diamond", "entry.txt"));
 
-            var template = new Template(entry);
-
-            Assert.AreEqual("L:shared|R:shared", template.Render(new Dictionary<string, object?>()));
-            CollectionAssert.AreEquivalent(
-                new[] { Path.GetFullPath(shared), Path.GetFullPath(left), Path.GetFullPath(right) },
-                template.IncludedFiles.ToArray());
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.AreEqual("L:shared|R:shared", template.Render(new Dictionary<string, object?>()));
+        CollectionAssert.AreEquivalent(
+            new[] { Path.GetFullPath(shared), Path.GetFullPath(left), Path.GetFullPath(right) },
+            template.IncludedFiles.ToArray());
     }
 
     /// <summary>
@@ -106,27 +61,12 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void CallsWorkInsideConditionsAndLoops()
     {
-        var directory = CreateDirectory();
-        try
+        var context = new Dictionary<string, object?>
         {
-            var path = Write(
-                directory,
-                "loop.txt",
-                "{% DEFINE \"step\" WITH item, sequence %}{{ sequence + 1 }}={{ item }};{% ENDDEFINE %}" +
-                "{% IF enabled %}{% FOREACH value IN values INDEX sequence %}" +
-                "{% CALL \"step\" WITH value AS item, sequence %}{% ENDFOREACH %}{% ENDIF %}");
-            var context = new Dictionary<string, object?>
-            {
-                ["enabled"] = true,
-                ["values"] = new[] { "A", "B" }
-            };
-
-            Assert.AreEqual("1=A;2=B;", new Template(path).Render(context));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+            ["enabled"] = true,
+            ["values"] = new[] { "A", "B" }
+        };
+        Assert.AreEqual("1=A;2=B;", new Template(Fixture("loop.txt")).Render(context));
     }
 
     /// <summary>
@@ -135,23 +75,10 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void CallContextDoesNotInheritUnmappedCallerVariables()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var path = Write(
-                directory,
-                "isolation.txt",
-                "{% DEFINE \"leak\" %}{{ privateValue }}{% ENDDEFINE %}{% CALL \"leak\" %}");
-            var template = new Template(path);
-
-            var exception = Assert.ThrowsExactly<TemplateRenderException>(() =>
-                template.Render(new Dictionary<string, object?> { ["privateValue"] = "secret" }));
-            Assert.IsInstanceOfType<RTemplates.Dynamic.ExpressionParseException>(exception.InnerException);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        var template = new Template(Fixture("isolation.txt"));
+        var exception = Assert.ThrowsExactly<TemplateRenderException>(() =>
+            template.Render(new Dictionary<string, object?> { ["privateValue"] = "secret" }));
+        Assert.IsInstanceOfType<RTemplates.Dynamic.ExpressionParseException>(exception.InnerException);
     }
 
     /// <summary>
@@ -160,49 +87,24 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void DefinitionDefaultsCanReferenceEarlierParameters()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var path = Write(
-                directory,
-                "defaults.txt",
-                "{% DEFINE \"label\" WITH name, suffix = name + \"!\" %}{{ name }}{{ suffix }}{% ENDDEFINE %}" +
-                "{% CALL \"label\" WITH name %}");
-
-            Assert.AreEqual("AdaAda!", new Template(path).Render(
-                new Dictionary<string, object?> { ["name"] = "Ada" }));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.AreEqual("AdaAda!", new Template(Fixture("defaults.txt")).Render(
+            new Dictionary<string, object?> { ["name"] = "Ada" }));
     }
 
     /// <summary>
     /// Ensures malformed, duplicated, missing, or unknown call interfaces fail with actionable parse errors.
     /// </summary>
     [TestMethod]
-    [DataRow("{% CALL \"missing\" %}", "was not found")]
-    [DataRow("{% DEFINE \"duplicate\" %}A{% ENDDEFINE %}{% DEFINE \"duplicate\" %}B{% ENDDEFINE %}", "more than once")]
-    [DataRow("{% DEFINE \"required\" WITH value %}{% ENDDEFINE %}{% CALL \"required\" %}", "missing required parameter")]
-    [DataRow("{% DEFINE \"known\" WITH value %}{% ENDDEFINE %}{% CALL \"known\" WITH source AS unknown %}", "does not define parameter")]
-    [DataRow("{% DEFINE \"known\" WITH value %}{% ENDDEFINE %}{% CALL \"known\" WITH first AS value, second AS value %}", "more than once")]
-    [DataRow("{% DEFINE \"known\" WITH required, optional = 1, later %}{% ENDDEFINE %}", "cannot follow")]
-    public void InvalidDefinitionsAreRejected(string source, string error)
+    [DataRow("missing.txt", "was not found")]
+    [DataRow("duplicate.txt", "more than once")]
+    [DataRow("required.txt", "missing required parameter")]
+    [DataRow("unknown.txt", "does not define parameter")]
+    [DataRow("duplicate-argument.txt", "more than once")]
+    [DataRow("ordering.txt", "cannot follow")]
+    public void InvalidDefinitionsAreRejected(string fileName, string error)
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var path = Write(directory, "invalid.txt", source);
-
-            var exception = Assert.ThrowsExactly<TemplateParseException>(() => new Template(path));
-
-            StringAssert.Contains(exception.Message, error);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => new Template(Fixture("Invalid", fileName)));
+        StringAssert.Contains(exception.Message, error);
     }
 
     /// <summary>
@@ -211,23 +113,8 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void RecursiveDefinitionCycleIsRejectedDuringParsing()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var path = Write(
-                directory,
-                "cycle.txt",
-                "{% DEFINE \"a\" %}{% CALL \"b\" %}{% ENDDEFINE %}" +
-                "{% DEFINE \"b\" %}{% CALL \"a\" %}{% ENDDEFINE %}{% CALL \"a\" %}");
-
-            var exception = Assert.ThrowsExactly<InvalidOperationException>(() => new Template(path));
-
-            StringAssert.Contains(exception.Message, "Recursive definition");
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => new Template(Fixture("cycle.txt")));
+        StringAssert.Contains(exception.Message, "Recursive definition");
     }
 
     /// <summary>
@@ -236,21 +123,9 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void CircularDefinitionImportsAreRejected()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            Write(directory, "a.txt", "{% IMPORT \"b.txt\" %}{% DEFINE \"a\" %}A{% ENDDEFINE %}");
-            var second = Write(directory, "b.txt", "{% IMPORT \"a.txt\" %}{% DEFINE \"b\" %}B{% ENDDEFINE %}");
-
-            var exception = Assert.ThrowsExactly<TemplateParseException>(() =>
-                new Template(second, new[] { Path.Combine(directory, "a.txt") }));
-
-            StringAssert.Contains(exception.Message, "Circular definition import");
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() =>
+            new Template(Fixture("Circular", "b.txt"), new[] { Fixture("Circular", "a.txt") }));
+        StringAssert.Contains(exception.Message, "Circular definition import");
     }
 
     /// <summary>
@@ -259,40 +134,11 @@ public class BasicDefinitionStatementTests
     [TestMethod]
     public void ImportedDefinitionLibraryRejectsRenderableContent()
     {
-        var directory = CreateDirectory();
-        try
-        {
-            var library = Write(directory, "library.txt", "not allowed{% DEFINE \"safe\" %}Safe{% ENDDEFINE %}");
-            var entry = Write(directory, "entry.txt", "{% IMPORT \"library.txt\" %}{% CALL \"safe\" %}");
-
-            var exception = Assert.ThrowsExactly<TemplateParseException>(() => new Template(entry));
-
-            StringAssert.Contains(exception.Message, "only definitions");
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        var exception = Assert.ThrowsExactly<TemplateParseException>(() => new Template(Fixture("Renderable", "entry.txt")));
+        StringAssert.Contains(exception.Message, "only definitions");
     }
 
-    /// <summary>
-    /// Creates a unique filesystem directory for template-language tests.
-    /// </summary>
-    private static string CreateDirectory()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"RTemplates.Definitions.Tests.{Guid.NewGuid():N}");
-        Directory.CreateDirectory(path);
-        return path;
-    }
-
-    /// <summary>
-    /// Writes a test template relative to the supplied temporary directory.
-    /// </summary>
-    private static string Write(string directory, string name, string content)
-    {
-        var path = Path.Combine(directory, name);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, content);
-        return path;
-    }
+    /// <summary>Resolves a checked-in definition fixture.</summary>
+    private static string Fixture(params string[] parts) =>
+        CoreTemplateFixture.GetTemplatePath("Definitions", Path.Combine(parts));
 }

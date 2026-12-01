@@ -1,0 +1,1 @@
+{% DEFINE "label" WITH value, suffix = "!" %}[{{ value }}{{ suffix }}]{% ENDDEFINE %}

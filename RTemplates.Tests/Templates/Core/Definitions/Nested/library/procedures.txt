@@ -1,0 +1,1 @@
+{% IMPORT "shared.txt" %}{% DEFINE "announce" WITH title %}{% CALL "prefix" WITH title %}!{% ENDDEFINE %}
